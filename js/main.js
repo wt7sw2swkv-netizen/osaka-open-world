@@ -2066,6 +2066,9 @@ const missionDefs=[
   {kind:'delivery',title:'南の商店街へ荷物を届ける',target:new THREE.Vector3(0,0,270),reward:8100},
   {kind:'collect',title:'橋と駅の配達バッグを集める',targets:[new THREE.Vector3(90,0,-338),new THREE.Vector3(-118,0,0),new THREE.Vector3(180,0,360)],reward:11400},
   {kind:'photo',title:'外環状高速が見える場所で立つ',target:new THREE.Vector3(360,0,90),reward:7000,hold:3},
+  {kind:'delivery',title:'東の商店街へ荷物を届ける',target:new THREE.Vector3(270,0,90),reward:8200},
+  {kind:'collect',title:'港と商店街の配達バッグを集める',targets:[new THREE.Vector3(-360,0,270),new THREE.Vector3(-90,0,-180),new THREE.Vector3(180,0,0)],reward:11500},
+  {kind:'race',title:'大和川の橋を渡って南へ急げ（車で）',target:new THREE.Vector3(90,0,405),reward:15200,needCar:true,timeLimit:90},
 ];
 let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWanted=false;
 // Persist cash / mission progress / condition on this device only.
@@ -3053,6 +3056,121 @@ function updateBirds(dt,now,day){
     b.wl.rotation.z=flap;b.wr.rotation.z=-flap;
   }
 }
+// Street cats wandering the sidewalks; they sit and watch, then trot off if rushed.
+const cats=[];
+{
+  const coats=[0x8a6a4a,0x3a3a3e,0xd8d2c4,0xb07a3e,0x6e6e72,0xe8e4da,0x54443a,0xc9a06a];
+  const darkMatC=new THREE.MeshStandardMaterial({color:0x1c1a18,roughness:.55});
+  const pinkMatC=new THREE.MeshStandardMaterial({color:0xc98a8a,roughness:.6});
+  for(let i=0;i<8;i++){
+    const coat=new THREE.MeshStandardMaterial({color:coats[i%coats.length],roughness:.92});
+    const g=new THREE.Group();
+    const body=new THREE.Group();body.position.y=.27;g.add(body);
+    const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.30,6,12),coat);
+    torso.rotation.x=Math.PI/2;torso.scale.set(.92,1,1.08);torso.castShadow=true;body.add(torso);
+    const chest=new THREE.Mesh(new THREE.SphereGeometry(.105,12,10),coat);
+    chest.position.set(0,.015,.17);chest.scale.set(.95,1,1.1);body.add(chest);
+    for(let s=0;s<3;s++){ // tabby patches along the back
+      const patch=new THREE.Mesh(new THREE.SphereGeometry(.085,10,8),darkMatC);
+      patch.position.set((s%2?.035:-.035),.075,.10-s*.13);patch.scale.set(.9,.38,1.15);body.add(patch);
+    }
+    const headG=new THREE.Group();headG.position.set(0,.10,.32);body.add(headG);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.098,14,12),coat);
+    head.scale.set(1,.92,.95);head.castShadow=true;headG.add(head);
+    const muzzle=new THREE.Mesh(new THREE.SphereGeometry(.052,10,8),coat);
+    muzzle.position.set(0,-.028,.075);muzzle.scale.set(1.15,.72,.9);headG.add(muzzle);
+    const nose=new THREE.Mesh(new THREE.SphereGeometry(.013,8,6),pinkMatC);
+    nose.position.set(0,-.018,.122);nose.scale.set(1.3,.7,.6);headG.add(nose);
+    for(const side of[-1,1]){
+      const ear=new THREE.Mesh(new THREE.ConeGeometry(.038,.085,4),coat);
+      ear.position.set(side*.058,.095,-.012);ear.rotation.z=-side*.22;ear.rotation.y=Math.PI/4;headG.add(ear);
+      const inner=new THREE.Mesh(new THREE.ConeGeometry(.020,.05,4),pinkMatC);
+      inner.position.set(side*.058,.088,.012);inner.rotation.z=-side*.22;inner.rotation.y=Math.PI/4;headG.add(inner);
+      const eye=new THREE.Mesh(new THREE.SphereGeometry(.0145,8,8),darkMatC);
+      eye.position.set(side*.040,.018,.082);eye.scale.set(.75,1.25,.55);headG.add(eye);
+    }
+    const legs=[];
+    for(const [lx,lz] of [[-.065,.16],[.065,.16],[-.07,-.17],[.07,-.17]]){
+      const hip=new THREE.Group();hip.position.set(lx,-.05,lz);body.add(hip);
+      const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.027,.13,4,8),coat);
+      leg.position.y=-.10;leg.castShadow=true;hip.add(leg);
+      const paw=new THREE.Mesh(new THREE.SphereGeometry(.032,8,6),coat);
+      paw.position.set(0,-.205,.018);paw.scale.set(1,.55,1.35);hip.add(paw);
+      legs.push(hip);
+    }
+    const tailBase=new THREE.Group();tailBase.position.set(0,.045,-.27);body.add(tailBase);
+    let tailParent=tailBase;const tailSegs=[];
+    for(let s=0;s<3;s++){
+      const seg=new THREE.Group();seg.position.set(0,s? .11:0,s?0:-.02);tailParent.add(seg);
+      const m=new THREE.Mesh(new THREE.CapsuleGeometry(.024-s*.004,.09,4,8),s===2?darkMatC:coat);
+      m.position.y=.055;seg.add(m);tailSegs.push(seg);tailParent=seg;
+    }
+    tailBase.rotation.x=-.55;
+    const [x,z]=randomSidewalkPoint();g.position.set(x,0,z);scene.add(g);
+    cats.push({g,body,headG,legs,tailBase,tailSegs,angle:rand(Math.PI*2),phase:rand(10),
+      tx:x,tz:z,state:'sit',timer:rand(1,5),speed:0,meowCd:rand(4,14)});
+  }
+}
+function updateCats(dt,now){
+  for(const cat of cats){
+    if(!cat.g.visible)continue;
+    const p=cat.g.position;
+    const dxp=p.x-player.pos.x,dzp=p.z-player.pos.z,distP=Math.hypot(dxp,dzp);
+    const threat=started&&distP<7&&(player.mode==='drive'||player.runAmount>.45||now-lastShot<1.2);
+    cat.timer-=dt;cat.meowCd-=dt;
+    let targetSpeed=0;
+    if(threat){cat.state='flee';cat.timer=Math.max(cat.timer,.9);
+      cat.tx=p.x+dxp/(distP||1)*26;cat.tz=p.z+dzp/(distP||1)*26;}
+    else if(cat.timer<=0){
+      if(cat.state==='sit'||cat.state==='flee'){
+        cat.state='walk';cat.timer=rand(5,11);
+        for(let tries=0;tries<10;tries++){
+          const a=rand(Math.PI*2),d=rand(9,30);
+          const nx=clamp(p.x+Math.cos(a)*d,-430,430),nz=clamp(p.z+Math.sin(a)*d,-430,430);
+          if(!isWaterAt(nx,nz)&&nx>GEO.bayX+18){cat.tx=nx;cat.tz=nz;break;}
+        }
+      }else{cat.state='sit';cat.timer=rand(3,8);}
+    }
+    if(cat.state!=='sit'){
+      const dx=cat.tx-p.x,dz=cat.tz-p.z,dist=Math.hypot(dx,dz);
+      if(dist<1.2&&cat.state==='walk'){cat.state='sit';cat.timer=rand(3,8);}
+      else{
+        const want=Math.atan2(dx,dz);
+        let diff=want-cat.angle;while(diff>Math.PI)diff-=Math.PI*2;while(diff<-Math.PI)diff+=Math.PI*2;
+        cat.angle+=clamp(diff,-dt*3.4,dt*3.4);
+        targetSpeed=cat.state==='flee'?3.4:1.0;
+      }
+    }
+    cat.speed=lerp(cat.speed,targetSpeed,dt*4.5);
+    p.x+=Math.sin(cat.angle)*cat.speed*dt;p.z+=Math.cos(cat.angle)*cat.speed*dt;
+    if(isWaterAt(p.x,p.z)){p.x-=Math.sin(cat.angle)*cat.speed*dt*2;p.z-=Math.cos(cat.angle)*cat.speed*dt*2;cat.angle+=Math.PI*.8;}
+    cat.g.rotation.y=cat.angle;
+    const moving=clamp(cat.speed/1.0,0,1),trot=clamp((cat.speed-1.2)/2.2,0,1);
+    cat.phase+=dt*(4.5+cat.speed*3.4);
+    const swing=Math.sin(cat.phase)*(.5+.25*trot)*moving;
+    cat.legs[0].rotation.x=swing;cat.legs[3].rotation.x=swing;
+    cat.legs[1].rotation.x=-swing;cat.legs[2].rotation.x=-swing;
+    const sitAmt=cat.state==='sit'?1:0;
+    cat.body.position.y=lerp(cat.body.position.y,.27-sitAmt*.055+Math.abs(Math.sin(cat.phase))*.018*moving,dt*6);
+    cat.body.rotation.x=lerp(cat.body.rotation.x,-sitAmt*.42,dt*5);
+    if(sitAmt){cat.legs[2].rotation.x=1.15;cat.legs[3].rotation.x=1.15;cat.legs[0].rotation.x=.12;cat.legs[1].rotation.x=.12;}
+    // Watch the player when sitting nearby; otherwise look around idly.
+    let lookYaw=Math.sin(now*.35+cat.phase)*.35*(1-moving);
+    if(started&&distP<11){
+      let rel=Math.atan2(player.pos.x-p.x,player.pos.z-p.z)-cat.angle;
+      while(rel>Math.PI)rel-=Math.PI*2;while(rel<-Math.PI)rel+=Math.PI*2;
+      lookYaw=clamp(rel,-.85,.85);
+    }
+    cat.headG.rotation.y=lerp(cat.headG.rotation.y,lookYaw,dt*5);
+    cat.headG.rotation.x=lerp(cat.headG.rotation.x,sitAmt*.30+Math.sin(cat.phase*2)*.03*moving,dt*5);
+    cat.tailBase.rotation.z=Math.sin(now*1.6+cat.phase)*(sitAmt?.5:.22);
+    cat.tailSegs[1].rotation.z=Math.sin(now*1.6+cat.phase-.7)*.35;
+    cat.tailSegs[2].rotation.z=Math.sin(now*1.6+cat.phase-1.4)*.4;
+    if(started&&cat.state==='sit'&&distP<3.2&&player.mode==='walk'&&cat.meowCd<=0){
+      cat.meowCd=rand(9,20);beep(720,.28,'sine',.035,-260);
+    }
+  }
+}
 const ENV_C={nightTop:new THREE.Color(0x071426),dayTop:new THREE.Color(0x4f8fc7),cloudTop:new THREE.Color(0x71879a),nightMid:new THREE.Color(0x16263e),dayMid:new THREE.Color(0xa9cfe8),duskMid:new THREE.Color(0xf2a56b),nightBot:new THREE.Color(0x1b2433),dayBot:new THREE.Color(0xe8e2cf),duskBot:new THREE.Color(0xffc38a),sunWarm:new THREE.Color(0xffb36b),sunDay:new THREE.Color(0xfff2d5),tmpTop:new THREE.Color(),tmpMid:new THREE.Color(),tmpBot:new THREE.Color()};
 function updateEnvironment(dt,now){
   worldState.hour=(worldState.hour+dt/45)%24;
@@ -3280,11 +3398,11 @@ function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),.05),now=performance.now()/1000;
   if(started&&!player.dead){
-    updateTrains(dt,now);updatePlayer(dt,now);updateTraffic(dt);updatePolice(dt,now);updatePeds(dt);updateCarCollisions(dt);updateMission(dt);
+    updateTrains(dt,now);updatePlayer(dt,now);updateTraffic(dt);updatePolice(dt,now);updatePeds(dt);updateCats(dt,now);updateCarCollisions(dt);updateMission(dt);
   }else{
     // Slow menu orbit
     const t=now*.045;camera.position.set(Math.sin(t)*95,42,Math.cos(t)*95+35);camera.lookAt(0,18,0);gun.visible=false;playerAvatar.visible=false;
-    updateTrains(dt,now);updateTraffic(dt);updatePeds(dt);
+    updateTrains(dt,now);updateTraffic(dt);updatePeds(dt);updateCats(dt,now);
   }
   if(messageTimer>0){messageTimer-=dt;if(messageTimer<=0)$('message').style.opacity=0;}
   for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.life-=dt;
@@ -3305,6 +3423,7 @@ function animate(){
   cullTimer-=dt;
   if(cullTimer<=0){cullTimer=.45;
     for(const ped of peds)ped.group.visible=ped.group.position.distanceToSquared(player.pos)<48400;
+    for(const cat of cats)cat.g.visible=cat.g.position.distanceToSquared(player.pos)<32400;
     for(const car of cars){
       const d2=car.group.position.distanceToSquared(player.pos);
       car.group.visible=car===player.car||car.police||d2<78400;
