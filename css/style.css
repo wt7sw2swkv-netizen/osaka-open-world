@@ -453,3 +453,6 @@ body.driving #sideButtons button,body.flying #sideButtons button,body.boating #s
 #weaponWheel,#areaPanel{z-index:70}#menuPanel{z-index:71}#mapPanel{z-index:72}#start,#end{z-index:80}
 @media(max-width:560px){#sideButtons{grid-template-columns:repeat(2,64px);max-width:134px}#sideButtons button{width:64px}}
 @media(max-height:500px){#sideButtons{grid-template-columns:repeat(3,58px);max-width:186px}#sideButtons button{width:58px;min-height:42px}}
+
+/* v47: visible version badge (cache check) */
+#versionBadge{margin-top:10px;font-size:12px;font-weight:900;letter-spacing:.14em;color:#ffd75e;opacity:.95}
