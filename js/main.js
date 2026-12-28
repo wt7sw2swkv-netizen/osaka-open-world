@@ -3099,6 +3099,39 @@ const shops=[
   {name:'家電なにわ',type:'electronics',x:-163.2,z:42,side:1,sign:'家電',color:0x176b87,item:{label:'携帯充電セット',price:900,kind:'stamina'}},
   {name:'スーパーかわぞえ',type:'supermarket',x:253.2,z:42,side:-1,sign:'スーパー',color:0x2e7d32,item:{label:'惣菜・飲料セット',price:800,kind:'heal'}},
   {name:'なにわモール',type:'mall',mall:true,x:300,z:-180,side:1,sign:'なにわモール',color:0x315a8c,item:{label:'フードコート定食',price:1000,kind:'healArmor'}},
+  // v45 enterable landmarks (fictional names; interiors in buildLandmarkInterior)
+  {name:'きたまちツインタワー',type:'landmark',landmark:'twin',x:-135,z:-225,side:1,sign:'ツインタワー',color:0x174f6b,
+   item:{label:'空中庭園カフェセット',price:900,kind:'healArmor'},returnPos:new THREE.Vector3(-135,0,-200),gateYaw:0,exitYaw:0,entranceYaw:Math.PI,
+   bounds:{hx:30,hz:22,height:30},interior:new THREE.Vector3(3050,0,700),wallColor:0xe8e2d4,
+   enterMsg:'きたまちツインタワー：ロビー・受付・エレベーターで空中庭園展望フロアへ',exitMsg:'ツインタワーを出た'},
+  {name:'なにわ城・天守',type:'landmark',landmark:'castle',x:225,z:-135,side:1,sign:'なにわ城',color:0x2e5b3a,
+   item:{label:'城下町のお土産セット',price:800,kind:'heal'},returnPos:new THREE.Vector3(225,0,-92),gateYaw:0,exitYaw:0,entranceYaw:Math.PI,
+   bounds:{hx:30,hz:24,height:24},interior:new THREE.Vector3(3300,0,700),wallColor:0xf0e9da,floorColor:0xe8dcc2,
+   enterMsg:'なにわ城・天守：鎧と屏風の展示、階段で二階と最上階の展望へ',exitMsg:'天守を出た。城公園の堀が見える'},
+  {name:'どうとん川アーケード',type:'landmark',landmark:'doton',x:0,z:45,side:1,sign:'どうとん川',color:0x8a1f2d,
+   item:{label:'食い倒れセット',price:1100,kind:'healArmor'},returnPos:new THREE.Vector3(-36,0,59),gateYaw:0,exitYaw:0,entranceYaw:Math.PI,
+   bounds:{hx:40,hz:18,height:13},interior:new THREE.Vector3(3550,0,700),wallColor:0xf0dfc8,floorColor:0xe6d3ae,
+   enterMsg:'どうとん川アーケード：屋台と提灯、運河の船が見える',exitMsg:'アーケードを出た。運河沿いの遊歩道'},
+  {name:'みなみ展望塔',type:'landmark',landmark:'tower',x:45,z:225,side:1,sign:'展望塔',color:0x8a1f2d,
+   item:{label:'展望塔グッズ＋お菓子',price:700,kind:'heal'},returnPos:new THREE.Vector3(45,0,240),gateYaw:0,exitYaw:0,entranceYaw:Math.PI,
+   bounds:{hx:18,hz:18,height:30},interior:new THREE.Vector3(3800,0,700),wallColor:0xf0e2d2,
+   enterMsg:'みなみ展望塔：お土産とおみくじ、エレベーターで展望台へ',exitMsg:'展望塔を出た。下町の飲食店街'},
+  {name:'そらまちタワー',type:'landmark',landmark:'supertall',x:135,z:315,side:1,sign:'そらまち',color:0x4527a0,
+   item:{label:'60F展望台カフェセット',price:1200,kind:'healArmor'},returnPos:new THREE.Vector3(135,0,342),gateYaw:0,exitYaw:0,entranceYaw:Math.PI,
+   bounds:{hx:24,hz:20,height:42},interior:new THREE.Vector3(4050,0,700),wallColor:0xe9e4f2,
+   enterMsg:'そらまちタワー：ロビーからエレベーターで60F展望台へ',exitMsg:'そらまちタワーを出た'},
+  {name:'にしドーム球場',type:'landmark',landmark:'dome',x:-225,z:135,side:1,sign:'にしドーム',color:0x315a8c,
+   item:{label:'球場グルメセット',price:1000,kind:'healArmor'},returnPos:new THREE.Vector3(-225,0,178),gateYaw:0,exitYaw:0,entranceYaw:Math.PI,
+   bounds:{hx:42,hz:32,height:25},interior:new THREE.Vector3(4300,0,700),wallColor:0xdfe6ee,lightPower:420,
+   enterMsg:'にしドーム球場：試合中！スタンドへ上がって観戦できる',exitMsg:'ドームを出た'},
+  {name:'うみべ水族館',type:'landmark',landmark:'aquarium',x:-338,z:205,side:1,sign:'水族館',color:0x0d4d66,
+   item:{label:'水族館グッズ＋ドリンク',price:850,kind:'stamina'},returnPos:new THREE.Vector3(-310,0,205),gateYaw:Math.PI/2,exitYaw:-Math.PI/2,entranceYaw:Math.PI,
+   bounds:{hx:34,hz:24,height:17},interior:new THREE.Vector3(4550,0,700),wallColor:0x1d3d56,floorColor:0xbcd2d8,lightPower:200,
+   enterMsg:'うみべ水族館：大水槽・クラゲ・ペンギン、2F観覧デッキへ',exitMsg:'水族館を出た。湾岸の遊歩道'},
+  {name:'うみべ大観覧車',type:'landmark',landmark:'ferris',x:-318,z:272,side:1,sign:'観覧車',color:0x8a2d5b,
+   item:{label:'観覧車グッズ＋ジュース',price:650,kind:'stamina'},returnPos:new THREE.Vector3(-306,0,272),gateYaw:Math.PI/2,exitYaw:-Math.PI/2,entranceYaw:Math.PI,
+   bounds:{hx:26,hz:20,height:26},interior:new THREE.Vector3(4800,0,700),wallColor:0xf2e2ec,
+   enterMsg:'うみべ大観覧車：乗り場からゴンドラに乗れる',exitMsg:'観覧車乗り場を出た'},
 ];
 const shopMatCache=new Map();
 function smat(color,rough=.82,metal=0){
@@ -3568,13 +3601,537 @@ function buildMall(shop){
     person.rig.group.position.y=5.22;person.victim.baseY=5.22;shop.customers.push(person);
   }
 }
+// ---- v45: enterable landmarks (fictional names, procedural interiors) ----
+// Reuses the shop interior system (bounds clamp, victims, crime context,
+// save/restore, ward travel) with per-landmark floors, ramps, blockers,
+// elevator/ride points, staff/customers and ambient sound.
+function landmarkFloorY(shop,pos,currentY){
+  const lx=pos.x-shop.interior.x,lz=pos.z-shop.interior.z;
+  for(const r of shop.ramps||[]){
+    if(lx>=r.x1&&lx<=r.x2&&lz>=r.z1&&lz<=r.z2){
+      const t=r.axis==='x'?clamp((lx-r.x1)/Math.max(.01,r.x2-r.x1),0,1):clamp((lz-r.z1)/Math.max(.01,r.z2-r.z1),0,1);
+      const y=lerp(r.y0,r.y1,t);
+      if(currentY<y+3.4)return y;
+    }
+  }
+  let best=0;
+  for(const zn of shop.zones||[]){
+    if(lx>=zn.x1&&lx<=zn.x2&&lz>=zn.z1&&lz<=zn.z2&&zn.y<=currentY+1.45&&zn.y>best)best=zn.y;
+  }
+  return best;
+}
+const skylineTex=canvasTex(1024,384,(x,w,h)=>{
+  const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#7fb6dd');g.addColorStop(.55,'#c7dfea');g.addColorStop(.78,'#e8e0c8');g.addColorStop(1,'#9db8a4');
+  x.fillStyle=g;x.fillRect(0,0,w,h);
+  x.fillStyle='rgba(255,244,200,.9)';x.beginPath();x.arc(w*.78,h*.20,34,0,7);x.fill();
+  x.fillStyle='rgba(255,255,255,.75)';
+  for(let i=0;i<26;i++){x.beginPath();x.ellipse(srand(w),srand(h*.32),srand(28,90),srand(7,16),0,0,7);x.fill();}
+  // distant hills + river band
+  x.fillStyle='#7d9a86';x.beginPath();x.moveTo(0,h*.72);
+  for(let px=0;px<=w;px+=64)x.lineTo(px,h*.72-Math.abs(Math.sin(px*.011))*44-srand(14));
+  x.lineTo(w,h*.78);x.lineTo(0,h*.78);x.fill();
+  x.fillStyle='#5d94b8';x.fillRect(0,h*.80,w,h*.07);
+  // city silhouette layers
+  for(const [base,col,minH,maxH] of [[h*.80,'#8fa5b2',40,120],[h*.88,'#5d7484',55,175],[h,'#3d4f5c',70,230]]){
+    x.fillStyle=col;let px=-10;
+    while(px<w){const bw=srand(24,64),bh=srand(minH,maxH);x.fillRect(px,base-bh,bw,bh);
+      if(srand()<.3)x.fillRect(px+bw*.35,base-bh-12,bw*.3,12);
+      x.fillStyle='rgba(255,240,180,.75)';
+      for(let wy=base-bh+10;wy<base-12;wy+=15)for(let wx=px+5;wx<px+bw-7;wx+=12)if(srand()<.4)x.fillRect(wx,wy,5,7);
+      x.fillStyle=col;px+=bw+srand(2,12);}
+  }
+  x.fillStyle='#4d6b57';x.fillRect(0,h*.94,w,h*.06);
+});
+skylineTex.wrapS=skylineTex.wrapT=THREE.ClampToEdgeWrapping;
+const skylineMat=new THREE.MeshBasicMaterial({map:skylineTex,toneMapped:false});
+function buildLandmarkInterior(shop){
+  const c=shop.interior,b=shop.bounds,hx=b.hx,hz=b.hz,H=b.height;
+  shop.zones=[{x1:-hx,x2:hx,z1:-hz,z2:hz,y:0}];shop.ramps=[];shop.blockers=[];shop.points=[];shop.anim=[];shop.customers=[];
+  shop.soundT=rand(2,5);
+  const L=(w,h,d,mat,x,y,z,shadow=false)=>sbox(shop,w,h,d,mat,c.x+x,y,c.z+z,scene,shadow);
+  const LC=(rt,rb,h,mat,x,y,z,seg=14)=>{const m=cyl(rt,rb,h,mat,c.x+x,y,c.z+z,scene,seg);m.castShadow=false;markShootable(m,'shop',{shop});return m;};
+  const sign=(text,color,w,h,x,y,z,ry=0)=>{const m=signPlane(text,color,w,h,c.x+x,y,c.z+z,ry);markShootable(m,'shop',{shop});return m;};
+  const glassP=(w,h,x,y,z,ry=0)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),glassMat);m.position.set(c.x+x,y,c.z+z);m.rotation.y=ry;scene.add(m);markShootable(m,'glass',{shop});return m;};
+  const zone=(x1,x2,z1,z2,y)=>shop.zones.push({x1,x2,z1,z2,y});
+  const ramp=(x1,x2,z1,z2,y0,y1,axis)=>shop.ramps.push({x1,x2,z1,z2,y0,y1,axis});
+  const block=(x1,x2,z1,z2,y0=0,y1=3.2)=>shop.blockers.push({x1,x2,z1,z2,y0,y1});
+  const point=(x,y,z,label,opts={})=>shop.points.push({pos:new THREE.Vector3(c.x+x,y,c.z+z),label,r:opts.r||3.4,msg:opts.msg,sub:opts.sub,
+    teleport:opts.teleport?new THREE.Vector3(c.x+opts.teleport[0],opts.teleport[1],c.z+opts.teleport[2]):null,
+    yaw:opts.yaw,price:opts.price,heal:opts.heal,buyLabel:opts.buyLabel});
+  const person=(x,y,z,ry,kind='customer',uniform=null,seated=false)=>{
+    const p=makeShopPerson(shop,c.x+x,c.z+z,ry,kind,uniform,seated);
+    p.rig.group.position.y=y+(seated?.48:0);p.victim.baseY=p.rig.group.position.y;
+    p.rig.setCastShadow(false);if(kind!=='clerk')p.rig.setDetail(false,true);
+    if(kind==='clerk'){shop.clerkRig=p.rig;shop.clerkVictim=p.victim;}else shop.customers.push(p);
+    return p;
+  };
+  const staff=(x,y,z,ry)=>person(x,y,z,ry,'clerk',shop.color);
+  const guest=(x,y,z,ry,seated=false)=>person(x,y,z,ry,'customer',null,seated);
+  // shell: floor, walls, ceiling, light strips, one point light
+  const floorTex2=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#ddd6c6';x.fillRect(0,0,w,h);
+    for(let i=0;i<=4;i++){x.strokeStyle='rgba(110,100,84,.5)';x.lineWidth=3;x.beginPath();x.moveTo(i*64,0);x.lineTo(i*64,h);x.stroke();x.beginPath();x.moveTo(0,i*64);x.lineTo(w,i*64);x.stroke();}
+    noise(x,w,h,500,.015);},Math.max(4,hx/3),Math.max(4,hz/3));
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(hx*2,hz*2),
+    new THREE.MeshStandardMaterial({map:floorTex2,color:shop.floorColor||0xffffff,roughness:.5,envMapIntensity:.3}));
+  floor.rotation.x=-Math.PI/2;floor.position.set(c.x,.02,c.z);floor.receiveShadow=true;scene.add(floor);
+  markShootable(floor,'shopFloor',{shop});
+  const wallMat=smat(shop.wallColor||0xece5d5,.92);
+  L(hx*2,H,.6,wallMat,0,H/2,-hz);L(hx*2,H,.6,wallMat,0,H/2,hz);
+  L(.6,H,hz*2,wallMat,-hx,H/2,0);L(.6,H,hz*2,wallMat,hx,H/2,0);
+  L(hx*2,.4,hz*2,smat(0xf7f3e8,.95),0,H+.2,0);
+  for(let lx=-hx+8;lx<hx;lx+=12)for(let lz=-hz+7;lz<hz;lz+=12)
+    L(3.2,.10,1.0,new THREE.MeshBasicMaterial({color:0xfff6d8}),lx,Math.min(H-.25,7.6),lz);
+  const light=new THREE.PointLight(0xfff1cf,shop.lightPower||260,Math.max(hx,hz)*3.4,1.55);
+  light.position.set(c.x,Math.min(H-1,9),c.z);scene.add(light);
+  sign(shop.name,'#'+shop.color.toString(16).padStart(6,'0'),Math.min(20,hx*1.1),2.4,0,4.9,-hz+.45,0);
+  // entrance mat + exit (south centre inside, like shops)
+  const mat=new THREE.Mesh(new THREE.PlaneGeometry(4.4,2.2),new THREE.MeshBasicMaterial({color:0x2e7d52}));
+  mat.rotation.x=-Math.PI/2;mat.position.set(c.x,.055,c.z+hz-2.0);scene.add(mat);
+  sign('出口 EXIT','#2e7d52',4.6,1.0,0,3.6,hz-.45,Math.PI);
+  glassP(4.2,3.4,0,1.8,hz-.42,Math.PI);
+  shop.exitPos=new THREE.Vector3(c.x,0,c.z+hz-2.2);
+  shop.entrancePos=new THREE.Vector3(c.x,0,c.z+hz-4.6);
+  // exterior entry ring + gate sign at the return point
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(2.1,.09,8,32),new THREE.MeshBasicMaterial({color:0xffd23f,transparent:true,opacity:.9}));
+  ring.rotation.x=Math.PI/2;ring.position.set(shop.returnPos.x,.10,shop.returnPos.z);scene.add(ring);shop.entryRing=ring;
+  const gateYaw=shop.gateYaw||0;
+  for(const s of[-1,1])cyl(.09,.11,4.6,steelMat,shop.returnPos.x+Math.cos(gateYaw)*s*3.4,2.3,shop.returnPos.z-Math.sin(gateYaw)*s*3.4,scene,8);
+  const gate=new THREE.Mesh(new THREE.PlaneGeometry(7.6,1.7),
+    new THREE.MeshBasicMaterial({map:signTexture(shop.name+' 入口','#'+shop.color.toString(16).padStart(6,'0')),side:THREE.DoubleSide,toneMapped:false}));
+  gate.position.set(shop.returnPos.x,4.35,shop.returnPos.z);gate.rotation.y=gateYaw;scene.add(gate);markShootable(gate,'structure');
+  // shared builders -------------------------------------------------------
+  const counterAt=(x,z,ry=0,hot=false)=>{
+    registerCounter(shop,c,x,z,ry,hot);
+    const fx=Math.sin(ry),fz=Math.cos(ry);
+    shop.counterPos=new THREE.Vector3(c.x+x+fx*1.9,0,c.z+z+fz*1.9);
+    staff(x-fx*1.55,0,z-fz*1.55,ry);
+    block(x-4,x+4,z-.9,z+.9,0,2.2);
+  };
+  const elevator=(x,z,topY,topLabel)=>{
+    // glass shaft + cabin doors at both levels; ride is a ding + teleport
+    L(.35,topY+3.4,3.6,steelMat,x-2.5,(topY+3.4)/2,z);L(.35,topY+3.4,3.6,steelMat,x+2.5,(topY+3.4)/2,z);
+    L(5.3,topY+3.4,.35,steelMat,x,(topY+3.4)/2,z-1.8);
+    glassP(4.6,topY+3.0,x,(topY+3)/2,z+1.82,0);
+    for(const fy of[0,topY]){
+      L(1.55,3.1,.22,smat(0xb8c2c9,.35,.7),x-.82,fy+1.55,z+1.55);
+      L(1.55,3.1,.22,smat(0xaab6bf,.35,.7),x+.82,fy+1.55,z+1.55);
+      L(3.6,.5,.3,smat(shop.color,.55),x,fy+3.45,z+1.6);
+      sign('エレベーター','#263238',3.4,.62,x,fy+3.45,z+1.78,0);
+      L(.42,.9,.14,smat(0x263238,.45,.4),x+2.15,fy+1.35,z+1.86);
+      L(.20,.20,.06,new THREE.MeshBasicMaterial({color:0xffd23f}),x+2.15,fy+1.55,z+1.95);
+    }
+    block(x-2.7,x+2.7,z-2.0,z+1.9,0,topY+3.4);
+    point(x,0,z+3.6,topLabel+'へ（エレベーター）',{teleport:[x,topY,z+3.8],yaw:Math.PI,
+      msg:`エレベーターで${topLabel}へ`,sub:`案内「${topLabel}に到着しました」`});
+    point(x,topY,z+3.6,'1Fロビーへ（エレベーター）',{teleport:[x,0,z+3.8],yaw:Math.PI,
+      msg:'エレベーターで1Fロビーへ',sub:'案内「1階、ロビーに到着しました」'});
+  };
+  const stairs=(x1,x2,z1,z2,y0,y1,axis,label)=>{
+    ramp(x1,x2,z1,z2,y0,y1,axis);
+    const n=12;
+    for(let i=0;i<n;i++){
+      const t=(i+.5)/n,y=lerp(y0,y1,t);
+      if(axis==='z')L(x2-x1,.22,(z2-z1)/n+.1,smat(0xcac2b0,.85),(x1+x2)/2,y,(z1+z2)/2+(t-.5)*(z2-z1));
+      else L((x2-x1)/n+.1,.22,z2-z1,smat(0xcac2b0,.85),(x1+x2)/2+(t-.5)*(x2-x1),y,(z1+z2)/2);
+    }
+    if(label)sign(label,'#37474f',4.2,.8,(x1+x2)/2,Math.max(y0,y1)+2.6,(z1+z2)/2,axis==='z'?0:Math.PI/2);
+  };
+  const skylineWall=(w,h,x,y,z,ry)=>{
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),skylineMat);
+    m.position.set(c.x+x,y,c.z+z);m.rotation.y=ry;scene.add(m);markShootable(m,'glass',{shop});return m;
+  };
+  const deck=(y,label,opts={})=>{
+    zone(-hx+1.2,hx-1.2,-hz+1.2,hz-1.2,y);
+    const slab=L(hx*2-.6,.4,hz*2-.6,smat(0xe4ddca,.8),0,y-.2,0);slab.receiveShadow=true;
+    // window band with city view on all four sides + mullions + railing
+    const wy=y+2.6,wh=4.6;
+    skylineWall(hx*2-2,wh,0,wy,-hz+.55,0);skylineWall(hx*2-2,wh,0,wy,hz-.55,Math.PI);
+    skylineWall(hz*2-2,wh,-hx+.55,wy,0,Math.PI/2);skylineWall(hz*2-2,wh,hx-.55,wy,0,-Math.PI/2);
+    for(let mx=-hx+4;mx<hx;mx+=6){L(.16,wh,.16,smat(0x263238,.5,.5),mx,wy,-hz+.62);L(.16,wh,.16,smat(0x263238,.5,.5),mx,wy,hz-.62);}
+    for(let mz=-hz+4;mz<hz;mz+=6){L(.16,wh,.16,smat(0x263238,.5,.5),-hx+.62,wy,mz);L(.16,wh,.16,smat(0x263238,.5,.5),hx-.62,wy,mz);}
+    L(hx*2-2,.12,.12,steelMat,0,y+1.05,-hz+1.15);L(hx*2-2,.12,.12,steelMat,0,y+1.05,hz-1.15);
+    sign(label,'#'+shop.color.toString(16).padStart(6,'0'),Math.min(18,hx),2.0,0,y+5.6,-hz+.7,0);
+    // binoculars + view point
+    for(const bx of[-hx*.45,hx*.45]){
+      LC(.09,.13,1.25,steelMat,bx,y+.62,-hz+2.3,8);
+      const scope=LC(.20,.24,.85,smat(0x37474f,.4,.6),bx,y+1.42,-hz+2.3,12);scope.rotation.x=Math.PI/2.4;
+      point(bx,y,-hz+3.6,'望遠鏡で街を見る',{r:3.0,msg:opts.viewMsg||'望遠鏡：川と高速道路、街の屋根が一望できる',sub:'客「あっちが湾やね。船も見える」'});
+    }
+    if(opts.cafe){
+      for(const [tx,tz] of [[-hx*.55,hz*.45],[0,hz*.55],[hx*.55,hz*.45]]){
+        const t=tableSet(shop,c,tx,tz,4);t.position.y=y;
+        guest(tx-1.05,y,tz,Math.PI/2,true);guest(tx+1.05,y,tz,-Math.PI/2,true);
+      }
+      point(0,y,hz*.55,'カフェで休む ¥700',{r:4.2,price:700,heal:45,buyLabel:'展望カフェのケーキセット',
+        msg:'展望カフェで休んだ。体力回復',sub:'店員「ゆっくりしていってくださいね」'});
+    }
+    guest(-hx*.3,y,-hz+3.4,Math.PI);guest(hx*.25,y,-hz+3.4,Math.PI);
+    guest(hx*.6,y,hz-3.4,0);
+  };
+  const plant=(x,y,z,sc=1)=>{
+    LC(.34*sc,.26*sc,.55*sc,smat(0x8a5a34,.85),x,y+.28*sc,z,10);
+    const leaf=new THREE.Mesh(cachedGeo('lmLeaf',()=>new THREE.IcosahedronGeometry(2.2,1)),smat(0x3f7d3a,1));
+    leaf.position.set(c.x+x,y+1.5*sc,c.z+z);leaf.scale.set(.55*sc,.62*sc,.55*sc);scene.add(leaf);
+  };
+  const bench=(x,y,z,ry=0)=>{
+    const g=new THREE.Group();g.position.set(c.x+x,y,c.z+z);g.rotation.y=ry;scene.add(g);
+    sbox(shop,3.4,.16,.85,smat(0x8a5a34,.75),0,.52,0,g);
+    sbox(shop,3.4,.7,.14,smat(0x8a5a34,.75),0,.95,-.36,g);
+    for(const px of[-1.45,1.45])sbox(shop,.12,.52,.7,steelMat,px,.26,0,g);
+    return g;
+  };
+  const id=shop.landmark;
+  if(id==='twin'){
+    // lobby: marble columns, reception, art wall, cafe; sky garden deck
+    for(const px of[-20,-10,10,20])for(const pz of[-12,4]){LC(.85,.95,9,smat(0xd8d2c2,.6),px,4.5,pz,14);block(px-1,px+1,pz-1,pz+1,0,9);}
+    L(16,.25,10,smat(0x315a8c,.9),0,.14,-4); // carpet
+    L(12,1.15,1.6,smat(0x263238,.55),0,.58,-15);sign('受付 INFORMATION','#263238',8,1.1,0,2.6,-15.9,0);
+    staff(-2.5,0,-16.6,0);guest(1.5,0,-13.4,Math.PI);
+    for(let i=0;i<4;i++){L(3.4,2.5,.18,smat(productColors[i*3%productColors.length],.8),-24+i*7.5,3.4,-hz+.75);}
+    sign('アートウォール','#37474f',7,.9,-13,5.6,-hz+.8,0);
+    shelfUnit(shop,c,-24,10,Math.PI/2,'お土産・雑貨');
+    counterAt(22,12,Math.PI,true);
+    guest(-8,0,8,rand(6));guest(6,0,-2,rand(6));guest(14,0,2,Math.PI);
+    bench(-14,0,14);bench(14,0,-10);
+    elevator(-24,-14,20,'空中庭園展望フロア');
+    deck(20,'空中庭園展望フロア',{cafe:true,viewMsg:'空中庭園：双子の塔の間から、川とキタの街が一望できる'});
+    for(let i=0;i<10;i++)plant(-hx+4+i*(hx*2-8)/9,20,hz-3.2,1.15);
+    for(let i=0;i<6;i++)plant(-hx+4+i*(hx*2-8)/5,20,-hz+5.6,.95);
+    L(10,.5,3.4,smat(0x7fb6dd,.25),0,20.28,2);block(-5,5,.3,3.7,20,20.9); // garden pond
+    point(0,20,5.6,'庭園の池を見る',{msg:'空中庭園の池：水面に塔が映っている',sub:'客「ここ、風が気持ちいいね」'});
+  }else if(id==='castle'){
+    // museum hall: armor, scrolls, castle model; stairs to 2F and keep top
+    L(20,.22,12,smat(0x6d5238,.9),0,.13,2);
+    for(let i=0;i<4;i++){
+      const ax=-21+i*7;
+      L(1.5,.9,1.5,smat(0x4d3825,.8),ax,.45,-14);
+      L(.95,1.25,.62,smat(i%2?0x8a1f2d:0x263238,.55,.35),ax,1.55,-14);       // armor torso
+      const helm=LC(.42,.55,.55,smat(0xd9a514,.4,.6),ax,2.45,-14,12);          // helmet
+      L(1.5,.12,.12,smat(0xd9a514,.4,.6),ax,2.75,-14);
+      sign(['赤備えの鎧','黒漆の鎧','金箔の兜','陣羽織'][i],'#37474f',3.2,.7,ax,3.6,-14.9,0);
+      block(ax-1,ax+1,-15,-13,0,3);
+    }
+    for(let i=0;i<3;i++){ // hanging scrolls
+      L(1.7,3.6,.12,smat(0xf4ecd8,.92),-24+i*5,3.2,hz-.75);
+      L(1.1,2.6,.14,smat(productColors[(i*4+2)%productColors.length],.85),-24+i*5,3.2,hz-.82);
+    }
+    sign('屏風・掛け軸','#5d4037',6,.9,-19,5.6,hz-.8,Math.PI);
+    // castle model in a glass case
+    L(9,1.0,7,smat(0x4d3825,.8),14,.5,-12);block(9.2,18.8,-15.8,-8.2,0,2.6);
+    L(6.4,1.1,5.2,smat(0x8d8a80,.95),14,1.55,-12);
+    let mw=4.6,my=2.1;
+    for(let tier=0;tier<3;tier++){L(mw,.95,mw*.85,whiteMat,14,my+.48,-12);
+      const roof=new THREE.Mesh(new THREE.ConeGeometry(mw*.72,.85,4),smat(0x245b63,.6));
+      roof.position.set(c.x+14,my+1.35,c.z-12);roof.rotation.y=Math.PI/4;scene.add(roof);my+=1.35;mw*=.76;}
+    glassP(8.6,2.9,14,2.45,-8.35,0);
+    sign('なにわ城 模型（縮尺1/50）','#2e5b3a',7,.9,14,4.6,-8.2,0);
+    point(14,0,-5.6,'城の模型を見る',{msg:'模型：堀と石垣、天守の重なりがよく分かる',sub:'案内「天守最上階からは城公園が一望できます」'});
+    counterAt(18,16,Math.PI);
+    guest(-12,0,-8,Math.PI);guest(-4,0,4,rand(6));guest(6,0,10,0);guest(20,0,2,rand(6));
+    bench(-16,0,12);bench(2,0,-16);
+    stairs(-hx+1.2,-hx+6.2,-16,12,0,6,'z','天守へ上がる階段');
+    zone(-hx+1.2,hx-1.2,-hz+1.2,hz-1.2,6);
+    L(hx*2-.6,.4,hz*2-.6,smat(0xe8dfca,.85),0,5.8,0);
+    sign('天守 二階・展示室','#2e5b3a',12,1.6,0,10.4,-hz+.7,0);
+    for(let i=0;i<5;i++){L(4.6,2.2,.5,smat(0xf4ecd8,.9),-20+i*10,7.4,-hz+1.6);
+      L(3.6,1.5,.55,smat(productColors[(i*2+1)%productColors.length],.8),-20+i*10,7.4,-hz+1.65);}
+    guest(-10,6,-12,Math.PI);guest(8,6,-6,rand(6));guest(18,6,8,0);
+    stairs(hx-6.2,hx-1.2,12,-16,6,13,'z','最上階への階段');
+    deck(13,'天守最上階・展望',{viewMsg:'天守最上階：堀と桜の公園、遠くに湾まで見渡せる'});
+    point(-14,13,hz-4.6,'金の飾りを見る',{msg:'金の飾りが夕日に光っている',sub:'客「写真撮って。城下町みたいやね」'});
+  }else if(id==='doton'){
+    // covered canal arcade: food stalls, lanterns, tables, canal window
+    L(hx*2-4,.18,9,smat(0x8a6a4a,.9),0,.11,0); // arcade street
+    const words=['たこ焼き','串カツ','ラーメン','かに料理','お好み焼き','寿司','うどん','焼肉'];
+    for(const side of[-1,1])for(let i=0;i<4;i++){
+      const sx=-30+i*20,sz=side*(hz-4.2);
+      L(15,5.6,.7,smat(productColors[(i*2+(side>0?1:0))%productColors.length],.8),sx,2.8,sz+side*2.6);
+      L(13,1.1,2.2,smat(0x6d5238,.8),sx,.55,sz);
+      sign(words[i+(side>0?4:0)],'#8a1f2d',9,1.9,sx,4.6,sz-side*1.35,side>0?Math.PI:0);
+      for(let n=0;n<5;n++)L(1.7,1.15,.08,smat(shop.color,.92),sx-4.4+n*2.2,3.15,sz-side*1.2);
+      for(let lx=-6;lx<=6;lx+=4){
+        const lan=new THREE.Mesh(cachedGeo('canalLantern',()=>new THREE.SphereGeometry(.42,10,8)),nightGlowMat(0xffb36b,.35,2.2));
+        lan.position.set(c.x+sx+lx,4.15,c.z+sz-side*1.7);lan.scale.y=1.25;scene.add(lan);
+        shop.anim.push({obj:lan,kind:'sway',seed:sx+lx+side});
+      }
+      block(sx-7.5,sx+7.5,sz-1.6,sz+1.6,0,3);
+      if(i%2===0)guest(sx+3,0,sz-side*3.4,side>0?0:Math.PI);
+    }
+    // giant food sign over the arcade
+    const crab=new THREE.Mesh(cachedGeo('foodSign',()=>new THREE.SphereGeometry(2.0,12,9)),nightGlowMat(0xd84315,.3,1.9));
+    crab.position.set(c.x,8.6,c.z);crab.scale.set(1.5,.95,.6);scene.add(crab);
+    sign('どうとん川・食い倒れアーケード','#8a1f2d',22,2.6,0,10.6,-hz+.7,0);
+    for(const [tx,tz] of [[-22,0],[-7,1.5],[8,-1.5],[23,0]]){
+      tableSet(shop,c,tx,tz,4);guest(tx-1.05,0,tz,Math.PI/2,true);guest(tx+1.05,0,tz,-Math.PI/2,true);
+    }
+    counterAt(33,0,-Math.PI/2,true);
+    // canal window at the west end with a moving boat silhouette
+    skylineWall(hz*2-3,7,-hx+.55,4.6,0,Math.PI/2);
+    const water=L(.3,1.6,hz*2-4,smat(0x2e86a8,.2),-hx+1.1,1.0,0);
+    const boat=new THREE.Group();boat.position.set(c.x-hx+1.7,1.95,c.z-8);scene.add(boat);
+    sbox(shop,.9,.55,5.4,smat(0x6d5238,.8),0,0,0,boat);
+    sbox(shop,.8,.8,2.6,smat(0xf4f1e8,.85),0,.62,0,boat);
+    shop.anim.push({obj:boat,kind:'boat',baseZ:c.z,range:hz-7});
+    point(-hx+4.2,0,0,'運河と船を見る',{msg:'運河：観光船が提灯の明かりを映して進んでいく',sub:'客「船から見る看板もええらしいよ」'});
+    guest(-14,0,-3,rand(6));guest(16,0,3.4,rand(6));
+  }else if(id==='tower'){
+    // base: souvenir + food street corner; elevator to the deck
+    shelfUnit(shop,c,-12,-3,0,'お土産・名物');
+    shelfUnit(shop,c,-12,3.5,0,'お菓子・飲料');
+    for(let i=0;i<3;i++){L(3.2,2.2,.5,smat(productColors[i*4%productColors.length],.8),6+i*5,2.2,-hz+.8);}
+    sign('下町の歴史写真','#8a1f2d',8,1.0,11,4.2,-hz+.85,0);
+    counterAt(11,11,Math.PI,true);
+    tableSet(shop,c,-8,9,4);guest(-9.05,0,9,Math.PI/2,true);guest(-6.95,0,9,-Math.PI/2,true);
+    guest(2,0,-6,rand(6));guest(-4,0,2,Math.PI);
+    // fortune box + lucky statue corner
+    L(1.6,1.5,1.6,smat(0xb7372e,.7),-13,.75,13);sign('おみくじ','#b7372e',2.6,.7,-13,2.1,13.85,0);
+    point(-13,0,10.6,'おみくじを引く ¥200',{price:200,heal:12,buyLabel:'おみくじ（大吉）',
+      msg:'おみくじ：大吉！体力も少し回復',sub:'客「足の裏、撫でたらご利益あるらしいで」'});
+    const statue=LC(.55,.75,2.3,smat(0xd9a514,.45,.55),13,1.15,-11,12);
+    point(13,0,-8.4,'幸運の像を見る',{msg:'幸運の像：足の裏がつるつるに光っている',sub:'案内「展望台はエレベーターでどうぞ」'});
+    elevator(-12,-13,20,'展望台');
+    deck(20,'みなみ展望塔・展望台',{cafe:true,viewMsg:'展望台：下町と繁華街、遠くに超高層と湾が見える'});
+    L(6,.35,6,smat(0x9fd8ef,.15),0,20.2,0); // glass floor panel
+    point(0,20,4.6,'ガラス床に立つ',{msg:'ガラス床：真下の街並みが見えて少し怖い',sub:'客「うわ、下見たら足すくむ」'});
+  }else if(id==='supertall'){
+    // marble lobby, art, hotel-style reception; elevator to 60F deck
+    for(const px of[-16,-8,8,16])for(const pz of[-12,2]){L(1.5,10,1.5,smat(0xe8e2d4,.55),px,5,pz);block(px-1,px+1,pz-1,pz+1,0,10);}
+    L(18,.25,12,smat(0x4527a0,.92),0,.14,-4);
+    L(14,1.2,1.8,smat(0x263238,.5),0,.6,-15.5);sign('総合案内','#263238',8,1.1,0,2.8,-16.5,0);
+    staff(-3,0,-17.2,0);guest(2,0,-13.2,Math.PI);
+    const art=L(7,5.5,.3,smat(0x7b4bb7,.7),-hx+.8,4.2,4);art.rotation.y=0;
+    sign('現代アート','#4527a0',6,.9,-hx+.85,7.6,4,Math.PI/2);
+    shelfUnit(shop,c,17,-8,-Math.PI/2,'展望台グッズ');
+    counterAt(16,12,Math.PI);
+    bench(-12,0,12);bench(12,0,-2);guest(-6,0,6,rand(6));guest(8,0,-8,Math.PI);guest(0,0,12,0);
+    plant(-19,0,14,1.3);plant(19,0,14,1.3);
+    elevator(-17,-14,32,'60F展望台');
+    deck(32,'そらまちタワー 60F展望台',{cafe:true,viewMsg:'60F展望台：大阪平野と湾、城とドームまで一望できる'});
+    L(8,.35,8,smat(0x9fd8ef,.12),0,32.2,2);
+    point(0,32,7.4,'ガラス床に立つ',{msg:'ガラス床：300m下の交差点が模型みたいに見える',sub:'客「車が米粒みたいや」'});
+    sign('地上300m','#4527a0',9,1.4,0,32+6.8,hz-.7,Math.PI);
+  }else if(id==='dome'){
+    // stadium: field, diamond, stands with fans, scoreboard, roof ribs
+    const field=L(46,.22,34,smat(0x4d8a4a,1),-4,.13,0);field.receiveShadow=true;
+    const dirt=L(17,.26,17,smat(0xb98a5e,1),-16,.16,0);dirt.rotation.y=Math.PI/4;
+    LC(1.5,1.7,.5,smat(0xc9a06a,1),-16,.32,0,14); // mound
+    for(const [bx,bz] of [[-16,0],[-9.5,6.5],[-2.5,0],[-9.5,-6.5]])L(1.1,.3,1.1,whiteMat,bx,.34,bz);
+    L(.25,7,26,smat(0x2e7d52,.8),19,3.5,0); // outfield wall
+    sign('にしドーム','#315a8c',16,2.2,19.2,8.4,0,-Math.PI/2);
+    // players + staff on the field
+    for(const [px,pz] of [[-16,0],[-9.5,6.5],[-2.5,0],[-9.5,-6.5],[8,10],[12,-8],[4,0]])
+      person(px,0,pz,rand(6),'customer',0xf4f1e8);
+    guest(-20,0,8,Math.PI/2);
+    block(-27,19,-17,17,0,1.2); // keep visitors off the field (gate gap at south-west handled by bounds edge)
+    // stands: south ramp + tiers of seats with fans, concourse on top
+    ramp(-hx+2,hx-2,19,hz-2.5,0,7,'z');
+    zone(-hx+2,hx-2,hz-2.5,hz-1.2,7);
+    for(let row=0;row<6;row++){
+      const rz=20.5+row*1.75,ry=.7+row*1.12;
+      L(hx*2-6,.55,1.7,smat(row%2?0x315a8c:0x4a7ab5,.85),0,ry,rz);
+      for(let sx=-hx+6;sx<hx-5;sx+=4.6){
+        if(srand()<.42)continue;
+        guest(sx+srand(-.8,.8),ry+.28,rz,Math.PI,true);
+      }
+    }
+    sign('三塁側スタンド','#315a8c',14,1.8,0,10.5,hz-.7,Math.PI);
+    // scoreboard north wall
+    L(30,9,.5,smat(0x14181f,.4),-4,11,-hz+.8);
+    sign('なにわ 3 - 2 ひがし  7回裏','#ffd23f',26,3.2,-4,12.5,-hz+1.1,0);
+    sign('にしドーム球場','#ffffff',18,2.2,-4,8.6,-hz+1.1,0);
+    // roof ribs + light ring
+    for(let i=0;i<7;i++){
+      const rib=new THREE.Mesh(new THREE.TorusGeometry(hz-2,.28,6,28,Math.PI),steelMat);
+      rib.position.set(c.x-hx+6+i*(hx*2-12)/6,13,c.z);rib.rotation.y=Math.PI/2;scene.add(rib);
+    }
+    const crown=new THREE.Mesh(new THREE.TorusGeometry(10,.5,8,36),nightGlowMat(0x38c8ff,.25,2.2));
+    crown.rotation.x=Math.PI/2;crown.position.set(c.x-4,21.5,c.z);scene.add(crown);
+    for(let i=0;i<8;i++){const a=i/8*Math.PI*2;L(2.6,1.1,.4,new THREE.MeshBasicMaterial({color:0xfff6d8}),-4+Math.cos(a)*26,17.5,Math.sin(a)*20);}
+    counterAt(-34,4,Math.PI/2,true);
+    shelfUnit(shop,c,-34,12,Math.PI/2,'球団グッズ');
+    guest(-30,0,18,rand(6));guest(-26,7,hz-1.9,Math.PI);
+    point(0,7,hz-1.9,'スタンドから試合を見る',{r:5,msg:'スタンド：応援の声と太鼓が響いている',sub:'ファン「あと一人！あと一人！」'});
+    point(-24,0,20,'グラウンド入口を見る',{msg:'グラウンド：芝の匂いと土の色がきれい',sub:'スタッフ「試合中は中に入れません」'});
+  }else if(id==='aquarium'){
+    // tanks with animated fish, jellyfish, penguins, ramp to 2F
+    const tank=(x,z,w,ry,label,fishColor,n=7)=>{
+      const g=new THREE.Group();g.position.set(c.x+x,0,c.z+z);g.rotation.y=ry;scene.add(g);
+      sbox(shop,w,4.6,1.6,smat(0x0d3d56,.35),0,2.3,-.4,g);
+      const waterM=new THREE.Mesh(new THREE.PlaneGeometry(w-.6,3.9),
+        new THREE.MeshPhysicalMaterial({color:0x1d7ea8,roughness:.12,transparent:true,opacity:.82,emissive:0x0d4d66,emissiveIntensity:.55}));
+      waterM.position.set(0,2.35,.45);g.add(waterM);markShootable(waterM,'glass',{shop,decalParent:g});
+      sbox(shop,w+.4,.5,2.0,smat(0x263238,.6),0,4.85,0,g);
+      sbox(shop,w+.4,.7,2.0,smat(0x263238,.6),0,.35,0,g);
+      signPlane(label,'#0d4d66',Math.min(9,w*.7),.85,0,5.55,.2,0,g);
+      for(let i=0;i<n;i++){
+        const fish=new THREE.Group();
+        const body=new THREE.Mesh(cachedGeo('lmFish',()=>new THREE.SphereGeometry(.30,10,8)),smat(fishColor,.5));
+        body.scale.set(1.7,.75,.38);fish.add(body);
+        const tail=new THREE.Mesh(cachedGeo('lmTail',()=>new THREE.ConeGeometry(.24,.5,8)),smat(fishColor,.5));
+        tail.position.x=-.62;tail.rotation.z=Math.PI/2;tail.scale.z=.3;fish.add(tail);
+        fish.position.set(rand(-w/2+1.4,w/2-1.4),rand(1.2,3.7),.1);g.add(fish);
+        shop.anim.push({obj:fish,kind:'fish',range:w/2-1.5,seed:rand(20),speed:rand(.25,.5),baseY:fish.position.y});
+      }
+      // coral / rocks
+      for(let i=0;i<5;i++){const rock=new THREE.Mesh(cachedGeo('lmRock',()=>new THREE.IcosahedronGeometry(.5,0)),smat(i%2?0x8a6a9a:0x5d7a72,.95));
+        rock.position.set(-w/2+1.5+i*(w-3)/4,.85,.15);rock.scale.y=.7;g.add(rock);}
+      return g;
+    };
+    tank(-16,-hz+2.6,26,0,'太平洋の大水槽',0x9fc6dc,9);
+    tank(15,-hz+2.6,22,0,'サンゴ礁の海',0xffb36b,8);
+    tank(-hx+2.6,-4,24,Math.PI/2,'日本の川',0x8bc34a,7);
+    tank(hx-2.6,-4,24,-Math.PI/2,'深海の生き物',0x7b4bb7,6);
+    block(-29,-3,-hz+1,-hz+4.4,0,5);block(4,26,-hz+1,-hz+4.4,0,5);
+    block(-hx+1,-hx+4.4,-16,8,0,5);block(hx-4.4,hx-1,-16,8,0,5);
+    // central whale-shark silhouette tank
+    L(20,5.2,7,smat(0x0d3d56,.35),0,2.6,-6);block(-10.4,10.4,-9.8,-2.2,0,5.4);
+    glassP(19,4.2,0,2.7,-2.35,0);
+    const shark=new THREE.Group();shark.position.set(c.x,3.1,c.z-6);scene.add(shark);
+    const sb=new THREE.Mesh(new THREE.SphereGeometry(1.15,14,10),smat(0x5d7a8a,.55));sb.scale.set(3.4,.95,1);shark.add(sb);
+    const st=new THREE.Mesh(new THREE.ConeGeometry(1.0,2.2,10),smat(0x5d7a8a,.55));
+    st.position.x=-4.6;st.rotation.z=Math.PI/2;st.scale.z=.28;shark.add(st);
+    for(let i=0;i<14;i++){const dot=new THREE.Mesh(cachedGeo('lmDot',()=>new THREE.SphereGeometry(.09,7,6)),whiteMat);
+      dot.position.set(rand(-3.4,3.4),rand(-.7,.9),rand(.7,1.05));shark.add(dot);}
+    shop.anim.push({obj:shark,kind:'shark',baseX:c.x,range:4.6,seed:0,speed:.16});
+    sign('ジンベエザメの海','#0d4d66',12,1.3,0,6.1,-2.2,0);
+    point(0,0,.6,'大水槽を見る',{msg:'大水槽：ジンベエザメがゆっくり横切っていく',sub:'客「でっかい！写真撮って」'});
+    // jellyfish corner
+    for(let i=0;i<6;i++){
+      const jx=-24+i*3.4;
+      const jelly=new THREE.Group();jelly.position.set(c.x+jx,3.4,c.z+12);scene.add(jelly);
+      const bell=new THREE.Mesh(new THREE.SphereGeometry(.55,12,8,0,Math.PI*2,0,Math.PI/2),
+        new THREE.MeshPhysicalMaterial({color:0xffb7d5,transparent:true,opacity:.75,emissive:0x8a2d5b,emissiveIntensity:.5}));
+      jelly.add(bell);
+      for(let tI=0;tI<5;tI++)cyl(.025,.015,1.1,smat(0xffb7d5,.7),Math.cos(tI*1.26)*.32,-.55,Math.sin(tI*1.26)*.32,jelly,5);
+      shop.anim.push({obj:jelly,kind:'jelly',seed:i*1.3,baseY:3.4});
+    }
+    L(22,5.4,.5,smat(0x1a2b4a,.5),-15.5,2.7,13.6);sign('クラゲの宇宙','#8a2d5b',9,1.1,-15.5,5.9,13.25,Math.PI);
+    block(-26.5,-4.5,12.6,14.4,0,5.4);
+    // penguin pool
+    L(14,.5,8,smat(0xdff4ff,.4),18,.25,11);L(12,.35,6,smat(0x5db8d8,.2),18,.55,11);
+    block(10.6,25.4,6.6,15.4,0,1.4);
+    for(let i=0;i<6;i++){
+      const px=13.5+i*1.9,pz=9+(i%2)*3.6;
+      const body=LC(.30,.38,.95,smat(0x263238,.8),px,1.15,pz,10);
+      L(.42,.62,.16,whiteMat,px,1.05,pz+.30);
+      const beak=LC(.02,.09,.30,smat(0xef6c00,.6),px,1.62,pz+.42,7);beak.rotation.x=Math.PI/2;
+    }
+    sign('ペンギンの浜辺','#176b87',9,1.1,18,3.4,15.2,Math.PI);
+    point(18,0,4.8,'ペンギンを見る',{msg:'ペンギン：よちよち歩いて水に飛び込んだ',sub:'客「かわいい！こっち見てる」'});
+    counterAt(14,19,Math.PI);
+    shelfUnit(shop,c,-24,19,Math.PI,'水族館グッズ');
+    guest(-14,0,-14,Math.PI);guest(12,0,-14,Math.PI);guest(-20,0,4,rand(6));guest(20,0,1,rand(6));
+    bench(-8,0,16);bench(6,0,16);
+    // elevator to 2F viewing deck over the big tank (east strip + north deck)
+    elevator(27,15.5,5.6,'2F観覧デッキ');
+    zone(-hx+1.2,hx-1.2,-hz+1.2,-hz+11,5.6);
+    zone(23.5,hx-1.2,-hz+1.2,hz-1.2,5.6);
+    L(hx*2-.6,.4,11,smat(0x2b4d63,.8),0,5.4,-hz+5.9);
+    L(10.5,.4,hz*2-.6,smat(0x2b4d63,.8),28.2,5.4,0);
+    L(.12,.12,hz*2-8,steelMat,23.2,6.65,4);
+    block(22.6,23.4,-12,22.8,5.6,7.2); // deck railing (opening at north deck)
+    L(hx*2-3,.12,.12,steelMat,0,6.65,-hz+11.2);
+    sign('2F 観覧デッキ','#0d4d66',11,1.4,0,9.2,-hz+.7,0);
+    guest(-12,5.6,-hz+8.6,Math.PI);guest(10,5.6,-hz+8.6,Math.PI);
+    point(0,5.6,-hz+8.8,'上から大水槽を見る',{msg:'2Fデッキ：水面の光と魚の群れがきれい',sub:'案内「餌やりの時間は案内板をご覧ください」'});
+  }else if(id==='ferris'){
+    // boarding hall, queue, ticket counter, gondola cabin with city view
+    for(let i=0;i<4;i++){L(.16,1.0,12,steelMat,-14+i*4.6,.5,6);L(.16,.12,12,smat(0x8a2d5b,.6),-14+i*4.6,1.02,6);}
+    sign('乗り場はこちら','#8a2d5b',9,1.2,-7,3.4,12.4,Math.PI);
+    counterAt(15,13,Math.PI);
+    shelfUnit(shop,c,20,-6,-Math.PI/2,'観覧車グッズ');
+    guest(-10,0,8,Math.PI);guest(-5,0,3,Math.PI);guest(4,0,10,rand(6));guest(10,0,-2,rand(6));
+    bench(-18,0,14);bench(2,0,15);
+    plant(-20,0,-14,1.2);plant(20,0,14,1.2);
+    // wheel silhouette behind glass (north wall), slowly turning
+    skylineWall(hx*2-3,15,0,9.5,-hz+.55,0);
+    const wheel=new THREE.Group();wheel.position.set(c.x,11,c.z-hz+2.2);scene.add(wheel);
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(8.6,.32,8,44),nightGlowMat(0xff5aa8,.35,2.2));wheel.add(rim);
+    for(let i=0;i<8;i++){const sp=box(.22,16.8,.22,steelMat,0,0,0,wheel,false);sp.rotation.z=i*Math.PI/8;
+      const a=i/8*Math.PI*2;box(1.7,1.7,1.7,smat(productColors[i%productColors.length],.55),Math.cos(a)*8.6,Math.sin(a)*8.6,0,wheel,false);}
+    shop.anim.push({obj:wheel,kind:'wheel'});
+    sign('うみべ大観覧車 乗り場','#8a2d5b',15,1.9,0,19.6,-hz+.75,0);
+    // gondola cabin at the top (teleport ride), swaying gently
+    const cabin=new THREE.Group();cabin.position.set(c.x,16,c.z-8);scene.add(cabin);
+    sbox(shop,5.6,.35,4.6,smat(0x8a2d5b,.6),0,-.18,0,cabin);
+    sbox(shop,5.6,.35,4.6,smat(0x8a2d5b,.6),0,3.15,0,cabin);
+    for(const px of[-2.65,2.65])for(const pz of[-2.15,2.15])sbox(shop,.22,3.3,.22,steelMat,px,1.5,pz,cabin);
+    const cg=new THREE.Mesh(new THREE.PlaneGeometry(5.2,2.9),glassMat);cg.position.set(0,1.55,-2.28);cg.rotation.y=Math.PI;cabin.add(cg);
+    const cg2=cg.clone();cg2.position.z=2.28;cg2.rotation.y=0;cabin.add(cg2);
+    sbox(shop,4.6,.55,.8,smat(0x6d4c41,.8),0,.55,1.55,cabin);
+    sbox(shop,4.6,.55,.8,smat(0x6d4c41,.8),0,.55,-1.55,cabin);
+    shop.anim.push({obj:cabin,kind:'cabin',seed:0});
+    zone(-3.2,3.2,-10.6,-5.4,16);
+    block(-hx,-3.4,-11,-5,15.4,20);block(3.4,hx,-11,-5,15.4,20);
+    block(-3.4,3.4,-hz,-10.8,15.4,20);block(-3.4,3.4,-5.2,-3.4,15.4,20);
+    skylineWall(20,9,0,17.5,-hz+1.4,0);
+    point(-8,0,-6,'観覧車に乗る',{teleport:[0,16,-8],yaw:Math.PI,r:4.2,
+      msg:'観覧車に乗った。一番上からの景色！',sub:'案内「湾と街が一望できます。ゆっくりお楽しみください」'});
+    point(0,16,-5.8,'ゴンドラを降りる',{teleport:[-8,0,-3.4],yaw:0,r:3.6,
+      msg:'観覧車を降りた',sub:'客「夜景もきれいやろうね」'});
+    point(0,16,-9.6,'ゴンドラから湾を見る',{r:2.8,msg:'ゴンドラ：湾の船と港のクレーンが見える',sub:'客「水族館の屋根、あれやね」'});
+    guest(1.4,16,-6.6,Math.PI,true);
+  }
+  shop.entranceYaw=shop.entranceYaw??0;
+}
+function updateLandmarks(dt,now){
+  if(player.insideShop<0)return;
+  const shop=shops[player.insideShop];
+  if(!shop.landmark)return;
+  for(const a of shop.anim||[]){
+    if(a.kind==='fish'){
+      const t=now*a.speed+a.seed,x=Math.sin(t)*a.range;
+      a.obj.position.x=x;a.obj.position.y=a.baseY+Math.sin(now*1.7+a.seed)*.22;
+      a.obj.rotation.y=Math.cos(t)>=0?0:Math.PI;
+    }else if(a.kind==='shark'){
+      const t=now*a.speed+a.seed;
+      a.obj.position.x=a.baseX+Math.sin(t)*a.range;
+      a.obj.position.y=3.1+Math.sin(now*.7)*.25;
+      a.obj.rotation.y=Math.cos(t)>=0?0:Math.PI;
+    }else if(a.kind==='jelly'){
+      a.obj.position.y=a.baseY+Math.sin(now*.9+a.seed)*.55;
+      const s=1+Math.sin(now*2.2+a.seed)*.10;a.obj.scale.set(s,2-s>0?1/Math.sqrt(s):1,s);
+    }else if(a.kind==='sway'){
+      a.obj.rotation.z=Math.sin(now*1.6+a.seed)*.10;
+    }else if(a.kind==='boat'){
+      a.obj.position.z=a.baseZ+Math.sin(now*.14)*a.range;
+      a.obj.position.y=1.95+Math.sin(now*1.3)*.07;
+      a.obj.rotation.y=Math.cos(now*.14)>=0?0:Math.PI;
+    }else if(a.kind==='wheel'){
+      a.obj.rotation.z+=dt*.07;
+    }else if(a.kind==='cabin'){
+      a.obj.rotation.z=Math.sin(now*.55)*.035;
+      a.obj.rotation.x=Math.sin(now*.42+1)*.022;
+    }
+  }
+  // per-landmark ambient sound (synthesized, throttled)
+  if(!audioCtx||!started)return;
+  shop.soundT-=dt;if(shop.soundT>0)return;
+  const id=shop.landmark;
+  if(id==='aquarium'){shop.soundT=rand(2.5,5);noiseAt(player.pos,1.6,.030,480,40,0,'bandpass');
+    if(Math.random()<.5)toneAt(player.pos,rand(900,1400),.35,'sine',.012,-300,30);}
+  else if(id==='dome'){shop.soundT=rand(3,6.5);noiseAt(player.pos,1.4,.045,900,45,0,'bandpass');
+    if(Math.random()<.45){toneAt(player.pos,392,.5,'square',.020,0,40);toneAt(player.pos,523,.5,'square',.018,0,40,.28);}}
+  else if(id==='castle'){shop.soundT=rand(5,9);toneAt(player.pos,660,1.1,'sine',.020,-60,40);
+    if(Math.random()<.5)noiseAt(player.pos,.8,.014,1800,30,0,'bandpass');}
+  else if(id==='doton'){shop.soundT=rand(1.8,3.6);const notes=[523,587,659,784,880];
+    toneAt(player.pos,choice(notes),.4,'triangle',.028,0,38);
+    if(Math.random()<.6)noiseAt(player.pos,.5,.030,2400,34,0,'bandpass');}
+  else if(id==='ferris'){shop.soundT=rand(3.5,7);toneAt(player.pos,180,.8,'sine',.020,40,34);
+    if(Math.random()<.5)noiseAt(player.pos,.7,.016,700,32,0,'bandpass');}
+  else{shop.soundT=rand(4,8);noiseAt(player.pos,1.8,.016,420,42,0,'bandpass'); // deck wind / lobby hush
+    if(Math.random()<.4)toneAt(player.pos,1175,.16,'sine',.014,0,36);}
+}
+
 shops.forEach((shop,i)=>{
+  if(shop.landmark){buildLandmarkInterior(shop);return;}
   shop.bounds=shop.mall?{hx:42,hz:28,height:13}:{hx:13,hz:9,height:6};
   shop.interior=shop.mall?new THREE.Vector3(2200,0,700):new THREE.Vector3(700+i*90,0,700);
   if(shop.mall)buildMall(shop);
   else{shopExterior(shop);buildRegularShop(shop);}
 });
 function shopFloorY(shop,pos,currentY){
+  if(shop.landmark)return landmarkFloorY(shop,pos,currentY);
   const c=shop.interior;
   if(shop.mall){
     const lx=pos.x-c.x,lz=pos.z-c.z;
@@ -4058,7 +4615,8 @@ function restoreSavedPosition(){
   player.insideHome=!!saved.insideHome;
   player.insideShop=Number.isFinite(saved.insideShop)&&saved.insideShop>=0&&saved.insideShop<shops.length?Math.floor(saved.insideShop):-1;
   if(player.insideHome)player.insideShop=-1;
-  player.pos.set(clamp(saved.pos.x,-520,520),saved.pos.y,clamp(saved.pos.z,-520,520));
+  if(player.insideHome||player.insideShop>=0)player.pos.set(saved.pos.x,saved.pos.y,saved.pos.z);
+  else player.pos.set(clamp(saved.pos.x,-520,520),saved.pos.y,clamp(saved.pos.z,-520,520));
   if(player.insideHome){
     const c=home.interior;
     player.pos.x=clamp(player.pos.x,c.x-11.0,c.x+8.7);player.pos.z=clamp(player.pos.z,c.z-6.7,c.z+6.7);player.pos.y=c.y;
@@ -4315,7 +4873,16 @@ const TALK_LINES={
  stall:[[['焼きたてお願いします','少し待ってくださいね'],['ソース多めで','はい、ありがとうございます'],
          ['いい匂いしてるね','お腹すいてきた']]],
  home:[[['テレビ','明日の天気は、晴れのち曇りの予報です'],['テレビ','川沿いの遊歩道では、夕方の散歩を楽しむ人の姿が見られました'],
-        ['ラジオ','この時間の交通情報です。都心環状線は順調に流れています']]]
+        ['ラジオ','この時間の交通情報です。都心環状線は順調に流れています']]],
+ landmark:{
+  twin:[['空中庭園、風気持ちいいね','双子の塔の間やからね'],['エレベーター速かった','耳、少しキーンとした']],
+  castle:[['鎧、思ったより大きいね','最上階からの眺めもええよ'],['堀の桜、春はきれいやろうね','また来たいね']],
+  doton:[['たこ焼き、熱々や','串カツも食べよ'],['船、提灯映ってきれい','写真撮ろか']],
+  tower:[['展望台から家見えるかな','あっちが湾やね'],['おみくじ大吉やった','幸運の像も撫でとこ']],
+  supertall:[['60階、耳キーンとする','ガラス床は怖いわ'],['城もドームも見える','街が模型みたいやね']],
+  dome:[['あと一人！あと一人！','応援すごいなあ'],['球場グルメ美味しい','次の回も楽しみやね']],
+  aquarium:[['ジンベエザメでっかい','クラゲもきれいやね'],['ペンギンこっち見てる','餌やりの時間、もうすぐや']],
+  ferris:[['一番上、湾が一望やね','夜景もきれいやろうね'],['ゴンドラ少し揺れる','大丈夫、ゆっくりやから']]}
 };
 let talkCd=5,talkQueue=[],talkTimer=0,talkSpeaker=null;
 function queueTalk(lines,speakers,labels){
@@ -4347,10 +4914,10 @@ function updateConversations(dt){
   if(player.insideShop>=0){
     const shop=shops[player.insideShop];
     if(shop.clerkVictim&&!shop.clerkVictim.dead&&Math.random()<.62){
-      const pair=choice(shop.mall?TALK_LINES.mall:TALK_LINES.shop[0]);
+      const pair=choice(shop.landmark?(TALK_LINES.landmark[shop.landmark]||TALK_LINES.shop[0]):shop.mall?TALK_LINES.mall:TALK_LINES.shop[0]);
       const cust=(shop.customers||[]).find(c=>c.victim&&!c.victim.dead);
       const clerk={group:shop.clerkRig.group,rig:shop.clerkRig};
-      queueTalk(pair,cust?[clerk,{group:cust.rig.group,rig:cust.rig}]:[clerk],['店員','客']);return;
+      queueTalk(pair,cust?[clerk,{group:cust.rig.group,rig:cust.rig}]:[clerk],[shop.landmark?'スタッフ':'店員','客']);return;
     }
     const custs=(shop.customers||[]).filter(c=>c.victim&&!c.victim.dead);
     if(custs.length>=2){queueTalk(choice(TALK_LINES.shop[1]),custs.slice(0,2).map(c=>({group:c.rig.group,rig:c.rig})),['客','客']);return;}
@@ -5648,7 +6215,32 @@ function interact(){
   if(player.insideShop>=0){
     const shop=shops[player.insideShop];
     if(player.pos.distanceTo(shop.exitPos)<3.4){
-      player.insideShop=-1;player.vel.set(0,0,0);player.pos.copy(shop.returnPos);player.yaw=shop.side>0?Math.PI/2:-Math.PI/2;message(shop.mall?'モールを出た。駐車場は西側':'店を出た');beep(300,.07,'sine',.05);return;
+      player.insideShop=-1;player.vel.set(0,0,0);player.pos.copy(shop.returnPos);player.pos.y=0;
+      player.yaw=shop.exitYaw!==undefined?shop.exitYaw:(shop.side>0?Math.PI/2:-Math.PI/2);
+      player.faceAngle=player.yaw+Math.PI;
+      message(shop.exitMsg||(shop.mall?'モールを出た。駐車場は西側':'店を出た'));beep(300,.07,'sine',.05);saveProgress();return;
+    }
+    if(shop.landmark&&shop.points){
+      for(const pt of shop.points){
+        if(player.pos.distanceTo(pt.pos)>=pt.r)continue;
+        if(pt.price){
+          if(player.money<pt.price){message(`お金が足りない（¥${pt.price.toLocaleString('ja-JP')}必要）`);beep(180,.12,'square',.05);return;}
+          player.money-=pt.price;player.health=clamp(player.health+(pt.heal||35),0,100);player.stamina=100;
+          message(pt.msg||`${pt.buyLabel||'買い物'}（¥${pt.price.toLocaleString('ja-JP')}）`,2.8);
+          toneAt(pt.pos,1568,.09,'square',.035,0,24);toneAt(pt.pos,2093,.13,'square',.03,0,24,.11);
+          if(pt.sub)showSubtitle(pt.sub,2.0);
+          saveProgress();return;
+        }
+        if(pt.teleport){
+          player.pos.copy(pt.teleport);player.vel.set(0,0,0);player.vy=0;player.onGround=true;
+          if(pt.yaw!==undefined){player.yaw=pt.yaw;player.faceAngle=pt.yaw+Math.PI;}
+          cameraPos.set(player.pos.x+Math.sin(player.yaw)*4.6,player.pos.y+2.1,player.pos.z+Math.cos(player.yaw)*4.6);
+          beep(1175,.16,'sine',.05);setTimeout(()=>beep(1568,.20,'sine',.045),170);noiseBurst(.25,.03,700);
+        }else beep(760,.09,'sine',.045);
+        if(pt.msg)message(pt.msg,3.0);
+        if(pt.sub)showSubtitle(pt.sub,2.4);
+        saveProgress();return;
+      }
     }
     if(player.pos.distanceTo(shop.counterPos)<4.4){
       if(currentMission().kind==='robbery'){
@@ -5672,7 +6264,7 @@ function interact(){
       if(currentMission().shop)completeMission();
       return;
     }
-    message(shop.mall?'フードコートで買える。エスカレーターで2F、緑のマットで駐車場へ':'カウンターで買える。緑のマットで外へ');return;
+    message(shop.landmark?`${shop.name}：カウンターで買える。案内表示の場所で「調べる」、緑のマットで外へ`:shop.mall?'フードコートで買える。エスカレーターで2F、緑のマットで駐車場へ':'カウンターで買える。緑のマットで外へ',3.2);return;
   }
   if(player.mode==='walk'&&player.pos.distanceTo(home.entrance)<5.2){
     player.insideHome=true;player.vel.set(0,0,0);player.pos.copy(home.startPos);
@@ -5684,8 +6276,11 @@ function interact(){
   if(station){enterStation(station);return;}
   const idx=nearestShopEntrance();
   if(idx>=0&&player.mode==='walk'){
-    const shop=shops[idx];player.insideShop=idx;player.vel.set(0,0,0);player.pos.copy(shop.entrancePos);player.yaw=0;player.elevated=false;
-    message(shop.mall?'なにわモール：吹き抜け・エスカレーター・フードコート。店員カウンターで買える':`${shop.name}：${shop.item.label} ¥${shop.item.price.toLocaleString('ja-JP')}`,3.4);beep(660,.1,'sine',.06);noiseBurst(.06,.05,900);return;
+    const shop=shops[idx];player.insideShop=idx;player.vel.set(0,0,0);player.pos.copy(shop.entrancePos);
+    player.yaw=shop.entranceYaw!==undefined?shop.entranceYaw:0;player.faceAngle=player.yaw+Math.PI;player.elevated=false;
+    cameraPos.set(player.pos.x+Math.sin(player.yaw)*4.6,player.pos.y+2.1,player.pos.z+Math.cos(player.yaw)*4.6);
+    message(shop.enterMsg||(shop.mall?'なにわモール：吹き抜け・エスカレーター・フードコート。店員カウンターで買える':`${shop.name}：${shop.item.label} ¥${shop.item.price.toLocaleString('ja-JP')}`),3.8);
+    beep(660,.1,'sine',.06);noiseBurst(.06,.05,900);saveProgress();return;
   }
   const stall=player.mode==='walk'?nearestFoodStall():null;
   if(stall){
@@ -5746,8 +6341,9 @@ function interactLabel(){
   if(player.insideShop>=0){
     const shop=shops[player.insideShop];
     if(player.pos.distanceTo(shop.exitPos)<3.4)return '出る';
+    if(shop.landmark&&shop.points)for(const pt of shop.points)if(player.pos.distanceTo(pt.pos)<pt.r)return pt.label;
     if(player.pos.distanceTo(shop.counterPos)<4.4)return currentMission().kind==='robbery'?'武器を見せて奪う':`買う ¥${(shop.item?.price||500).toLocaleString('ja-JP')}`;
-    return '調べる';
+    return shop.landmark?shop.name:'調べる';
   }
   const boatNear=nearestRideableBoat();if(boatNear)return 'ボートに乗る';
   const airNear=nearestAircraft(8.5);
@@ -5755,7 +6351,7 @@ function interactLabel(){
   if(Math.hypot(player.pos.x-AIRPORT.x,player.pos.z-AIRPORT.z)<95)return 'うみべ空港';
   if(player.pos.distanceTo(home.entrance)<5.2)return '家に入る';
   const station=nearestStationEntrance();if(station)return station.name+'駅';
-  if(nearestShopEntrance()>=0)return shops[nearestShopEntrance()].mall?'モールに入る':'店に入る';
+  if(nearestShopEntrance()>=0){const sh=shops[nearestShopEntrance()];return sh.landmark?sh.name+'に入る':sh.mall?'モールに入る':'店に入る';}
   const stall=nearestFoodStall();if(stall)return `${stall.food} ¥${stall.price.toLocaleString('ja-JP')}`;
   if(nearestVendingMachine())return '飲み物 ¥150';
   return nearestParkedBike(4.2)?'自転車に乗る':'調べる';
@@ -5943,7 +6539,7 @@ function angleLerp(a,b,t){let d=b-a;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.P
 function cameraCollide(pos,target){
   if(player.insideShop>=0){const shop=shops[player.insideShop],c=shop.interior,b=shop.bounds;
     pos.x=clamp(pos.x,c.x-b.hx+1.2,c.x+b.hx-1.2);pos.z=clamp(pos.z,c.z-b.hz+1.2,c.z+b.hz-1.2);
-    pos.y=clamp(pos.y,.6,(shop.mall?12.2:5.45));return pos;}
+    pos.y=clamp(pos.y,.6,Math.max(5.45,(b.height||6)-.7));return pos;}
   if(player.insideHome){const c=home.interior;pos.x=clamp(pos.x,c.x-11.0,c.x+8.7);pos.z=clamp(pos.z,c.z-6.7,c.z+6.7);pos.y=clamp(pos.y,c.y+.55,c.y+2.85);return pos;}
   for(let k=0;k<3;k++)for(const c of colliders){
     if(pos.x>c.minX-.4&&pos.x<c.maxX+.4&&pos.z>c.minZ-.4&&pos.z<c.maxZ+.4&&pos.y<28){
@@ -6095,6 +6691,19 @@ function updatePlayer(dt,now){
             {d:Math.abs(lz+11),x:player.pos.x,z:c.z-11.4},{d:Math.abs(lz-11),x:player.pos.x,z:c.z+11.4},
             {d:Math.abs(lz-7.2),x:player.pos.x,z:c.z+7.2}];
           options.sort((a,b2)=>a.d-b2.d);player.pos.x=options[0].x;player.pos.z=options[0].z;
+        }
+      }else if(shop.landmark){
+        const lx=player.pos.x-c.x,lz=player.pos.z-c.z,r=.45;
+        for(const bl of shop.blockers||[]){
+          if(player.pos.y<bl.y0-.6||player.pos.y>=bl.y1)continue;
+          if(lx>bl.x1-r&&lx<bl.x2+r&&lz>bl.z1-r&&lz<bl.z2+r){
+            const pushes=[
+              {d:Math.abs(lx-(bl.x1-r)),x:c.x+bl.x1-r,z:player.pos.z},
+              {d:Math.abs(lx-(bl.x2+r)),x:c.x+bl.x2+r,z:player.pos.z},
+              {d:Math.abs(lz-(bl.z1-r)),x:player.pos.x,z:c.z+bl.z1-r},
+              {d:Math.abs(lz-(bl.z2+r)),x:player.pos.x,z:c.z+bl.z2+r}];
+            pushes.sort((a,b2)=>a.d-b2.d);player.pos.x=pushes[0].x;player.pos.z=pushes[0].z;
+          }
         }
       }else if(!shop.mall&&Math.abs(player.pos.x-c.x)<5.4&&player.pos.z>c.z+5.35&&player.pos.z<c.z+7.4)player.pos.z=c.z+5.35;
     }else if(player.insideHome){
@@ -7840,7 +8449,7 @@ function placeName(){
   if(player.mode==='train'&&player.train)return `${ward}・${player.train.line.name}・次は${player.train.nextStation.name}`;
   if(player.station)return `${ward}・${player.station.line.name} ${player.station.name}駅`;
   if(player.insideHome)return `此花区・川沿い住宅街・${home.name} ${home.unit}`;
-  if(player.insideShop>=0)return `${ward}・${shops[player.insideShop].name}`;
+  if(player.insideShop>=0){const sh=shops[player.insideShop];return `${districtAt(sh.returnPos.x,sh.returnPos.z).name}・${sh.name}${sh.landmark&&player.pos.y>4?'・上階/展望':''}`;}
   if(player.mode==='boat'&&player.boat)return `${ward}・${player.boat.name}で航行中`;
   if(player.mode==='fly'&&player.aircraft)return `${ward}・${player.aircraft.name}・高度${Math.max(0,Math.round(player.aircraft.group.position.y))}m`;
   if(Math.hypot(player.pos.x-AIRPORT.x,player.pos.z-AIRPORT.z)<100)return `${ward}・うみべ空港`;
@@ -7868,7 +8477,8 @@ function drawMinimap(){
   x.clearRect(0,0,S,S);
   const grad=x.createRadialGradient(S/2,S/2,10,S/2,S/2,S/2);grad.addColorStop(0,'rgba(54,82,62,.96)');grad.addColorStop(1,'rgba(22,38,34,.96)');
   x.fillStyle=grad;x.fillRect(0,0,S,S);
-  const px=v=>S/2+(v-player.pos.x)*scale,pz=v=>S/2+(v-player.pos.z)*scale;
+  const center=player.insideHome?home.entrance:player.insideShop>=0?shops[player.insideShop].returnPos:player.pos;
+  const px=v=>S/2+(v-center.x)*scale,pz=v=>S/2+(v-center.z)*scale;
   // Bay and rivers
   x.fillStyle='rgba(62,145,205,.92)';
   x.fillRect(0,0,clamp(px(GEO.bayX),0,S),S);
@@ -7913,7 +8523,7 @@ function drawMinimap(){
     const pt=pointAtDistance(train.line,train.s);
     blip(pt.x,pt.z,train.line.css,3.4);
   }
-  for(const shop of shops)blip(shop.returnPos.x,shop.returnPos.z,shop.mall?'#7fd0ff':'#55e58a',shop.mall?6:4);
+  for(const shop of shops)blip(shop.returnPos.x,shop.returnPos.z,shop.landmark?'#ff8ac2':shop.mall?'#7fd0ff':'#55e58a',shop.mall?6:4);
   blip(home.entrance.x,home.entrance.z,'#ffd23f',5.5);
   for(const lm of LANDMARKS)blip(lm.x,lm.z,'#ff8ac2',4.2);
   blip(AIRPORT.x,AIRPORT.z,'#7fd0ff',5.5);
@@ -7929,7 +8539,7 @@ function drawMinimap(){
     x.beginPath();x.moveTo(S/2,S/2);x.lineTo(clamp(px(mt.x),8,S-8),clamp(pz(mt.z),8,S-8));x.stroke();x.setLineDash([]);
     blip(mt.x,mt.z,'#ffd23f',6);
   }
-  x.fillStyle='#fff';x.font='900 13px sans-serif';x.textAlign='center';x.fillText('N',S/2,16);x.fillStyle='rgba(0,0,0,.55)';x.fillRect(6,6,76,18);x.fillStyle='#fff';x.font='800 11px sans-serif';x.textAlign='left';x.fillText(districtAt(player.pos.x,player.pos.z).name,10,19);
+  x.fillStyle='#fff';x.font='900 13px sans-serif';x.textAlign='center';x.fillText('N',S/2,16);x.fillStyle='rgba(0,0,0,.55)';x.fillRect(6,6,76,18);x.fillStyle='#fff';x.font='800 11px sans-serif';x.textAlign='left';x.fillText(districtAt(center.x,center.z).name,10,19);
   { // view cone toward camera facing
     const viewHeading=player.mode==='drive'&&player.car?player.car.angle:player.mode==='boat'&&player.boat?player.boat.angle:player.mode==='bike'?player.bikeAngle:player.yaw+Math.PI;
     x.save();x.translate(S/2,S/2);x.rotate(Math.atan2(Math.sin(viewHeading),-Math.cos(viewHeading))+Math.PI);
@@ -7969,7 +8579,7 @@ function drawFullMap(){
     for(const st of rail.stations){x.fillStyle='#fff';x.beginPath();x.arc(px(st.x),pz(st.z),5,0,7);x.fill();x.strokeStyle=rail.css;x.lineWidth=3;x.stroke();}}
   const dot=(wx,wz,color,r,label)=>{x.fillStyle=color;x.beginPath();x.arc(px(wx),pz(wz),r,0,7);x.fill();x.strokeStyle='rgba(0,0,0,.7)';x.lineWidth=2;x.stroke();
     if(label){x.font='900 21px sans-serif';x.textAlign='center';x.fillStyle='rgba(0,0,0,.55)';const w=x.measureText(label).width+14;x.fillRect(px(wx)-w/2,pz(wz)-r-30,w,27);x.fillStyle='#fff';x.fillText(label,px(wx),pz(wz)-r-9);}};
-  for(const shop of shops)dot(shop.returnPos.x,shop.returnPos.z,shop.mall?'#7fd0ff':'#55e58a',shop.mall?11:7,shop.mall?shop.name:null);
+  for(const shop of shops)dot(shop.returnPos.x,shop.returnPos.z,shop.landmark?'#ff8ac2':shop.mall?'#7fd0ff':'#55e58a',shop.mall?11:7,shop.mall?shop.name:null);
   for(const lm of LANDMARKS)dot(lm.x,lm.z,'#ff8ac2',10,lm.name);
   dot(AIRPORT.x,AIRPORT.z,'#7fd0ff',12,'うみべ空港');
   for(const air of aircraft)if(!air.dead)dot(air.group.position.x,air.group.position.z,'#ffffff',9,air.kind==='plane'?'飛行機':'ヘリ');
@@ -8039,7 +8649,7 @@ function updateHUD(dt){
   const mission=currentMission();
   $('objectiveText').textContent=mission.title;
   const timeLeft=missionTimeLeft();
-  $('objectiveDist').textContent=player.insideHome?'家の中（拠点）':player.insideShop>=0?(shops[player.insideShop].mall?'モールの中':'店の中'):mission.kind==='escape'?(player.wanted?'警察の視界を切ろう':'手配度が付いたら逃げ切ろう'):`目的地まで ${Math.round(player.pos.distanceTo(missionTarget()))}m${mission.needCar&&player.mode!=='drive'?'（車で）':mission.needBike&&player.mode!=='bike'?'（自転車で）':mission.kind==='train'?'（駅入口へ）':''} ${(()=>{const t=missionTarget(),a=Math.atan2(-(t.x-player.pos.x),-(t.z-player.pos.z))-player.yaw;const n=((a+Math.PI*3)%(Math.PI*2))-Math.PI;return ['↑','↗','→','↘','↓','↙','←','↖'][Math.round(n/(Math.PI/4)+8)%8];})()}${timeLeft!==null?` ／ 残り${Math.ceil(timeLeft)}秒`:''}${mission.need?` ／ 進捗 ${missionProgress}/${mission.need}`:''}${mission.kind==='collect'?` ／ ${missionCheckpoint}/${mission.targets.length}`:''}${mission.reward?` ／ 報酬¥${mission.reward.toLocaleString('ja-JP')}`:''}`;
+  $('objectiveDist').textContent=player.insideHome?'家の中（拠点）':player.insideShop>=0?(shops[player.insideShop].landmark?shops[player.insideShop].name+'の中':shops[player.insideShop].mall?'モールの中':'店の中'):mission.kind==='escape'?(player.wanted?'警察の視界を切ろう':'手配度が付いたら逃げ切ろう'):`目的地まで ${Math.round(player.pos.distanceTo(missionTarget()))}m${mission.needCar&&player.mode!=='drive'?'（車で）':mission.needBike&&player.mode!=='bike'?'（自転車で）':mission.kind==='train'?'（駅入口へ）':''} ${(()=>{const t=missionTarget(),a=Math.atan2(-(t.x-player.pos.x),-(t.z-player.pos.z))-player.yaw;const n=((a+Math.PI*3)%(Math.PI*2))-Math.PI;return ['↑','↗','→','↘','↓','↙','←','↖'][Math.round(n/(Math.PI/4)+8)%8];})()}${timeLeft!==null?` ／ 残り${Math.ceil(timeLeft)}秒`:''}${mission.need?` ／ 進捗 ${missionProgress}/${mission.need}`:''}${mission.kind==='collect'?` ／ ${missionCheckpoint}/${mission.targets.length}`:''}${mission.reward?` ／ 報酬¥${mission.reward.toLocaleString('ja-JP')}`:''}`;
   const interactText=interactLabel();$('btnInteract').textContent=interactText;
   if(player.mode==='walk'&&player.station)$('btnEnter').textContent=stoppedTrainAt(player.station)?'電車に乗る':'電車を待つ';
   else if(player.mode==='walk'&&nearestStationEntrance())$('btnEnter').textContent='駅に入る';
@@ -8074,14 +8684,14 @@ function safe(name,fn){try{fn();}catch(err){if(!_errSeen.has(name)){_errSeen.add
 function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),.05),now=performance.now()/1000;
-  if(![player.pos.x,player.pos.y,player.pos.z].every(Number.isFinite)||player.pos.y<-14||Math.abs(player.pos.x)>WORLD+40||Math.abs(player.pos.z)>WORLD+40){
+  if(![player.pos.x,player.pos.y,player.pos.z].every(Number.isFinite)||player.pos.y<-14||(player.insideShop<0&&!player.insideHome&&(Math.abs(player.pos.x)>WORLD+40||Math.abs(player.pos.z)>WORLD+40))){
     player.station=null;player.train=null;player.mode='walk';player.insideShop=-1;player.insideHome=false;
     document.body.classList.remove('driving','cycling','train','flying','boating');
     player.pos.copy(home.entrance);player.pos.y=0;player.vel.set(0,0,0);player.vy=0;player.onGround=true;player.elevated=false;
     if(started)message('家の前に戻った',2.2);
   }
   if(started&&!player.dead){
-    safe('trains',()=>updateTrains(dt,now));safe('player',()=>updatePlayer(dt,now));
+    safe('trains',()=>updateTrains(dt,now));safe('player',()=>updatePlayer(dt,now));safe('landmarks',()=>updateLandmarks(dt,now));
     if(player.mode==='walk'&&player.station&&Math.abs(stationLocal(player.station,player.pos).across)<4.2){
       const nearTrain=trains.find(t=>t.line===player.station.line&&Math.abs(t.speed)>3&&t.cars?.[0]&&t.cars[0].group.position.distanceTo(player.pos)<55);
       if(nearTrain&&now>(player.trackWarnCd||0)){player.trackWarnCd=now+3.5;message('電車が来る！線路からホームへ戻って（「調べる」で戻れる）',2.8);beep(988,.16,'square',.06);setTimeout(()=>beep(988,.16,'square',.055),210);}
