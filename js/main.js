@@ -3014,7 +3014,8 @@ function selectWeapon(index,announce=true){
 function cycleWeapon(step=1){selectWeapon(player.weaponIndex+step);}
 function refillAllWeapons(){
   player.weaponAmmo=WEAPONS.map(w=>({mag:w.mag||0,reserve:w.reserve??0}));
-  
+  syncLegacyAmmo();refreshWeaponUI();
+}
 // Ward area select / fast travel (fictional ward names).
 function refreshAreaUI(){
   const current=districtAt(player.pos.x,player.pos.z);
@@ -3076,7 +3077,6 @@ function fastTravelDistrict(index){
   }
 }
 syncLegacyAmmo();refreshWeaponUI();
-}
 { // Weapon wheel / grid
   const grid=$('weaponGrid'),wheel=$('weaponWheel');
   if(grid&&wheel){
@@ -5272,8 +5272,9 @@ function stationLocal(st,pos){
 function groundHeight(pos,currentY,elevated){
   if(typeof player!=='undefined'&&player.station&&pos===player.pos){
     const st=player.station,{along,across}=stationLocal(st,pos),aa=Math.abs(across),al=Math.abs(along);
+    if(al<=32&&aa>3.0&&aa<4.4)return lerp(st.line.y+.15,st.platformY,(aa-3.0)/1.4); // step up deck->platform
     if(al<=29.5&&aa>=3.2&&aa<=8.9)return st.platformY; // platform strip (both sides)
-    if(aa<=5.0)return st.line.y+.15; // track deck, any distance along the line
+    if(aa<=5.4)return st.line.y+.15; // track deck, any distance along the line
     if(st.line.type==='subway')return st.platformY; // tunnel walls (clamped in update)
     return 0; // jumped off the elevated platform side/end: fall to the street
   }
@@ -5657,6 +5658,28 @@ function toggleBoat(){
   $('btnHorn').textContent='汽笛';$('btnExitVehicle').textContent='船を降りる';
   message(`${boat.name}：ハンドルで舵、アクセルで前進、ブレーキで減速／バック。「船を降りる」はいつでも`,3.8);
   beep(392,.16,'sine',.06);setTimeout(()=>beep(294,.22,'sine',.05),180);noiseBurst(.16,.07,480);
+}
+function returnToPlatform(station){
+  if(!station)return false;
+  player.station=station;player.queuedBoard=null;player.mode='walk';
+  player.pos.copy(station.platform);player.pos.y=station.platformY;
+  player.vel.set(0,0,0);player.vy=0;player.onGround=true;player.elevated=false;
+  $('btnEnter').textContent=stoppedTrainAt(station)?'電車に乗る':'電車を待つ';
+  message(`${station.name}駅ホームに戻った。出口はホーム端の「駅を出る」`,2.6);beep(520,.09,'sine',.05);
+  return true;
+}
+function stationTrackNear(){
+  // On/near a track deck close to a station, even outside station mode.
+  if(player.mode!=='walk'||player.insideShop>=0||player.insideHome)return null;
+  let best=null,bd=75;
+  for(const st of railStations){
+    const {along,across}=stationLocal(st,player.pos);
+    if(Math.abs(across)>5.4)continue;
+    if(Math.abs(player.pos.y-(st.line.y+.15))>3.2&&Math.abs(player.pos.y-st.platformY)>3.2)continue;
+    const d=Math.hypot(along,across);
+    if(d<bd){bd=d;best=st;}
+  }
+  return best;
 }
 function enterStation(station){
   player.station=station;player.vel.set(0,0,0);player.elevated=false;
@@ -6192,18 +6215,16 @@ function interact(){
   if(player.mode==='walk'&&player.station){
     const station=player.station,train=stoppedTrainAt(station);
     const {along,across}=stationLocal(station,player.pos);
-    const onTrack=Math.abs(across)<4.6&&Math.abs(along)<40;
+    const onTrack=Math.abs(across)<5.4;
+    if(onTrack){returnToPlatform(station);return;} // always a way back, even if a train is stopped here
     if(train){boardTrain(train);return;}
-    if(onTrack){ // always a way back from the tracks
-      player.pos.copy(station.platform);player.pos.y=station.platformY;player.vel.set(0,0,0);player.vy=0;player.onGround=true;
-      message(`${station.name}駅ホームに戻った。出口はホーム端の「駅を出る」`,2.6);beep(520,.09,'sine',.05);return;
-    }
     if(player.pos.distanceTo(station.exitPoint)<11||along>20){exitStation();return;}
     const arriving=arrivingTrainAt(station,80);
     if(arriving){player.queuedBoard=arriving;message('電車が来たら自動で乗るよ（予約乗車）',2.6);beep(784,.1,'sine',.05);return;}
     const info=nextTrainInfo(station);
     message(`${station.line.name} ${station.name}駅：次の電車まで約${info?Math.max(5,Math.round(info.dist/9)):30}秒。出口はホーム端、飛び降りても出られる`,3);return;
   }
+  {const trackSt=stationTrackNear();if(trackSt&&!player.station){returnToPlatform(trackSt);return;}}
   if(player.insideHome){
     const pts=home.points;
     if(player.pos.distanceTo(pts.exit)<3.6){
@@ -6344,12 +6365,13 @@ function interactLabel(){
   if(player.mode==='train')return player.train.station?'降りる':'次は'+player.train.nextStation.name;
   if(player.mode==='walk'&&player.station){
     const {along,across}=stationLocal(player.station,player.pos);
+    if(Math.abs(across)<5.4)return 'ホームに戻る';
     if(stoppedTrainAt(player.station))return '電車に乗る';
-    if(Math.abs(across)<4.6&&Math.abs(along)<40)return 'ホームに戻る';
     if(player.pos.distanceTo(player.station.exitPoint)<11||along>20)return '駅を出る';
     if(arrivingTrainAt(player.station,80))return player.queuedBoard?'乗車予約中':'電車に乗る';
     return '電車を待つ';
   }
+  if(player.mode==='walk'&&!player.station&&stationTrackNear())return 'ホームに戻る';
   if(player.insideHome){
     const pts=home.points;
     if(player.pos.distanceTo(pts.exit)<3.6)return '家を出る';
