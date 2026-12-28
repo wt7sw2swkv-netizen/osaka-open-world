@@ -16,7 +16,7 @@ const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.08,1200);
 scene.add(camera);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setSize(innerWidth,innerHeight);
-let pixelRatioCap=Math.min(devicePixelRatio||1,1.5);
+let pixelRatioCap=Math.min(devicePixelRatio||1,innerWidth<900?1.35:1.5);
 renderer.setPixelRatio(pixelRatioCap);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -27,7 +27,7 @@ $('game').appendChild(renderer.domElement);
 
 const hemi=new THREE.HemisphereLight(0xcfe8ff,0x6b6252,1.65); scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff2d5,3.2);
-sun.castShadow=true; sun.shadow.mapSize.set(1536,1536);
+sun.castShadow=true; sun.shadow.mapSize.set(innerWidth<900?1280:1536,innerWidth<900?1280:1536);
 sun.shadow.camera.left=-118;sun.shadow.camera.right=118;sun.shadow.camera.top=118;sun.shadow.camera.bottom=-118;
 sun.shadow.camera.near=10;sun.shadow.camera.far=420;sun.shadow.bias=-0.00035;sun.shadow.normalBias=.035;sun.shadow.radius=3;
 scene.add(sun,sun.target);
@@ -40,15 +40,14 @@ scene.add(sun,sun.target);
 function canvasTex(w,h,draw,rx=1,ry=1){
   const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
-  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
 }
 function noise(ctx,w,h,n,alpha){for(let i=0;i<n;i++){ctx.fillStyle=`rgba(${srand(255)|0},${srand(255)|0},${srand(255)|0},${alpha})`;ctx.fillRect(srand(w),srand(h),srand(1,3),srand(1,3));}}
 const asphaltTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#303439';x.fillRect(0,0,w,h);noise(x,w,h,22000,.11);
   for(let i=0;i<34;i++){x.fillStyle=`rgba(${18+srand(35)|0},${20+srand(35)|0},${22+srand(35)|0},${srand(.08,.24)})`;x.beginPath();x.ellipse(srand(w),srand(h),srand(18,95),srand(8,42),srand(3),0,7);x.fill();}
   x.strokeStyle='rgba(12,13,15,.5)';x.lineWidth=2;for(let i=0;i<16;i++){x.beginPath();let px=srand(w),py=srand(h);x.moveTo(px,py);for(let j=0;j<5;j++){px+=srand(-38,38);py+=srand(12,52);x.lineTo(px,py);}x.stroke();}
-  x.fillStyle='rgba(245,246,240,.94)';x.fillRect(248,14,16,178);x.fillRect(248,318,16,178);
-  x.fillStyle='rgba(245,246,240,.68)';x.fillRect(14,0,7,h);x.fillRect(491,0,7,h);
-  x.fillStyle='rgba(255,205,70,.5)';x.fillRect(72,0,5,h);x.fillRect(435,0,5,h);},1,36);
+  // No baked lane markings: repeated painted lines alias/shimmer and look like flowing.
+  for(let i=0;i<900;i++){x.fillStyle=`rgba(210,214,218,${srand(.03,.10)})`;x.fillRect(srand(w),srand(h),1.4,1.4);}},2,80);
 const groundTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#8f8b7e';x.fillRect(0,0,w,h);noise(x,w,h,16000,.09);
   for(let i=0;i<8;i++)for(let j=0;j<8;j++){x.fillStyle=`rgba(${115+srand(45)|0},${112+srand(42)|0},${98+srand(35)|0},.28)`;x.fillRect(i*64+2,j*64+2,60,60);}
   x.strokeStyle='rgba(62,63,58,.55)';x.lineWidth=3;for(let i=0;i<=8;i++){x.beginPath();x.moveTo(i*64,0);x.lineTo(i*64,h);x.stroke();x.beginPath();x.moveTo(0,i*64);x.lineTo(w,i*64);x.stroke();}
@@ -87,7 +86,9 @@ const buildingMats=[
   ['#d0c3ae','#4a6074'],['#9b7f72','#2d4257'],['#aeb8ba','#31536e'],['#c9a58c','#3a4f63']
 ].map(([b,w])=>{const t=buildingTex(b,w);return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:.22,emissive:0xffdf9e,emissiveMap:t,emissiveIntensity:0,roughness:.72,metalness:.06,envMapIntensity:.38});});
 const roofMat=new THREE.MeshStandardMaterial({color:0x555b60,roughness:.95});
-const roadMat=new THREE.MeshStandardMaterial({map:asphaltTex,bumpMap:asphaltTex,bumpScale:.1,roughness:.86,metalness:.03,envMapIntensity:.55});
+const roadMat=new THREE.MeshStandardMaterial({map:asphaltTex,bumpMap:asphaltTex,bumpScale:.045,roughness:.9,metalness:.02,envMapIntensity:.45,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+const segmentAsphaltTex=asphaltTex.clone();segmentAsphaltTex.repeat.set(10,2);segmentAsphaltTex.needsUpdate=true;
+const segmentRoadMat=new THREE.MeshStandardMaterial({map:segmentAsphaltTex,bumpMap:segmentAsphaltTex,bumpScale:.04,roughness:.9,metalness:.02,envMapIntensity:.45,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
 const groundMat=new THREE.MeshStandardMaterial({map:groundTex,bumpMap:groundTex,bumpScale:.06,roughness:.98,envMapIntensity:.18});
 const concreteMat=new THREE.MeshStandardMaterial({map:concreteTex,roughness:.95});
 const steelMat=new THREE.MeshStandardMaterial({color:0x707982,roughness:.45,metalness:.65});
@@ -309,12 +310,31 @@ function segmentRail(a,b,offset,y,mat=steelMat,parent=scene){
   }
   // Grid roads. North-south roads become bridges over the two rivers.
   for(const r of ROADS){
-    const v=new THREE.Mesh(new THREE.PlaneGeometry(23,930),roadMat);v.rotation.x=-Math.PI/2;v.position.set(r,.025,0);v.receiveShadow=true;scene.add(v);
-    const hz=new THREE.Mesh(new THREE.PlaneGeometry(930,23),roadMat);hz.rotation.x=-Math.PI/2;hz.rotation.z=Math.PI/2;hz.position.set(0,.03,r);hz.receiveShadow=true;scene.add(hz);
+    const v=new THREE.Mesh(new THREE.PlaneGeometry(23,930),roadMat);v.rotation.x=-Math.PI/2;v.position.set(r,.06,0);v.receiveShadow=true;scene.add(v);
+    const hz=new THREE.Mesh(new THREE.PlaneGeometry(930,23),roadMat);hz.rotation.x=-Math.PI/2;hz.rotation.z=Math.PI/2;hz.position.set(0,.065,r);hz.receiveShadow=true;scene.add(hz);
+  }
+  { // Static lane dashes + edge lines (instanced, world-anchored: no texture flow)
+    const dashT=[],edgeT=[];
+    for(const r of ROADS){
+      for(let p=-456;p<=456;p+=12){
+        if(ROADS.some(c=>Math.abs(p-c)<15))continue; // keep intersections clear
+        dashT.push([r,p,0]);dashT.push([p,r,1]);
+      }
+      edgeT.push([r-10.6,0,0]);edgeT.push([r+10.6,0,0]);edgeT.push([0,r-10.6,1]);edgeT.push([0,r+10.6,1]);
+    }
+    const dashMat=new THREE.MeshBasicMaterial({color:0xf2f3ec,transparent:true,opacity:.82,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+    const dashes=new THREE.InstancedMesh(new THREE.PlaneGeometry(.34,4.6),dashMat,dashT.length);
+    const edges=new THREE.InstancedMesh(new THREE.PlaneGeometry(.28,930),dashMat,edgeT.length);
+    const m4=new THREE.Matrix4(),v=new THREE.Vector3(),sc=new THREE.Vector3(1,1,1);
+    dashT.forEach((t,i)=>{const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,t[2]?Math.PI/2:0));
+      m4.compose(v.set(t[0],.105,t[1]),q,sc);dashes.setMatrixAt(i,m4);});
+    edgeT.forEach((t,i)=>{const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,t[2]?Math.PI/2:0));
+      m4.compose(v.set(t[0],.10,t[1]),q,sc);edges.setMatrixAt(i,m4);});
+    dashes.receiveShadow=true;edges.receiveShadow=true;scene.add(dashes,edges);
   }
   // Radial avenues from the centre toward the bay, hills and river crossings.
   for(const road of RADIAL_ROADS){
-    segmentStrip(road[0],road[1],17,.045,roadMat,scene,.07);
+    segmentStrip(road[0],road[1],17,.075,segmentRoadMat,scene,.07);
     segmentRail(road[0],road[1],-8.2,.42);segmentRail(road[0],road[1],8.2,.42);
   }
   // Bridge decks, parapets and piers
@@ -435,15 +455,15 @@ function signalPhase(now=performance.now()/1000){
   }
   // Crosswalk stripes + stop lines (single instanced draw)
   const stripeGeo=new THREE.PlaneGeometry(1,1);
-  const stripeMat=new THREE.MeshBasicMaterial({color:0xf5f6f0,transparent:true,opacity:.88});
+  const stripeMat=new THREE.MeshBasicMaterial({color:0xf5f6f0,transparent:true,opacity:.88,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-5});
   const transforms=[];
   for(const x of ROADS)for(const z of ROADS){
     for(let i=-2;i<=2;i++){
-      transforms.push([x+i*3.6,.055,z-9.6,2.1,4.6,0]);transforms.push([x+i*3.6,.055,z+9.6,2.1,4.6,0]);
-      transforms.push([x-9.6,.056,z+i*3.6,4.6,2.1,0]);transforms.push([x+9.6,.056,z+i*3.6,4.6,2.1,0]);
+      transforms.push([x+i*3.6,.115,z-9.6,2.1,4.6,0]);transforms.push([x+i*3.6,.115,z+9.6,2.1,4.6,0]);
+      transforms.push([x-9.6,.116,z+i*3.6,4.6,2.1,0]);transforms.push([x+9.6,.116,z+i*3.6,4.6,2.1,0]);
     }
-    transforms.push([x+5.2,.057,z-13.4,9,.75,0]);transforms.push([x-5.2,.057,z+13.4,9,.75,0]);
-    transforms.push([x-13.4,.058,z-5.2,.75,9,0]);transforms.push([x+13.4,.058,z+5.2,.75,9,0]);
+    transforms.push([x+5.2,.117,z-13.4,9,.75,0]);transforms.push([x-5.2,.117,z+13.4,9,.75,0]);
+    transforms.push([x-13.4,.118,z-5.2,.75,9,0]);transforms.push([x+13.4,.118,z+5.2,.75,9,0]);
   }
   const stripes=new THREE.InstancedMesh(stripeGeo,stripeMat,transforms.length);
   const m4=new THREE.Matrix4(),q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,0)),v=new THREE.Vector3(),sc=new THREE.Vector3();
@@ -490,15 +510,15 @@ function signalPhase(now=performance.now()/1000){
   curbTransforms.forEach((t,i)=>{const qq=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,t[2]?Math.PI/2:0,0));m4.compose(v.set(t[0],.12,t[1]),qq,sc.set(1,1,1));curb.setMatrixAt(i,m4);});
   curb.receiveShadow=true;scene.add(curb);
   const manholes=new THREE.InstancedMesh(new THREE.CylinderGeometry(.72,.72,.045,18),new THREE.MeshStandardMaterial({color:0x3b4045,roughness:.55,metalness:.55}),manholeTransforms.length);
-  manholeTransforms.forEach((t,i)=>{m4.compose(v.set(t[0],.065,t[1]),cq,sc.set(1,1,1));manholes.setMatrixAt(i,m4);});scene.add(manholes);
+  manholeTransforms.forEach((t,i)=>{m4.compose(v.set(t[0],.095,t[1]),cq,sc.set(1,1,1));manholes.setMatrixAt(i,m4);});scene.add(manholes);
   const drains=new THREE.InstancedMesh(new THREE.BoxGeometry(.55,.05,1.5),darkMat,drainTransforms.length);
-  drainTransforms.forEach((t,i)=>{m4.compose(v.set(t[0],.06,t[1]),cq,sc.set(1,1,1));drains.setMatrixAt(i,m4);});scene.add(drains);
+  drainTransforms.forEach((t,i)=>{m4.compose(v.set(t[0],.09,t[1]),cq,sc.set(1,1,1));drains.setMatrixAt(i,m4);});scene.add(drains);
   const tactile=new THREE.InstancedMesh(new THREE.BoxGeometry(.62,.045,66),new THREE.MeshStandardMaterial({color:0xd9b93a,roughness:.9}),tactileTransforms.length);
   tactileTransforms.forEach((t,i)=>{m4.compose(v.set(t[0],.16,t[1]),cq,sc.set(1,1,1));tactile.setMatrixAt(i,m4);});scene.add(tactile);
   window.__puddleMat=new THREE.MeshPhysicalMaterial({color:0x9fc4d8,roughness:.03,metalness:.05,transparent:true,opacity:0,envMapIntensity:1.8,depthWrite:false});
   const puddles=new THREE.InstancedMesh(new THREE.CircleGeometry(1,20),window.__puddleMat,150);
   const pq=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,0));
-  for(let i=0;i<150;i++){const road=schoice(ROADS),vert=srand()<.5;m4.compose(v.set(vert?road+srand(-8,8):srand(-440,440),.062,vert?srand(-440,440):road+srand(-8,8)),pq,sc.set(srand(1.2,4.2),srand(.7,2),1));puddles.setMatrixAt(i,m4);}
+  for(let i=0;i<150;i++){const road=schoice(ROADS),vert=srand()<.5;m4.compose(v.set(vert?road+srand(-8,8):srand(-440,440),.125,vert?srand(-440,440):road+srand(-8,8)),pq,sc.set(srand(1.2,4.2),srand(.7,2),1));puddles.setMatrixAt(i,m4);}
   scene.add(puddles);
   // Distant skyline silhouettes for air/depth
   for(let i=0;i<72;i++){
@@ -539,7 +559,7 @@ function updateSignals(dt,now){
 const EXP=330, EXP_H=9; // EXP kept for legacy HUD/mission references
 function expresswaySegment(a,b){
   segmentStrip(a,b,19,EXP_H-.35,concreteMat,scene,.75);
-  segmentStrip(a,b,17,EXP_H+.06,roadMat,scene,.10);
+  segmentStrip(a,b,17,EXP_H+.06,segmentRoadMat,scene,.10);
   segmentRail(a,b,-9.2,EXP_H+.62);segmentRail(a,b,9.2,EXP_H+.62);
   // lane dashes
   const len=Math.hypot(b[0]-a[0],b[1]-a[1]),steps=Math.max(1,Math.floor(len/18));
@@ -568,7 +588,7 @@ function expresswayRing(points){
       const b=[lerp(ramp.a[0],ramp.b[0],t1),lerp(ramp.a[1],ramp.b[1],t1)];
       const y=lerp(EXP_H,0,(t0+t1)/2);
       segmentStrip(a,b,17,y-.3,concreteMat,scene,.7);
-      segmentStrip(a,b,15,y+.08,roadMat,scene,.09);
+      segmentStrip(a,b,15,y+.08,segmentRoadMat,scene,.09);
       segmentRail(a,b,-8.2,y+.55);segmentRail(a,b,8.2,y+.55);
       if(i%3===1&&y>1.4)cyl(1.2,1.6,y,concreteMat,(a[0]+b[0])/2,y/2-.2,(a[1]+b[1])/2,scene,10);
     }
@@ -1820,6 +1840,10 @@ const missionDefs=[
   {kind:'highway',title:'都心環状高速の南入口へ行く',target:new THREE.Vector3(115,0,242),reward:5000},
   {kind:'train',title:'駅から電車に乗る',target:new THREE.Vector3(0,0,-118),reward:6000},
   {kind:'escape',title:'手配を振り切る',target:new THREE.Vector3(-360,0,360),reward:10000},
+  {kind:'delivery',title:'淀川の橋を渡って北へ',target:new THREE.Vector3(90,0,-405),reward:7000},
+  {kind:'delivery',title:'大阪湾の港へ荷物を届ける',target:new THREE.Vector3(-360,0,-18),reward:8000},
+  {kind:'photo',title:'大和川沿いで写真スポットに立つ',target:new THREE.Vector3(180,0,360),reward:5000,hold:3},
+  {kind:'train',title:'地下鉄に乗って移動する',target:new THREE.Vector3(38,0,60),reward:6500},
 ];
 let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWanted=false;
 function currentMission(){return missionDefs[missionIndex%missionDefs.length];}
@@ -1882,28 +1906,31 @@ moon.position.set(-420,330,-620);scene.add(moon);
 let audioCtx=null,engineOsc=null,engineOsc2=null,engineGain=null,ambienceGain=null,rainGain=null,skidGain=null,trainGain=null,trainClackCd=0;
 function initAudio(){
   if(audioCtx)return;try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    const master=audioCtx.createGain();master.gain.value=.9;
+    const comp=audioCtx.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=6;
+    master.connect(comp).connect(audioCtx.destination);audioCtx.__master=master;
     engineOsc=audioCtx.createOscillator();engineGain=audioCtx.createGain();engineOsc.type='sawtooth';engineGain.gain.value=0;
     const filter=audioCtx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=420;
-    engineOsc.connect(filter).connect(engineGain).connect(audioCtx.destination);engineOsc.start();
+    engineOsc.connect(filter).connect(engineGain).connect(audioCtx.__master||audioCtx.destination);engineOsc.start();
     engineOsc2=audioCtx.createOscillator();engineOsc2.type='triangle';engineOsc2.frequency.value=104;
     const engineGain2=audioCtx.createGain();engineGain2.gain.value=.35;
     engineOsc2.connect(engineGain2).connect(filter);engineOsc2.start();
     const noiseBuf=audioCtx.createBuffer(1,audioCtx.sampleRate*2,audioCtx.sampleRate),nd=noiseBuf.getChannelData(0);
     for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
-    const mkNoise=(freq,type,gain)=>{const src=audioCtx.createBufferSource();src.buffer=noiseBuf;src.loop=true;const f=audioCtx.createBiquadFilter();f.type=type;f.frequency.value=freq;const g=audioCtx.createGain();g.gain.value=gain;src.connect(f).connect(g).connect(audioCtx.destination);src.start();return g;};
+    const mkNoise=(freq,type,gain)=>{const src=audioCtx.createBufferSource();src.buffer=noiseBuf;src.loop=true;const f=audioCtx.createBiquadFilter();f.type=type;f.frequency.value=freq;const g=audioCtx.createGain();g.gain.value=gain;src.connect(f).connect(g).connect(audioCtx.__master||audioCtx.destination);src.start();return g;};
     ambienceGain=mkNoise(520,'lowpass',.018);rainGain=mkNoise(2600,'bandpass',0);skidGain=mkNoise(1150,'bandpass',0);trainGain=mkNoise(240,'lowpass',0);
   }catch(e){}
 }
 function beep(freq,dur,type='square',vol=.08,slide=0){
   if(!audioCtx)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime;
   o.type=type;o.frequency.setValueAtTime(freq,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),t+dur);
-  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(audioCtx.destination);o.start(t);o.stop(t+dur);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(audioCtx.__master||audioCtx.destination);o.start(t);o.stop(t+dur);
 }
 function noiseBurst(dur=.14,vol=.22,freq=1400){
   if(!audioCtx)return;const len=audioCtx.sampleRate*dur,buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate),d=buf.getChannelData(0);
   for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
   const src=audioCtx.createBufferSource(),f=audioCtx.createBiquadFilter(),g=audioCtx.createGain();
-  src.buffer=buf;f.type='lowpass';f.frequency.value=freq;g.gain.value=vol;src.connect(f).connect(g).connect(audioCtx.destination);src.start();
+  src.buffer=buf;f.type='lowpass';f.frequency.value=freq;g.gain.value=vol;src.connect(f).connect(g).connect(audioCtx.__master||audioCtx.destination);src.start();
 }
 
 // Effects
@@ -2207,7 +2234,7 @@ addEventListener('pointercancel',()=>{lookPointer=null;firing=false;});
   function move(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
     let dx=(e.clientX-cx)/(r.width/2),dy=(e.clientY-cy)/(r.height/2);
     const len=Math.hypot(dx,dy);if(len>1){dx/=len;dy/=len;}
-    joy.x=dx;joy.y=dy;setKnob(dx*38,dy*38);}
+    const dz=.13;joy.x=Math.abs(dx)<dz?0:(dx-Math.sign(dx)*dz)/(1-dz);joy.y=Math.abs(dy)<dz?0:(dy-Math.sign(dy)*dz)/(1-dz);setKnob(dx*38,dy*38);}
 }
 function holdButton(id,on,off){
   const el=$(id);
@@ -2480,7 +2507,7 @@ let targetSpeed=11;
       const next=ROADS.map(r=>(r-coord)*car.dir).filter(d=>d>5&&d<24).sort((a,b)=>a-b)[0];
       if(next!==undefined)targetSpeed=next<10?0:Math.min(targetSpeed,3.2);
     }
-    const prevSpeed=car.speed;car.speed=lerp(car.speed,targetSpeed,dt*(targetSpeed<car.speed?2.6:1.25));
+    const prevSpeed=car.speed;const maxDelta=(targetSpeed<car.speed?7.5:3.4)*dt;car.speed=clamp(car.speed+clamp(targetSpeed-car.speed,-maxDelta,maxDelta),0,14);
     if(car.tailMat)car.tailMat.color.setHex(targetSpeed<prevSpeed-1.5?0xff2630:0x8f1218);
     if(targetSpeed===0&&prevSpeed>3&&car.group.position.distanceTo(player.pos)<42&&Math.random()<dt*.25)beep(choice([392,440]),.22,'square',.025);
     car.group.position.x+=Math.sin(car.angle)*car.speed*dt;
@@ -2546,7 +2573,7 @@ function updatePolice(dt,now){
     for(const w of car.wheels)w.rotation.x+=car.speed*dt/(car.wheelRadius||.39);
     if(car.beacon)car.beacon.intensity=(Math.sin(now*11)>0?22:2);
     if(dist<3.4&&policeHitCd<=0){
-      policeHitCd=1.1;noiseBurst(.18,.2,700);shake=Math.min(1,shake+.45);
+      policeHitCd=1.6;noiseBurst(.18,.2,700);shake=Math.min(1,shake+.45);
       if(player.mode==='drive'&&player.car){player.car.speed*=.55;player.car.health-=10;damagePlayer(4,'警察に捕まった。');}
       else damagePlayer(10,'警察に捕まった。');
     }
@@ -2675,7 +2702,8 @@ function updateEnvironment(dt,now){
   }else{headlight.position.copy(camera.position);const d=new THREE.Vector3();camera.getWorldDirection(d);headlight.target.position.copy(camera.position).addScaledVector(d,32);}
   for(const mat of buildingMats)mat.emissiveIntensity=lerp(.34,0,day);
   roadMat.roughness=lerp(.88,.38,worldState.rainAmount);
-  roadMat.metalness=lerp(.03,.24,worldState.rainAmount);roadMat.envMapIntensity=lerp(.55,1.45,worldState.rainAmount);
+  roadMat.metalness=lerp(.02,.20,worldState.rainAmount);roadMat.envMapIntensity=lerp(.45,1.25,worldState.rainAmount);
+  segmentRoadMat.roughness=roadMat.roughness;segmentRoadMat.metalness=roadMat.metalness;segmentRoadMat.envMapIntensity=roadMat.envMapIntensity;
   rain.material.opacity=worldState.rainAmount*.62;rain.visible=worldState.rainAmount>.02;
   if(rain.visible){
     const arr=rainGeo.attributes.position.array;
@@ -2779,7 +2807,12 @@ function drawMinimap(){
   }
   for(const shop of shops)blip(shop.returnPos.x,shop.returnPos.z,'#55e58a',4);
   for(const car of cars){if(car.dead)continue;if(car.police)blip(car.group.position.x,car.group.position.z,Math.sin(performance.now()/180)>0?'#ff3333':'#3377ff',4.5);}
-  const mt=missionTarget();if(currentMission().kind!=='escape')blip(mt.x,mt.z,'#ffd23f',6);
+  const mt=missionTarget();
+  if(currentMission().kind!=='escape'){
+    x.strokeStyle='rgba(255,210,63,.85)';x.lineWidth=2.4;x.setLineDash([6,5]);
+    x.beginPath();x.moveTo(S/2,S/2);x.lineTo(clamp(px(mt.x),8,S-8),clamp(pz(mt.z),8,S-8));x.stroke();x.setLineDash([]);
+    blip(mt.x,mt.z,'#ffd23f',6);
+  }
   x.fillStyle='#fff';x.font='900 13px sans-serif';x.textAlign='center';x.fillText('N',S/2,16);
   x.save();x.translate(S/2,S/2);
   const heading=player.mode==='drive'&&player.car?player.car.angle:player.faceAngle;
@@ -2798,7 +2831,7 @@ function updateHUD(dt){
   const mission=currentMission();
   $('objectiveText').textContent=mission.title;
   const timeLeft=missionTimeLeft();
-  $('objectiveDist').textContent=player.insideShop>=0?'店の中':mission.kind==='escape'?(player.wanted?'警察の視界を切ろう':'手配度が付いたら逃げ切ろう'):`目的地まで ${Math.round(player.pos.distanceTo(missionTarget()))}m${timeLeft!==null?` ／ 残り${Math.ceil(timeLeft)}秒`:''}${mission.kind==='collect'?` ／ ${missionCheckpoint}/${mission.targets.length}`:''}`;
+  $('objectiveDist').textContent=player.insideShop>=0?'店の中':mission.kind==='escape'?(player.wanted?'警察の視界を切ろう':'手配度が付いたら逃げ切ろう'):`目的地まで ${Math.round(player.pos.distanceTo(missionTarget()))}m ${(()=>{const t=missionTarget(),a=Math.atan2(-(t.x-player.pos.x),-(t.z-player.pos.z))-player.yaw;const n=((a+Math.PI*3)%(Math.PI*2))-Math.PI;return ['↑','↗','→','↘','↓','↙','←','↖'][Math.round(n/(Math.PI/4)+8)%8];})()}${timeLeft!==null?` ／ 残り${Math.ceil(timeLeft)}秒`:''}${mission.kind==='collect'?` ／ ${missionCheckpoint}/${mission.targets.length}`:''}`;
   $('btnInteract').textContent=interactLabel();
   $('money').textContent='¥'+player.money.toLocaleString('ja-JP');
   $('place').textContent=placeName();
@@ -2829,7 +2862,7 @@ function animate(){
   if(qualityTimer>2.5){
     const fps=qualityFrames/qualityTimer;qualityTimer=0;qualityFrames=0;
     if(fps<42&&pixelRatioCap>1){pixelRatioCap=Math.max(1,pixelRatioCap-.22);renderer.setPixelRatio(pixelRatioCap);}
-    else if(fps>57&&pixelRatioCap<Math.min(devicePixelRatio||1,1.5)){pixelRatioCap=Math.min(Math.min(devicePixelRatio||1,1.5),pixelRatioCap+.14);renderer.setPixelRatio(pixelRatioCap);}
+    else if(fps>57&&pixelRatioCap<Math.min(devicePixelRatio||1,innerWidth<900?1.35:1.5)){pixelRatioCap=Math.min(Math.min(devicePixelRatio||1,innerWidth<900?1.35:1.5),pixelRatioCap+.14);renderer.setPixelRatio(pixelRatioCap);}
   }
   cullTimer-=dt;
   if(cullTimer<=0){cullTimer=.3;
