@@ -2016,6 +2016,88 @@ shops.forEach((shop,i)=>{
   shop.counterPos=new THREE.Vector3(c.x,0,c.z+5.2);shop.exitPos=new THREE.Vector3(c.x,0,c.z+7.6);shop.entrancePos=new THREE.Vector3(c.x,0,c.z+5.8);
 });
 
+
+// Osaka street-food stalls: noren, lanterns, a steaming griddle and a cook.
+// They are a quick street-side recovery stop between shops and vending machines.
+const foodStalls=[];
+{
+  const stallDefs=[
+    {name:'たこ焼き屋台',food:'たこ焼き8個',x:16.8,z:68,color:0xc62828,price:600},
+    {name:'お好み焼き屋台',food:'豚玉お好み焼き',x:-16.8,z:-68,color:0xef6c00,price:800},
+    {name:'串カツ屋台',food:'串カツ5本',x:106.8,z:68,color:0x6d4c41,price:700},
+    {name:'焼きそば屋台',food:'ソース焼きそば',x:-106.8,z:42,color:0x2e7d52,price:650},
+    {name:'たこ焼き屋台',food:'ねぎたこ焼き',x:196.8,z:-68,color:0xad1457,price:650},
+    {name:'お好み焼き屋台',food:'海鮮お好み焼き',x:-196.8,z:132,color:0x1565c0,price:900},
+  ];
+  const woodMat=new THREE.MeshStandardMaterial({color:0x7a5636,roughness:.88});
+  const darkWoodMat=new THREE.MeshStandardMaterial({color:0x4d3825,roughness:.92});
+  const griddleMat=new THREE.MeshStandardMaterial({color:0x25282c,roughness:.42,metalness:.72});
+  const foodMat=new THREE.MeshStandardMaterial({color:0xc98a4b,roughness:.72});
+  const sauceMat=new THREE.MeshStandardMaterial({color:0x5d2d1d,roughness:.38});
+  for(const [i,def] of stallDefs.entries()){
+    const side=def.x>0?1:-1; // front faces the road
+    const g=new THREE.Group();g.position.set(def.x,0,def.z);g.rotation.y=side>0?-Math.PI/2:Math.PI/2;scene.add(g);
+    const clothMat=new THREE.MeshStandardMaterial({color:def.color,roughness:.86,side:THREE.DoubleSide});
+    box(5.8,.18,2.5,darkWoodMat,0,.10,0,g); // low platform
+    box(5.6,1.02,.82,woodMat,0,.62,.58,g); // counter
+    box(5.75,.10,1.02,darkWoodMat,0,1.18,.58,g);
+    box(3.7,.10,1.05,griddleMat,-.55,1.28,.58,g,false); // hot plate
+    for(let r=0;r<3;r++)for(let c=0;c<8;c++){
+      const ball=new THREE.Mesh(new THREE.SphereGeometry(.105,9,7),c%3?sauceMat:foodMat);
+      ball.position.set(-2.05+c*.43,1.40,.30+r*.28);ball.castShadow=true;g.add(ball);
+    }
+    for(const px of[-2.72,2.72])for(const pz of[-.95,1.02])cyl(.055,.07,2.85,darkWoodMat,px,1.43,pz,g,8);
+    const roof=box(6.25,.16,2.95,clothMat,0,2.92,0,g);roof.rotation.x=.07;
+    box(6.0,.52,.08,clothMat,0,2.58,1.34,g,false); // front valance
+    for(let n=0;n<5;n++){ // split noren curtain, gently uneven hems
+      const noren=box(1.02,.78+((n+i)%3)*.07,.035,clothMat,-2.2+n*1.1,2.02,1.28,g,false);
+      noren.rotation.x=.025*Math.sin(i+n);
+    }
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(4.7,1.05),new THREE.MeshBasicMaterial({map:signTexture(def.name.replace('屋台',''),'#'+def.color.toString(16).padStart(6,'0')),toneMapped:false}));
+    sign.position.set(0,3.28,1.18);g.add(sign);
+    const lanternMat=new THREE.MeshStandardMaterial({color:0xffd9a0,emissive:0xff9d45,emissiveIntensity:.35,roughness:.65});
+    for(const lx of[-2.45,0,2.45]){
+      cyl(.018,.018,.42,darkMat,lx,2.72,1.38,g,6);
+      const lantern=new THREE.Mesh(new THREE.SphereGeometry(.24,12,9),lanternMat);
+      lantern.scale.y=1.22;lantern.position.set(lx,2.38,1.38);lantern.castShadow=true;g.add(lantern);
+    }
+    // stools, crates and a sauce pot make the pitch read as a working stall.
+    for(const sx of[-1.9,0,1.9]){cyl(.34,.38,.12,woodMat,sx,.52,1.72,g,12);cyl(.07,.09,.48,steelMat,sx,.25,1.72,g,8);}
+    box(.78,.58,.62,woodMat,2.35,.48,-.58,g);box(.68,.48,.55,darkWoodMat,2.32,1.02,-.58,g);
+    cyl(.34,.38,.42,steelMat,1.75,1.48,.58,g,14);
+    const vendorRig=makeHuman({height:1.69,build:1.03,style:'shirt',cap:true,
+      top:new THREE.MeshStandardMaterial({color:def.color,roughness:.92}),bottom:denimMats[1]});
+    vendorRig.group.position.set(.25,0,-.48);vendorRig.group.rotation.y=0;g.add(vendorRig.group);
+    vendorRig.setDetail(true,true);
+    poseHuman(vendorRig,{phase:0,speed:0,moving:0,idle:i*1.31,aim:.12});
+    colliders.push({minX:def.x-1.05,maxX:def.x+1.05,minZ:def.z-3.05,maxZ:def.z+3.05});
+    foodStalls.push({...def,group:g,pos:new THREE.Vector3(def.x-side*2.15,0,def.z),steamPos:new THREE.Vector3(def.x-side*.58,1.48,def.z-.55),vendorRig,lanternMat,cool:0,seed:i*1.73});
+  }
+}
+function nearestFoodStall(maxDist=3.8){
+  let best=null,bd=maxDist;
+  for(const stall of foodStalls){const d=Math.hypot(player.pos.x-stall.pos.x,player.pos.z-stall.pos.z);if(d<bd){bd=d;best=stall;}}
+  return best;
+}
+function updateFoodStalls(dt,now){
+  const night=worldState.hour<6.2||worldState.hour>17.4;
+  for(const stall of foodStalls){
+    const d2=stall.group.position.distanceToSquared(player.pos);
+    stall.group.visible=d2<57600;
+    if(!stall.group.visible)continue;
+    stall.lanternMat.emissiveIntensity=lerp(stall.lanternMat.emissiveIntensity,night?1.65:.32,1-Math.exp(-3*dt));
+    // Cook works the griddle: right hand circles, left hand steadies a tray.
+    poseHuman(stall.vendorRig,{phase:0,speed:0,moving:0,idle:now+stall.seed,aim:.10,lookYaw:clamp(Math.sin(now*.35+stall.seed)*.18,-.25,.25),lookPitch:.22});
+    const stir=now*3.1+stall.seed;
+    stall.vendorRig.shoulderR.rotation.set(-.88+Math.sin(stir)*.13,-.10,.18+Math.cos(stir)*.10);
+    stall.vendorRig.elbowR.rotation.set(-.58+Math.cos(stir)*.16,0,.08);
+    stall.vendorRig.shoulderL.rotation.set(-.62,.08,-.22);
+    stall.vendorRig.elbowL.rotation.set(-.72,0,-.06);
+    if(started&&d2<2025&&Math.random()<dt*2.6)
+      puff(stall.steamPos.clone().add(new THREE.Vector3(rand(-.35,.35),rand(0,.18),rand(-.9,.9))),0xf2f5f2,1,.42);
+  }
+}
+
 // Missions: sequential objectives with markers and cash rewards
 const missionMarker=new THREE.Group();scene.add(missionMarker);
 {
@@ -2110,6 +2192,9 @@ const missionDefs=[
   {kind:'delivery',title:'犬の散歩道の先へ荷物を届ける',target:new THREE.Vector3(90,0,-180),reward:8600},
   {kind:'collect',title:'自販機と駅前の配達バッグを集める',targets:[new THREE.Vector3(16.8,0,90),new THREE.Vector3(-104,0,24),new THREE.Vector3(180,0,-90)],reward:12000},
   {kind:'photo',title:'犬を連れた人が行き交う通りで立つ',target:new THREE.Vector3(104,0,45),reward:7500,hold:3},
+  {kind:'delivery',title:'たこ焼き屋台へ材料を届ける',target:new THREE.Vector3(14.65,0,68),reward:8700},
+  {kind:'collect',title:'屋台と駅前の配達バッグを集める',targets:[new THREE.Vector3(-14.65,0,-68),new THREE.Vector3(104.65,0,68),new THREE.Vector3(24,0,-104)],reward:12100},
+  {kind:'photo',title:'提灯の屋台が見える場所で立つ',target:new THREE.Vector3(8,0,68),reward:7600,hold:3},
 ];
 let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWanted=false;
 // Persist cash / mission progress / condition on this device only.
@@ -2490,6 +2575,17 @@ function interact(){
     const shop=shops[idx];player.insideShop=idx;player.vel.set(0,0,0);player.pos.copy(shop.entrancePos);player.yaw=0;player.elevated=false;
     message(`${shop.name}：${shop.item.label} ¥${shop.item.price.toLocaleString('ja-JP')}`,3);beep(660,.1,'sine',.06);noiseBurst(.06,.05,900);return;
   }
+  const stall=player.mode==='walk'?nearestFoodStall():null;
+  if(stall){
+    const now=performance.now()/1000;
+    if(now<stall.cool){message('焼きたてを食べたばかり。少し待って');return;}
+    if(player.money<stall.price){message(`お金が足りない（¥${stall.price.toLocaleString('ja-JP')}必要）`);beep(180,.12,'square',.05);return;}
+    player.money-=stall.price;stall.cool=now+20;
+    player.health=clamp(player.health+35,0,100);player.stamina=clamp(player.stamina+35,0,100);
+    message(`${stall.name}で${stall.food}を買った（¥${stall.price.toLocaleString('ja-JP')}）体力・スタミナ回復`,2.8);
+    noiseBurst(.22,.055,2600);beep(660,.10,'sine',.055);setTimeout(()=>beep(880,.12,'sine',.05),120);
+    saveProgress();return;
+  }
   const vend=player.mode==='walk'?nearestVendingMachine():null;
   if(vend){
     const now=performance.now()/1000;
@@ -2527,6 +2623,7 @@ function interactLabel(){
   }
   const station=nearestStationEntrance();if(station)return station.name+'駅';
   if(nearestShopEntrance()>=0)return '店に入る';
+  const stall=nearestFoodStall();if(stall)return `${stall.food} ¥${stall.price.toLocaleString('ja-JP')}`;
   if(nearestVendingMachine())return '飲み物 ¥150';
   return nearestParkedBike(4.2)?'自転車に乗る':'調べる';
 }
@@ -4001,6 +4098,7 @@ function drawMinimap(){
     blip(pt.x,pt.z,train.line.css,3.4);
   }
   for(const shop of shops)blip(shop.returnPos.x,shop.returnPos.z,'#55e58a',4);
+  for(const stall of foodStalls)blip(stall.pos.x,stall.pos.z,'#ff9d45',3.6);
   for(const car of cars){if(car.dead)continue;if(car.police)blip(car.group.position.x,car.group.position.z,Math.sin(performance.now()/180)>0?'#ff3333':'#3377ff',4.5);}
   if(heli.g.visible)blip(heli.g.position.x,heli.g.position.z,Math.sin(performance.now()/150)>0?'#ff3333':'#ffffff',5.5);
   const mt=missionTarget();
@@ -4035,7 +4133,7 @@ function updateHUD(dt){
   $('objectiveText').textContent=mission.title;
   const timeLeft=missionTimeLeft();
   $('objectiveDist').textContent=player.insideShop>=0?'店の中':mission.kind==='escape'?(player.wanted?'警察の視界を切ろう':'手配度が付いたら逃げ切ろう'):`目的地まで ${Math.round(player.pos.distanceTo(missionTarget()))}m${mission.needCar&&player.mode!=='drive'?'（車で）':mission.needBike&&player.mode!=='bike'?'（自転車で）':mission.kind==='train'?'（駅入口へ）':''} ${(()=>{const t=missionTarget(),a=Math.atan2(-(t.x-player.pos.x),-(t.z-player.pos.z))-player.yaw;const n=((a+Math.PI*3)%(Math.PI*2))-Math.PI;return ['↑','↗','→','↘','↓','↙','←','↖'][Math.round(n/(Math.PI/4)+8)%8];})()}${timeLeft!==null?` ／ 残り${Math.ceil(timeLeft)}秒`:''}${mission.kind==='collect'?` ／ ${missionCheckpoint}/${mission.targets.length}`:''}${mission.reward?` ／ 報酬¥${mission.reward.toLocaleString('ja-JP')}`:''}`;
-  $('btnInteract').textContent=interactLabel();
+  const interactText=interactLabel();$('btnInteract').textContent=interactText;$('btnInteract').classList.toggle('actionable',interactText!=='調べる'&&player.mode==='walk');
   $('money').textContent='¥'+player.money.toLocaleString('ja-JP');
   $('place').textContent=placeName();
   $('weapon').textContent=player.mode==='bike'?'自転車':player.mode==='train'&&player.train?player.train.line.name:player.station?player.station.line.name:'ピストル';
@@ -4065,11 +4163,11 @@ function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),.05),now=performance.now()/1000;
   if(started&&!player.dead){
-    updateTrains(dt,now);updatePlayer(dt,now);updateTraffic(dt);updatePolice(dt,now);updateHeli(dt,now);updatePeds(dt);updateCats(dt,now);updateDogs(dt,now);updatePigeons(dt,now);updateBoats(dt,now);updateFishermen(dt,now);updateCyclists(dt,now);updateCarCollisions(dt);updateMission(dt);
+    updateTrains(dt,now);updatePlayer(dt,now);updateTraffic(dt);updatePolice(dt,now);updateHeli(dt,now);updatePeds(dt);updateCats(dt,now);updateDogs(dt,now);updatePigeons(dt,now);updateBoats(dt,now);updateFishermen(dt,now);updateCyclists(dt,now);updateFoodStalls(dt,now);updateCarCollisions(dt);updateMission(dt);
   }else{
     // Slow menu orbit
     const t=now*.045;camera.position.set(Math.sin(t)*95,42,Math.cos(t)*95+35);camera.lookAt(0,18,0);gun.visible=false;playerAvatar.visible=false;
-    updateTrains(dt,now);updateTraffic(dt);updateHeli(dt,now);updatePeds(dt);updateCats(dt,now);updateDogs(dt,now);updatePigeons(dt,now);updateBoats(dt,now);updateFishermen(dt,now);updateCyclists(dt,now);
+    updateTrains(dt,now);updateTraffic(dt);updateHeli(dt,now);updatePeds(dt);updateCats(dt,now);updateDogs(dt,now);updatePigeons(dt,now);updateBoats(dt,now);updateFishermen(dt,now);updateCyclists(dt,now);updateFoodStalls(dt,now);
   }
   if(messageTimer>0){messageTimer-=dt;if(messageTimer<=0)$('message').style.opacity=0;}
   for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.life-=dt;
@@ -4093,6 +4191,9 @@ function animate(){
     for(const cat of cats)cat.g.visible=cat.g.position.distanceToSquared(player.pos)<32400;
     for(const pg of pigeons)pg.g.visible=pg.g.position.distanceToSquared(player.pos)<25600||pg.state==='fly';
     for(const pb of parkedBikes)pb.visible=pb===player.bike?.g||pb.position.distanceToSquared(player.pos)<19600;
+    for(const dog of dogs)dog.g.visible=dog.g.position.distanceToSquared(player.pos)<32400;
+    for(const cy of cyclists)cy.g.visible=cy.g.position.distanceToSquared(player.pos)<48400;
+    for(const f of fishermen)f.g.visible=f.g.position.distanceToSquared(player.pos)<48400;
     for(const car of cars){
       const d2=car.group.position.distanceToSquared(player.pos);
       car.group.visible=car===player.car||car.police||d2<78400;
