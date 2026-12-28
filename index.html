@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1d252d">
 <title>なにわオープンワールド</title>
-<link rel="stylesheet" href="css/style.css?v=66">
+<link rel="stylesheet" href="css/style.css?v=67">
 </head>
 <body>
 <div id="game"></div>
@@ -130,7 +130,7 @@
   <div class="panel">
     <h1>なにわオープンワールド</h1>
     <button id="startBtn">スタート</button>
-    <div id="versionBadge">v66</div>
+    <div id="versionBadge">v67</div>
   </div>
 </div>
 <div id="end" class="hidden">
@@ -155,7 +155,7 @@
   btn.addEventListener('touchstart',queue,{passive:false});
   btn.addEventListener('click',queue);
   function load(n){
-    import('./js/main.js?v=66'+(n?'&r='+Date.now():'')).catch(function(err){
+    import('./js/main.js?v=67'+(n?'&r='+Date.now():'')).catch(function(err){
       console.warn('[load]',err);
       if(n<1){setTimeout(function(){load(n+1);},800);return;}
       if(!window.__gameReady){window.__loadFailed=true;btn.textContent='再読み込み';}
