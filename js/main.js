@@ -938,7 +938,7 @@ function updateTrain(train,dt,now){
   if(train.dwell>0){
     train.dwell-=dt;train.speed=0;train.accel=0;
     if(train.dwell<1.6&&!train.doorWarned){train.doorWarned=true;if(player.train===train||player.station===train.station){message('ドアが閉まります',1.6);beep(988,.12,'sine',.045);setTimeout(()=>beep(988,.12,'sine',.045),220);}}
-    train.doorOpen=clamp(train.doorOpen+dt*1.8,0,1);
+    train.doorOpen=clamp(train.doorOpen+(train.dwell<1.6?-dt*2.4:dt*1.8),0,1); // close during the departure warning
     if(train.dwell<=0){
       train.station=null;
       const idx=line.stations.indexOf(train.nextStation);
@@ -1169,13 +1169,14 @@ function makeCar(x,z,angle,opts={}){
     const arch=new THREE.Mesh(cachedGeo('arch',()=>new THREE.TorusGeometry(wheelRadius+.085,.055,7,20,Math.PI)),darkMat);
     arch.position.set(wx<0?-W/2-.015:W/2+.015,wheelRadius+.02,wz);arch.rotation.y=Math.PI/2;bodyGroup.add(arch);detail.push(arch);
   }
-  let beacon=null;
+  let beacon=null,beaconMats=null;
   if(police){
     beacon=new THREE.PointLight(0xff2222,0,30);beacon.position.set(0,2.15,0);g.add(beacon);
-    box(.62,.2,.42,new THREE.MeshBasicMaterial({color:0xff2222}),-.42,dims.h+.34,-.15,bodyGroup,false);
-    box(.62,.2,.42,new THREE.MeshBasicMaterial({color:0x2266ff}),.42,dims.h+.34,-.15,bodyGroup,false);
+    beaconMats=[new THREE.MeshBasicMaterial({color:0xff2222}),new THREE.MeshBasicMaterial({color:0x2266ff})];
+    box(.62,.2,.42,beaconMats[0],-.42,dims.h+.34,-.15,bodyGroup,false);
+    box(.62,.2,.42,beaconMats[1],.42,dims.h+.34,-.15,bodyGroup,false);
   }
-  const car={group:g,bodyGroup,detail,type,angle,speed:0,ai:opts.ai!==false,police,wheels,frontWheelGroups,wheelRadius,beacon,steering,
+  const car={group:g,bodyGroup,detail,type,angle,speed:0,ai:opts.ai!==false,police,wheels,frontWheelGroups,wheelRadius,beacon,beaconMats,steering,
     health:100,axis:opts.axis||'z',dir:opts.dir||1,elevated:false,dead:false,smoke:0,slip:0,bounce:rand(10),
     tailMat,lightMat,indicatorMat,reverseMat,steerInput:0,steerVisual:0,suspension:0,suspensionVel:0,
     targetAngle:angle,stuck:0,reverseT:0,lastPos:new THREE.Vector3(x,0,z)};
@@ -1768,8 +1769,8 @@ function poseHuman(rig,o={}){
     // Rotation.x is negative for a limb swung forward (+z-facing character).
     hip.rotation.set(-hipFlex-crouch*.92-land*.42+fall*(side<0?.22:-.34),side*(.018+runAmt*.010),side*(lerp(.026,.011,runAmt)+crouch*.10+land*.045+fall*.16));
     knee.rotation.x=kneeFlex+crouch*1.72+land*.78+fall*(side<0?.38:.16);
-    if(turnStep>0){const lift=Math.sin(idle*9.5+(side<0?0:Math.PI)+rig.phaseSeed);hip.rotation.x-=Math.max(0,lift)*.20*turnStep;knee.rotation.x+=Math.max(0,lift)*.42*turnStep;ankle.rotation.x-=Math.max(0,lift)*.18*turnStep;}
     ankle.rotation.x=ankleFlex+crouch*.72-land*.34+fall*(side<0?.55:-.25);
+    if(turnStep>0){const lift=Math.sin(idle*9.5+(side<0?0:Math.PI)+rig.phaseSeed);hip.rotation.x-=Math.max(0,lift)*.20*turnStep;knee.rotation.x+=Math.max(0,lift)*.42*turnStep;ankle.rotation.x-=Math.max(0,lift)*.18*turnStep;}
     ankle.rotation.y=side*(.045-runAmt*.016);ankle.rotation.z=side*.010;
     // Foot stays planted with slight outward yaw in stance, toes turn in during swing.
     const stanceYaw=side*lerp(.018,.075,1-smoothstep(0,lerp(.54,.32,runAmt),((u%1)+1)%1));
@@ -1792,7 +1793,7 @@ function poseHuman(rig,o={}){
     const armForward=(Math.sin(armPhase)+.025*Math.sin(armPhase*2))*lerp(.18,.27,runAmt)*strideScale*(side<0?1:.95)*(1+Math.max(0,accelLean)*.10)*(1-fatigue*.28);
     const elbowBend=lerp(.22+Math.max(0,Math.sin(armPhase))*.12,.76+Math.sin(armPhase-.45)*.06,runAmt)*moving
       + .16*(1-moving);
-    let sx=-armForward-crouch*.55+land*.30; // arms trail back slightly on landing
+    let sx=-armForward-crouch*.55+land*.30+Math.sin(idle*9.5+(side<0?Math.PI:0)+rig.phaseSeed)*.10*turnStep; // arms trail on landing, counter-swing while turn-stepping
     let sy=side*lerp(.020,.085,runAmt)*moving; // hands track inward, not across body
     let sz=side*(lerp(.052,.108,runAmt)*moving+.030*(1-moving)+fatigue*.035+land*.16)+swing*side*lerp(.006,.014,runAmt)*moving;
     let ex=-elbowBend-crouch*.55;
@@ -2049,6 +2050,9 @@ const missionDefs=[
   {kind:'delivery',title:'南港線沿いの倉庫へ配達する',target:new THREE.Vector3(-180,0,270),reward:8100},
   {kind:'collect',title:'運河と港の配達バッグを集める',targets:[new THREE.Vector3(360,0,180),new THREE.Vector3(-360,0,-90),new THREE.Vector3(90,0,270)],reward:11000},
   {kind:'photo',title:'淀川北岸で写真スポットに立つ',target:new THREE.Vector3(-90,0,-405),reward:6900,hold:3},
+  {kind:'delivery',title:'北西の商店街へ荷物を届ける',target:new THREE.Vector3(-270,0,-90),reward:8000},
+  {kind:'collect',title:'駅と川沿いの配達バッグを集める',targets:[new THREE.Vector3(0,0,-118),new THREE.Vector3(-180,0,360),new THREE.Vector3(118,0,90)],reward:11200},
+  {kind:'race',title:'運河沿いを北へ急げ（車で）',target:new THREE.Vector3(360,0,-270),reward:15000,needCar:true,timeLimit:90},
 ];
 let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWanted=false;
 // Persist cash / mission progress / condition on this device only.
@@ -2339,7 +2343,7 @@ function endGame(title,text){
   if(engineGain)engineGain.gain.value=0;
 }
 function spawnPolice(){
-  const wantedCars=cars.filter(c=>c.police&&!c.dead);
+  const wantedCars=cars.filter(c=>c.police&&!c.dead&&c!==player.car);
   const need=player.wanted===0?0:Math.min(8,player.wanted+2);
   while(wantedCars.length<need){
     const a=rand(Math.PI*2),dist=rand(75,115);
@@ -2349,7 +2353,7 @@ function spawnPolice(){
     if(player.wanted>=3&&wantedCars.length%3===2){car.roadblock=7;car.group.position.set(clamp(player.pos.x+rand(-45,45),-430,430),0,clamp(player.pos.z+rand(-45,45),-430,430));car.angle=rand(Math.PI*2);car.speed=0;}
     wantedCars.push(car);
   }
-  if(player.wanted===0)for(const c of cars.filter(c=>c.police)){scene.remove(c.group);c.dead=true;}
+  if(player.wanted===0)for(const c of cars.filter(c=>c.police&&c!==player.car)){scene.remove(c.group);c.dead=true;}
 }
 
 
@@ -2810,13 +2814,20 @@ let targetSpeed=(car.cruise||(car.cruise=rand(8.6,12.4)))*(worldState.rainAmount
   }
 }
 let policeHitCd=0,sirenCd=0;
+function flashBeacon(car,now){
+  if(!car.beacon)return;
+  const red=Math.sin(now*11)>0;
+  car.beacon.intensity=22;car.beacon.color.setHex(red?0xff2222:0x2266ff);
+  if(car.beaconMats){car.beaconMats[0].color.setHex(red?0xff3333:0x661111);car.beaconMats[1].color.setHex(red?0x112266:0x3377ff);}
+}
 function updatePolice(dt,now){
   spawnPolice();policeHitCd-=dt;sirenCd-=dt;
   let nearest=999;
   for(const car of cars){
     if(!car.police||car.dead)continue;
     const p=car.group.position,to=player.pos.clone().sub(p);to.y=0;const dist=to.length();nearest=Math.min(nearest,dist);
-    if(car.roadblock>0){car.roadblock-=dt;car.speed=0;if(car.beacon)car.beacon.intensity=(Math.sin(now*11)>0?22:2);continue;}
+    if(car===player.car){flashBeacon(car,now);continue;} // player is driving it; no AI pursuit of itself
+    if(car.roadblock>0){car.roadblock-=dt;car.speed=0;flashBeacon(car,now);continue;}
     const playerVel=player.mode==='drive'&&player.car?new THREE.Vector3(Math.sin(player.car.angle),0,Math.cos(player.car.angle)).multiplyScalar(player.car.speed):player.vel;
     const intercept=player.pos.clone().addScaledVector(playerVel,clamp(dist/55,0,1.15));
     const toI=intercept.sub(p);toI.y=0;
@@ -2846,7 +2857,7 @@ function updatePolice(dt,now){
     for(const fg of car.frontWheelGroups||[])fg.rotation.y=car.steerVisual*.48;
     if(car.reverseMat)car.reverseMat.color.setHex(car.speed<-0.4?0xffffff:0x9fb4bd);
     for(const w of car.wheels)w.rotation.x+=car.speed*dt/(car.wheelRadius||.39);
-    if(car.beacon)car.beacon.intensity=(Math.sin(now*11)>0?22:2);
+    flashBeacon(car,now);
     if(dist<3.4&&policeHitCd<=0&&player.insideShop<0&&!player.station&&player.mode!=='train'){
       policeHitCd=1.6;noiseBurst(.18,.2,700);shake=Math.min(1,shake+.45);
       if(player.mode==='drive'&&player.car){player.car.speed*=.55;player.car.health-=10;damagePlayer(4,'警察に捕まった。');}
@@ -3119,7 +3130,7 @@ function placeName(){
   if(player.station)return `${player.station.line.name} ${player.station.name}駅`;
   if(player.insideShop>=0)return shops[player.insideShop].name;
   const {x,z}=player.pos;
-  if(player.elevated)return expresswayInfo(x,z).inner.dist<expresswayInfo(x,z).outer.dist?'都心環状高速':'外環状高速';
+  if(player.elevated){const info=expresswayInfo(x,z);return info.inner.dist<info.outer.dist?'都心環状高速':'外環状高速';}
   let nearestStation=null,stationDist=95;
   for(const st of railStations){const d=Math.hypot(x-st.entrance.x,z-st.entrance.z);if(d<stationDist){stationDist=d;nearestStation=st;}}
   if(nearestStation&&player.pos.y<3)return `${nearestStation.name}駅付近`;
@@ -3233,12 +3244,13 @@ function updateHUD(dt){
    if(d%45===0){const s=document.createElement('span');s.textContent=labels[d/45];s.style.left=x+'px';if(d===0)s.style.color='#ffd23f';strip.appendChild(s);}
    else{const t=document.createElement('i');t.style.left=x+'px';strip.appendChild(t);}
  }}
+const compassStripEl=$('compassStrip'),compassMarkerEl=$('compassMarker');
 function updateCompass(){
   let heading=-player.yaw;while(heading>Math.PI)heading-=Math.PI*2;while(heading<-Math.PI)heading+=Math.PI*2; // 0 = north (-z), clockwise
-  $('compassStrip').style.transform=`translateX(${-heading*180/Math.PI*2}px)`;
+  compassStripEl.style.transform=`translateX(${-heading*180/Math.PI*2}px)`;
   const t=missionTarget(),bearing=Math.atan2(t.x-player.pos.x,-(t.z-player.pos.z));
   let rel=bearing-heading;while(rel>Math.PI)rel-=Math.PI*2;while(rel<-Math.PI)rel+=Math.PI*2;
-  const marker=$('compassMarker'),px=clamp(rel*180/Math.PI*2,-(innerWidth<700?96:136),innerWidth<700?96:136);
+  const marker=compassMarkerEl,px=clamp(rel*180/Math.PI*2,-(innerWidth<700?96:136),innerWidth<700?96:136);
   marker.style.transform=`translateX(calc(-50% + ${px}px))`;
   marker.style.opacity=Math.abs(rel)>2.4?.35:1;
 }
