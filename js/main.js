@@ -43,15 +43,16 @@ function canvasTex(w,h,draw,rx=1,ry=1){
   t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
 }
 function noise(ctx,w,h,n,alpha){for(let i=0;i<n;i++){ctx.fillStyle=`rgba(${srand(255)|0},${srand(255)|0},${srand(255)|0},${alpha})`;ctx.fillRect(srand(w),srand(h),srand(1,3),srand(1,3));}}
-const asphaltTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#303439';x.fillRect(0,0,w,h);noise(x,w,h,620,.003);
+const asphaltTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#303439';x.fillRect(0,0,w,h);noise(x,w,h,340,.0022);
   for(let i=0;i<26;i++){x.fillStyle=`rgba(${18+srand(35)|0},${20+srand(35)|0},${22+srand(35)|0},${srand(.05,.15)})`;x.beginPath();x.ellipse(srand(w),srand(h),srand(18,95),srand(8,42),srand(3),0,7);x.fill();}
   x.strokeStyle='rgba(12,13,15,.10)';x.lineWidth=1.2;for(let i=0;i<6;i++){x.beginPath();let px=srand(w),py=srand(h);x.moveTo(px,py);for(let j=0;j<5;j++){px+=srand(-38,38);py+=srand(12,52);x.lineTo(px,py);}x.stroke();}
   // No baked lane markings: repeated painted lines alias/shimmer and look like flowing.
-  for(let i=0;i<18;i++){x.fillStyle=`rgba(210,214,218,${srand(.003,.008)})`;x.fillRect(srand(w),srand(h),1.4,1.4);}},2,80);
-const groundTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#8f8b7e';x.fillRect(0,0,w,h);noise(x,w,h,1000,.006);
+  for(let i=0;i<10;i++){x.fillStyle=`rgba(210,214,218,${srand(.002,.005)})`;x.fillRect(srand(w),srand(h),1.4,1.4);}},2,80);
+const groundTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#8f8b7e';x.fillRect(0,0,w,h);noise(x,w,h,560,.004);
   for(let i=0;i<8;i++)for(let j=0;j<8;j++){x.fillStyle=`rgba(${115+srand(45)|0},${112+srand(42)|0},${98+srand(35)|0},.28)`;x.fillRect(i*64+2,j*64+2,60,60);}
   x.strokeStyle='rgba(62,63,58,.34)';x.lineWidth=2;for(let i=0;i<=8;i++){x.beginPath();x.moveTo(i*64,0);x.lineTo(i*64,h);x.stroke();x.beginPath();x.moveTo(0,i*64);x.lineTo(w,i*64);x.stroke();}
-  x.fillStyle='rgba(55,58,55,.35)';for(let i=0;i<28;i++)x.fillRect(srand(w),srand(h),srand(8,55),srand(2,7));},90,90);
+  for(let i=0;i<20;i++){x.fillStyle=`rgba(${96+srand(38)|0},${94+srand(34)|0},${82+srand(28)|0},.16)`;x.beginPath();x.ellipse(srand(w),srand(h),srand(34,120),srand(18,64),srand(3),0,7);x.fill();}
+  x.fillStyle='rgba(55,58,55,.28)';for(let i=0;i<20;i++)x.fillRect(srand(w),srand(h),srand(8,55),srand(2,7));},90,90);
 const concreteTex=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#a9aaa4';x.fillRect(0,0,w,h);noise(x,w,h,900,.018);
   x.strokeStyle='rgba(80,82,80,.45)';x.strokeRect(2,2,w-4,h-4);},8,8);
 const waterTex=canvasTex(256,256,(x,w,h)=>{const g=x.createLinearGradient(0,0,w,h);g.addColorStop(0,'#1d6f91');g.addColorStop(.5,'#2f91ad');g.addColorStop(1,'#175d82');x.fillStyle=g;x.fillRect(0,0,w,h);
@@ -1730,12 +1731,12 @@ function poseHuman(rig,o={}){
   // Head/neck counter-rotate against pelvis, chest and bob so gaze stays stable.
   rig.neck.rotation.set(
     -crouch*.38-forwardLean*.72+fatigue*.10+lookPitch*.55-cos2*bobAmp*.55+Math.sin(idle*.9+rig.phaseSeed)*.025*(1-moving),
-    -chestYaw*.72+lookYaw*.62+Math.sin(idle*.53+rig.phaseSeed)*.10*(1-moving),
+    -chestYaw*.72+lookYaw*.62-turnLean*1.15*moving+Math.sin(idle*.53+rig.phaseSeed)*.10*(1-moving),
     -chestRoll*.85
   );
   rig.head.rotation.set(
     -forwardLean*.18+lookPitch*.30-cos2*bobAmp*.35+Math.sin(phase*2)*.010*moving,
-    -chestYaw*.28+lookYaw*.38,
+    -chestYaw*.28+lookYaw*.38-turnLean*.55*moving,
     -chestRoll*.45+swing*.010*moving
   );
   if(rig.eyes){ // blink roughly every 3-5s, offset per person
@@ -1831,11 +1832,22 @@ function poseHuman(rig,o={}){
     rig.shadow.scale.set(1-air*.28+crouch*.22-runAmt*.08,1-air*.28+crouch*.30+runAmt*.10,1);
   }
 }
+const umbrellaCanopyGeo=new THREE.ConeGeometry(.56,.20,10,1,true);
+const umbrellaShaftGeo=new THREE.CylinderGeometry(.012,.012,.92,6);
+const umbrellaMats=[0x27324a,0x7a2434,0x24544a,0xd8d5cc,0x2b2f36,0x8a5a1d].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.72,side:THREE.DoubleSide}));
 function makePed(x,z){
   const rig=makeHuman({bag:Math.random()<.30,backpack:Math.random()<.16});
+  let umbrella=null;
+  if(Math.random()<.48){
+    umbrella=new THREE.Group();
+    const canopy=new THREE.Mesh(umbrellaCanopyGeo,choice(umbrellaMats));canopy.position.y=.82;canopy.castShadow=true;umbrella.add(canopy);
+    const shaft=new THREE.Mesh(umbrellaShaftGeo,darkMat);shaft.position.y=.38;umbrella.add(shaft);
+    umbrella.position.set(.10,.02,.03);umbrella.rotation.z=-.10;umbrella.visible=false;
+    rig.wristR.add(umbrella);
+  }
   const g=rig.group;g.position.set(x,0,z);scene.add(g);
   const ped={group:g,rig,angle:rand(Math.PI*2),speed:rand(1.05,1.95),phase:rand(10),dead:false,flee:0,panic:0,crouch:0,stumble:0,avoidT:0,
-    axis:Math.random()<.5?'x':'z',dir:Math.random()<.5?1:-1,fall:0,currentSpeed:0,stride:rand(.92,1.06),lean:rand(-.025,.045),detail:0,shadowCast:true,moveAngle:0};
+    axis:Math.random()<.5?'x':'z',dir:Math.random()<.5?1:-1,fall:0,currentSpeed:0,stride:rand(.92,1.06),lean:rand(-.025,.045),detail:0,shadowCast:true,moveAngle:0,umbrella};
   ped.moveAngle=ped.angle;
   rig.torso.userData.ped=ped;rig.headMesh.userData.ped=ped;rig.pelvis.userData.ped=ped;
   shootables.push(rig.torso,rig.headMesh,rig.pelvis);peds.push(ped);return ped;
@@ -2006,6 +2018,9 @@ const missionDefs=[
   {kind:'race',title:'淀川の橋を渡って北へ急げ（車で）',target:new THREE.Vector3(0,0,-405),reward:14500,needCar:true,timeLimit:90},
   {kind:'delivery',title:'大和川沿いの倉庫へ荷物を届ける',target:new THREE.Vector3(-90,0,360),reward:7600},
   {kind:'collect',title:'川沿いの配達バッグを3つ集める',targets:[new THREE.Vector3(180,0,-338),new THREE.Vector3(292,0,90),new THREE.Vector3(-180,0,360)],reward:9800},
+  {kind:'delivery',title:'北の湾岸倉庫へ荷物を届ける',target:new THREE.Vector3(-360,0,-270),reward:8400},
+  {kind:'collect',title:'商店街と駅前の配達バッグを集める',targets:[new THREE.Vector3(-90,0,-90),new THREE.Vector3(90,0,0),new THREE.Vector3(0,0,118)],reward:9400},
+  {kind:'race',title:'東部市街を南へ急げ（車で）',target:new THREE.Vector3(360,0,360),reward:14200,needCar:true,timeLimit:88},
 ];
 let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWanted=false;
 function currentMission(){return missionDefs[missionIndex%missionDefs.length];}
@@ -2803,6 +2818,7 @@ function updatePeds(dt){
     const wantShadow=distSq<10000; // real cast shadows within ~100m; contact blob beyond
     if(wantShadow!==ped.shadowCast){ped.shadowCast=wantShadow;ped.rig.setCastShadow(wantShadow);}
     if(ped.dead){
+      if(ped.umbrella)ped.umbrella.visible=false;
       ped.fall=Math.min(1,ped.fall+dt*2.15);g.rotation.x=0;g.rotation.z=0;g.position.y=0;
       poseHuman(ped.rig,{phase:ped.phase,speed:0,moving:0,fall:ped.fall,idle:0});continue;
     }
@@ -2857,6 +2873,16 @@ function updatePeds(dt){
       crouch:ped.rig.crouchAmt,handsUp,lean:ped.lean||0,accel:ped.accelLean||0,fatigue:ped.flee>0?.35:ped.panic>0?.18:0,lookYaw:(ped.panic>0||(player.mode==='walk'&&distSq<72))?clamp(((Math.atan2(player.pos.x-g.position.x,player.pos.z-g.position.z)-ped.moveAngle+Math.PI*3)%(Math.PI*2))-Math.PI,-.65,.65):0,
       stumble:ped.stumble>0?clamp(ped.stumble,0,1):0,idle:performance.now()/1000
     });
+    if(ped.umbrella){
+      const open=worldState.rainAmount>.32&&ped.crouch<=0&&ped.panic<=0&&lod>=1;
+      ped.umbrella.visible=open;
+      if(open){ // right arm holds the shaft instead of swinging
+        ped.rig.shoulderR.rotation.set(-.52,.06,.30);
+        ped.rig.elbowR.rotation.set(-.78,0,.05);
+        ped.rig.wristR.rotation.set(-.12,0,.04);
+        ped.umbrella.rotation.z=-.10+Math.sin(ped.phase)*.035;
+      }
+    }
     // Run over by player's car
     if(player.mode==='drive'&&player.car&&Math.abs(player.car.speed)>4.5&&g.position.distanceTo(player.car.group.position)<1.85&&Math.abs(g.position.y-player.car.group.position.y)<2){
       puff(g.position.clone().add(new THREE.Vector3(0,.8,0)),0x9e2a2a,12,2.4);noiseBurst(.2,.24,520);shake=Math.min(1,shake+.35);
@@ -2928,6 +2954,8 @@ function updateEnvironment(dt,now){
   roadMat.metalness=lerp(.002,.010,worldState.rainAmount);roadMat.envMapIntensity=lerp(.13,.20,worldState.rainAmount);
   for(const m of segmentRoadMats){m.roughness=roadMat.roughness;m.metalness=roadMat.metalness;m.envMapIntensity=roadMat.envMapIntensity;}
   trainGlassMat.emissiveIntensity=night*.34;
+  groundMat.roughness=lerp(.995,.90,worldState.rainAmount);groundMat.envMapIntensity=lerp(.08,.16,worldState.rainAmount);
+  concreteMat.roughness=lerp(.95,.86,worldState.rainAmount);
   rain.material.opacity=worldState.rainAmount*.62;rain.visible=worldState.rainAmount>.02;
   if(rain.visible){
     const arr=rainGeo.attributes.position.array;
@@ -3099,7 +3127,7 @@ function animate(){
   qualityTimer+=dt;qualityFrames++;
   if(qualityTimer>2.0){
     const fps=qualityFrames/qualityTimer;qualityTimer=0;qualityFrames=0;
-    if(fps<46&&pixelRatioCap>1){pixelRatioCap=Math.max(1,pixelRatioCap-.12);renderer.setPixelRatio(pixelRatioCap);}
+    if(fps<46&&pixelRatioCap>1){pixelRatioCap=Math.max(1,pixelRatioCap-.12);renderer.setPixelRatio(pixelRatioCap);rainGeo.setDrawRange(0,Math.floor(rainCount*clamp(pixelRatioCap/1.35,.55,1)));}
     else if(fps>58&&pixelRatioCap<Math.min(devicePixelRatio||1,innerWidth<900?1.35:1.5)){pixelRatioCap=Math.min(Math.min(devicePixelRatio||1,innerWidth<900?1.35:1.5),pixelRatioCap+.035);renderer.setPixelRatio(pixelRatioCap);}
   }
   cullTimer-=dt;
