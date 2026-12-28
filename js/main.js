@@ -60,7 +60,8 @@ scene.add(sun,sun.target);
 function canvasTex(w,h,draw,rx=1,ry=1){
   const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
-  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); // oblique roads/buildings stay crispt.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); // oblique roads/buildings stay crisp
+  t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
 }
 function noise(ctx,w,h,n,alpha){for(let i=0;i<n;i++){ctx.fillStyle=`rgba(${srand(255)|0},${srand(255)|0},${srand(255)|0},${alpha})`;ctx.fillRect(srand(w),srand(h),srand(1,3),srand(1,3));}}
 const asphaltTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#33373c';x.fillRect(0,0,w,h);noise(x,w,h,5200,.010);noise(x,w,h,2600,.006);
@@ -7625,7 +7626,18 @@ function callOwnCar(){
   beep(740,.10,'sine',.06);setTimeout(()=>beep(990,.12,'sine',.055),110);
   saveProgress();
 }
-function startGame(){if(started)return;started=true;initAudio();audioCtx?.resume();pickNaviVoice();$('start').style.display='none';message(savedProgress&&savedProgress.pos?'前回の場所からスタート。右上マップで全体マップ、メニューで家リセット':'家からスタート。玄関から外へ、駐車スペースに車。ベッド回復/セーブ、クローゼット着替え',4.2);saveProgress();}
+function startGame(){
+  // Hide the start screen FIRST and never let audio/voice/save errors
+  // trap the player on it: each step is isolated, and a repeat tap
+  // re-hides the panel even if an earlier attempt half-failed.
+  const panel=$('start');if(panel)panel.style.display='none';
+  if(started)return;started=true;
+  try{initAudio();}catch(e){}
+  try{const p=audioCtx?.resume();if(p&&p.catch)p.catch(()=>{});}catch(e){}
+  try{pickNaviVoice();}catch(e){}
+  try{message(savedProgress&&savedProgress.pos?'前回の場所からスタート。右上マップで全体マップ、メニューで家リセット':'家からスタート。玄関から外へ、駐車スペースに車。ベッド回復/セーブ、クローゼット着替え',4.2);}catch(e){}
+  try{saveProgress();}catch(e){}
+}
 $('startBtn').addEventListener('pointerdown',e=>{e.preventDefault();startGame();});$('startBtn').addEventListener('touchstart',e=>{e.preventDefault();startGame();},{passive:false});
 $('startBtn').addEventListener('click',startGame);
 addEventListener('keydown',e=>{if(!started&&(e.code==='Enter'||e.code==='Space')){e.preventDefault();startGame();}});
@@ -10210,10 +10222,19 @@ function animateFrame(){
   safe('hud',()=>updateHUD(dt));if(frameCount%3===0)safe('compass',()=>updateCompass());
   safe('render',()=>renderer.render(scene,camera));
 }
-if(!restoreSavedPosition()){
-  player.insideHome=true;player.pos.copy(home.startPos);player.yaw=Math.PI/2;player.faceAngle=-Math.PI/2;player.pitch=-.06;
+let _restored=false;
+try{_restored=restoreSavedPosition();}catch(e){console.warn('[restore]',e);_restored=false;}
+if(!_restored){
+  player.insideHome=true;player.insideShop=-1;player.mode='walk';player.station=null;player.train=null;
+  player.pos.copy(home.startPos);player.yaw=Math.PI/2;player.faceAngle=-Math.PI/2;player.pitch=-.06;
 }
-syncLegacyAmmo();refreshWeaponUI();
+try{syncLegacyAmmo();refreshWeaponUI();}catch(e){console.warn('[init-ui]',e);}
 playerAvatar.position.copy(player.pos);playerAvatar.rotation.set(0,player.faceAngle,0);
 camera.position.set(player.pos.x+Math.sin(player.yaw)*4.6,player.pos.y+2.1,player.pos.z+Math.cos(player.yaw)*4.6);cameraPos.copy(camera.position);
 animate();
+// v57: tell the inline bootstrap in index.html that loading finished.
+// A tap made while the module/world was still loading is queued there
+// and starts the game now instead of being silently lost.
+window.__gameReady=true;
+{const b=$('startBtn');if(b&&!started)b.textContent='スタート';}
+if(window.__startQueued){window.__startQueued=false;startGame();}
