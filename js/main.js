@@ -40,7 +40,7 @@ scene.add(sun,sun.target);
 function canvasTex(w,h,draw,rx=1,ry=1){
   const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
-  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
 }
 function noise(ctx,w,h,n,alpha){for(let i=0;i<n;i++){ctx.fillStyle=`rgba(${srand(255)|0},${srand(255)|0},${srand(255)|0},${alpha})`;ctx.fillRect(srand(w),srand(h),srand(1,3),srand(1,3));}}
 const asphaltTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#303439';x.fillRect(0,0,w,h);noise(x,w,h,19000,.07);
@@ -93,12 +93,12 @@ function buildingFaceMat(index,width,height){
   if(buildingFaceCache.has(key))return buildingFaceCache.get(key);
   const base=buildingMats[index],tex=base.map.clone();
   tex.repeat.set(rx,ry);tex.needsUpdate=true;
-  const mat=base.clone();mat.map=tex;mat.bumpMap=tex;mat.emissiveMap=tex;mat.bumpScale=.10;
+  const mat=base.clone();mat.map=tex;mat.bumpMap=tex;mat.emissiveMap=tex;mat.bumpScale=.055;
   buildingFaceCache.set(key,mat);buildingMats.push(mat);return mat;
 }
-const roadMat=new THREE.MeshStandardMaterial({map:asphaltTex,bumpMap:asphaltTex,bumpScale:.024,roughness:.92,metalness:.02,envMapIntensity:.45,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+const roadMat=new THREE.MeshStandardMaterial({map:asphaltTex,bumpMap:asphaltTex,bumpScale:.011,roughness:.94,metalness:.02,envMapIntensity:.45,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
 const segmentAsphaltTex=asphaltTex.clone();segmentAsphaltTex.repeat.set(10,2);segmentAsphaltTex.needsUpdate=true;
-const segmentRoadMat=new THREE.MeshStandardMaterial({map:segmentAsphaltTex,bumpMap:segmentAsphaltTex,bumpScale:.022,roughness:.92,metalness:.02,envMapIntensity:.45,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+const segmentRoadMat=new THREE.MeshStandardMaterial({map:segmentAsphaltTex,bumpMap:segmentAsphaltTex,bumpScale:.010,roughness:.94,metalness:.02,envMapIntensity:.45,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
 const groundMat=new THREE.MeshStandardMaterial({map:groundTex,bumpMap:groundTex,bumpScale:.06,roughness:.98,envMapIntensity:.18});
 const segmentRoadMats=[segmentRoadMat],segmentRoadCache=new Map();
 function segmentRoadMaterial(len,width){
@@ -342,7 +342,7 @@ function segmentRail(a,b,offset,y,mat=steelMat,parent=scene){
       }
       edgeT.push([r-10.6,0,0]);edgeT.push([r+10.6,0,0]);edgeT.push([0,r-10.6,1]);edgeT.push([0,r+10.6,1]);
     }
-    const dashMat=new THREE.MeshBasicMaterial({color:0xf2f3ec,transparent:true,opacity:.76,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+    const dashMat=new THREE.MeshBasicMaterial({color:0xf2f3ec,transparent:true,opacity:.68,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
     const dashes=new THREE.InstancedMesh(new THREE.PlaneGeometry(.34,4.6),dashMat,dashT.length);
     const edges=new THREE.InstancedMesh(new THREE.PlaneGeometry(.28,930),dashMat,edgeT.length);
     const m4=new THREE.Matrix4(),v=new THREE.Vector3(),sc=new THREE.Vector3(1,1,1);
@@ -479,7 +479,7 @@ function signalPhase(now=performance.now()/1000){
   }
   // Crosswalk stripes + stop lines (single instanced draw)
   const stripeGeo=new THREE.PlaneGeometry(1,1);
-  const stripeMat=new THREE.MeshBasicMaterial({color:0xf5f6f0,transparent:true,opacity:.82,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-5});
+  const stripeMat=new THREE.MeshBasicMaterial({color:0xf5f6f0,transparent:true,opacity:.72,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-5});
   const transforms=[];
   for(const x of ROADS)for(const z of ROADS){
     for(let i=-2;i<=2;i++){
@@ -949,9 +949,9 @@ function updateTrain(train,dt,now){
     train.doorOpen=clamp(train.doorOpen-dt*2.2,0,1);
     const dist=Math.max(0,trainStationDistance(train));
     const maxSpeed=line.type==='subway'?19:25;
-    const brakeTarget=Math.sqrt(Math.max(0,2*1.0*dist));
+    const brakeTarget=Math.sqrt(Math.max(0,2*.82*dist));
     let target=Math.min(maxSpeed,brakeTarget);if(dist<14)target=Math.min(target,Math.max(.35,dist*.24));
-    const desiredAccel=clamp((target-train.speed)*1.3,-1.6,.92);
+    const desiredAccel=clamp((target-train.speed)*1.15,-1.35,.85);
     train.accel=lerp(train.accel,desiredAccel,1-Math.exp(-2.4*dt)); // jerk-limited, heavy feel
     train.speed=Math.max(0,train.speed+train.accel*dt);
     train.s+=train.dir*train.speed*dt;
@@ -1662,22 +1662,25 @@ function makeHuman(opts={}){
   return rig;
 }
 const GAIT_KEYS={
-  // u=0 foot contact, .25 mid-stance, .5 toe-off, .75 swing-through.
+  // Keys: contact, loading, mid-stance, toe-off, swing recovery, late swing.
   // Angles are anatomical: hip flexion forward, knee flexion backward,
   // ankle positive = plantar-flexion (toe down / push-off).
-  hipWalk:[.46,.25,-.07,-.31,.01,.31],
-  hipRun:[.78,.40,-.10,-.48,.24,.66],
-  kneeWalk:[.08,.15,.22,.44,.78,.27],
-  kneeRun:[.30,.47,.27,.66,1.62,.50],
-  ankleWalk:[-.08,.01,.16,.46,-.03,-.14],
-  ankleRun:[.12,.27,.31,.68,.01,-.08]
+  hipWalk:[.44,.27,.02,-.30,-.08,.30],
+  hipRun:[.68,.44,.04,-.52,-.04,.54],
+  kneeWalk:[.06,.16,.22,.48,.76,.24],
+  kneeRun:[.30,.54,.44,.72,1.58,.42],
+  ankleWalk:[-.08,.02,.18,.44,.02,-.14],
+  ankleRun:[.02,.26,.34,.66,.08,-.08]
 };
-const GAIT_U=[0,.18,.38,.52,.68,.86,1];
+// Walk stance lasts ~58% of the cycle; running stance only ~30%, followed by
+// flight. Sharing one timing made the planted foot drag/skate while running.
+const GAIT_U_WALK=[0,.18,.38,.58,.73,.88,1];
+const GAIT_U_RUN=[0,.09,.20,.30,.52,.78,1];
 function smoothstep(a,b,v){const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);}
-function gaitKey(keys,u){
+function gaitKey(keys,u,times=GAIT_U_WALK){
   u=((u%1)+1)%1;
-  let i=0;while(i<GAIT_U.length-2&&u>GAIT_U[i+1])i++;
-  const t=(u-GAIT_U[i])/(GAIT_U[i+1]-GAIT_U[i]);
+  let i=0;while(i<times.length-2&&u>times[i+1])i++;
+  const t=(u-times[i])/(times[i+1]-times[i]);
   const e=t*t*(3-2*t); // smooth velocity at every key, no robotic snaps
   return lerp(keys[i],keys[(i+1)%keys.length],e);
 }
@@ -1697,12 +1700,12 @@ function poseHuman(rig,o={}){
   const weightShift=Math.sin(idle*.72+rig.phaseSeed)*.018*(1-moving);
   // Vertical travel: lowest just after contact, highest in flight/passing.
   // Contact is phase ~= PI/2 and 3PI/2, hence cos(2*phase).
-  const bobAmp=lerp(.016,.057,runAmt)*moving;
-  const flightLift=runAmt*.038*moving;
-  const forwardLean=(lerp(.022,.118,runAmt)*moving+lean)*(1-crouch*.35);
-  const pelvisYaw=swing*lerp(.065,.105,runAmt)*moving;
-  const chestYaw=-swing*lerp(.082,.145,runAmt)*moving;
-  const pelvisRoll=swing*lerp(.035,.052,runAmt)*moving;
+  const bobAmp=lerp(.014,.046,runAmt)*moving;
+  const flightLift=runAmt*.030*moving;
+  const forwardLean=(lerp(.020,.095,runAmt)*moving+lean)*(1-crouch*.35);
+  const pelvisYaw=swing*lerp(.052,.082,runAmt)*moving;
+  const chestYaw=-swing*lerp(.064,.105,runAmt)*moving;
+  const pelvisRoll=swing*lerp(.028,.040,runAmt)*moving;
   const chestRoll=-swing*lerp(.025,.040,runAmt)*moving;
 
   rig.body.rotation.set(0,0,0);rig.body.position.set(0,0,0);
@@ -1744,9 +1747,9 @@ function poseHuman(rig,o={}){
     const key=side<0?'L':'R';
     const legPhase=phase+(side<0?0:Math.PI)+side*(rig.gaitAsym||0);
     const u=(legPhase-Math.PI/2)/(Math.PI*2);
-    const hipFlex=lerp(gaitKey(GAIT_KEYS.hipWalk,u),gaitKey(GAIT_KEYS.hipRun,u),runAmt)*strideScale;
-    const kneeFlex=lerp(gaitKey(GAIT_KEYS.kneeWalk,u),gaitKey(GAIT_KEYS.kneeRun,u),runAmt)*strideScale;
-    const ankleFlex=lerp(gaitKey(GAIT_KEYS.ankleWalk,u),gaitKey(GAIT_KEYS.ankleRun,u),runAmt)*strideScale;
+    const hipFlex=lerp(gaitKey(GAIT_KEYS.hipWalk,u,GAIT_U_WALK),gaitKey(GAIT_KEYS.hipRun,u,GAIT_U_RUN),runAmt)*strideScale;
+    const kneeFlex=lerp(gaitKey(GAIT_KEYS.kneeWalk,u,GAIT_U_WALK),gaitKey(GAIT_KEYS.kneeRun,u,GAIT_U_RUN),runAmt)*strideScale;
+    const ankleFlex=lerp(gaitKey(GAIT_KEYS.ankleWalk,u,GAIT_U_WALK),gaitKey(GAIT_KEYS.ankleRun,u,GAIT_U_RUN),runAmt)*strideScale;
     const hip=rig['hip'+key],knee=rig['knee'+key],ankle=rig['ankle'+key];
     // Rotation.x is negative for a limb swung forward (+z-facing character).
     hip.rotation.set(-hipFlex-crouch*.92+fall*(side<0?.22:-.34),side*(.018+runAmt*.010),side*(.026+crouch*.10+fall*.16-runAmt*.008));
@@ -1765,12 +1768,12 @@ function poseHuman(rig,o={}){
     // Arm swings opposite the same-side leg. Elbow stays bent while running:
     // hand travels roughly cheek-to-hip instead of windmilling straight.
     const armPhase=legPhase+Math.PI;
-    const armForward=(Math.sin(armPhase)+.13*Math.sin(armPhase*2))*lerp(.30,.50,runAmt)*strideScale;
-    const elbowBend=lerp(.28+Math.max(0,Math.sin(armPhase))*.20,1.16+Math.sin(armPhase-.45)*.17,runAmt)*moving
+    const armForward=(Math.sin(armPhase)+.10*Math.sin(armPhase*2))*lerp(.27,.42,runAmt)*strideScale;
+    const elbowBend=lerp(.28+Math.max(0,Math.sin(armPhase))*.20,1.02+Math.sin(armPhase-.45)*.14,runAmt)*moving
       + .16*(1-moving);
     let sx=-armForward-crouch*.55;
-    let sy=side*lerp(.025,.14,runAmt)*moving; // hands track inward, not across body
-    let sz=side*(lerp(.070,.112,runAmt)*moving+.035*(1-moving))+swing*side*lerp(.008,.022,runAmt)*moving;
+    let sy=side*lerp(.020,.085,runAmt)*moving; // hands track inward, not across body
+    let sz=side*(lerp(.065,.092,runAmt)*moving+.035*(1-moving))+swing*side*lerp(.008,.022,runAmt)*moving;
     let ex=-elbowBend-crouch*.55;
     if(handsUp>0){
       sx=lerp(sx,-2.78+side*.08,handsUp);sy=lerp(sy,0,handsUp);sz=lerp(sz,side*.48,handsUp);ex=lerp(ex,-.32,handsUp);
@@ -1966,6 +1969,8 @@ const missionDefs=[
   {kind:'delivery',title:'駅前へ荷物を届ける',target:new THREE.Vector3(24,0,-118),reward:5500},
   {kind:'race',title:'外環状高速を走り抜ける（車で）',target:new THREE.Vector3(398,9,60),reward:15000,needCar:true,timeLimit:95},
   {kind:'photo',title:'大阪湾を見渡す場所で立つ',target:new THREE.Vector3(-372,0,-54),reward:6000,hold:3},
+  {kind:'delivery',title:'東部運河の橋を渡って配達する',target:new THREE.Vector3(360,0,90),reward:7500},
+  {kind:'collect',title:'駅前の配達バッグを3つ集める',targets:[new THREE.Vector3(24,0,-118),new THREE.Vector3(-24,0,118),new THREE.Vector3(118,0,24)],reward:8500},
 ];
 let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWanted=false;
 function currentMission(){return missionDefs[missionIndex%missionDefs.length];}
@@ -2460,7 +2465,7 @@ function updatePlayer(dt,now){
     const run=wantRun&&player.stamina>2;
     player.stamina=clamp(player.stamina+(run&&player.vel.length()>3.1?-9*dt:8.5*dt),0,100);
     if(wantRun&&!run&&Math.random()<dt*.8)message('疲れた。少し歩いて回復',1.2);
-    const speed=run?6.05:2.28;
+    const speed=run?5.35:2.05;
     const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
     const r=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));
     const move=new THREE.Vector3().addScaledVector(f,-inputY).addScaledVector(r,inputX);
@@ -2470,8 +2475,8 @@ function updatePlayer(dt,now){
     const accel=moving>.05?(run?4.1:6.8):8.6; // run builds up; stopping still feels planted
     player.vel.lerp(desiredVel,1-Math.exp(-accel*dt));
     if(player.vel.lengthSq()<.002&&moving<.05)player.vel.set(0,0,0);
-    player.moveAmount=clamp(player.vel.length()/6.05,0,1);
-    const targetRun=clamp((player.vel.length()-2.55)/3.35,0,1);
+    player.moveAmount=clamp(player.vel.length()/5.35,0,1);
+    const targetRun=clamp((player.vel.length()-2.30)/2.85,0,1);
     player.runAmount=lerp(player.runAmount,targetRun,1-Math.exp(-4.6*dt));
     player.pos.addScaledVector(player.vel,dt);
     if(player.vel.length()>.35){
@@ -2483,7 +2488,7 @@ function updatePlayer(dt,now){
       const desiredLean=clamp(-faceDelta/Math.max(dt,.001)*.028,-.14,.14)*clamp(player.vel.length()/4.5,0,1);
       player.turnLean=lerp(player.turnLean,desiredLean,1-Math.exp(-7*dt));
       const prevBob=bob;
-      const cadence=lerp(1.96,2.88,player.runAmount)*clamp(player.vel.length()/lerp(2.28,6.05,player.runAmount),.48,1.03);
+      const cadence=lerp(1.92,3.02,player.runAmount)*clamp(player.vel.length()/lerp(2.05,5.35,player.runAmount),.48,1.03);
       bob+=dt*Math.PI*cadence;stepPhase=bob;
       // Foot contacts occur near phase PI/2 + n*PI; alternate feet/pitch.
       const prevContact=Math.floor((prevBob-Math.PI/2)/Math.PI),nextContact=Math.floor((bob-Math.PI/2)/Math.PI);
@@ -2523,7 +2528,7 @@ function updatePlayer(dt,now){
     let lookYaw=(player.yaw+Math.PI)-player.faceAngle;
     while(lookYaw>Math.PI)lookYaw-=Math.PI*2;while(lookYaw<-Math.PI)lookYaw+=Math.PI*2;
     poseHuman(playerRig,{
-      phase:bob,speed:clamp(player.vel.length()/6.0,0,1.18),moving:clamp(player.vel.length()/1.55,0,1),
+      phase:bob,speed:clamp(player.vel.length()/5.35,0,1.18),moving:clamp(player.vel.length()/1.55,0,1),
       run:player.runAmount,dt,aim:firing?1:(player.reloading>0?.42:lerp(.20,.045,player.runAmount)),idle:now,lean:0,
       turn:player.turnLean,lookYaw:firing?0:lookYaw,
       air:player.onGround?0:clamp(Math.abs(player.pos.y-(player.insideShop>=0?0:groundHeight(player.pos,player.pos.y,player.elevated)))/2.2,0,1)
@@ -2638,7 +2643,7 @@ function updateTraffic(dt){
   for(const car of cars){
     if(car===player.car||car.police||car.dead)continue;
     if(!car.ai){car.speed=lerp(car.speed,0,dt*2);continue;}
-let targetSpeed=10.6;
+let targetSpeed=car.cruise||(car.cruise=rand(8.6,12.4));
     if(car.moveAngle===undefined)car.moveAngle=car.angle;
     const ahead=car.group.position.clone().add(new THREE.Vector3(Math.sin(car.moveAngle),0,Math.cos(car.moveAngle)).multiplyScalar(6+Math.abs(car.speed)*.55));
     if(car.group.position.distanceToSquared(player.pos)<67600){
@@ -2708,8 +2713,8 @@ function updatePolice(dt,now){
     if(dist>14&&moved<dt*1.2&&Math.abs(car.speed)>5)car.stuck+=dt;else car.stuck=Math.max(0,car.stuck-dt*2);
     if(car.stuck>.8){car.reverseT=.75;car.stuck=0;}
     car.reverseT=Math.max(0,(car.reverseT||0)-dt);
-    const maxSpeed=(player.mode==='drive'?34:21)+player.wanted*1.7;
-    car.speed=lerp(car.speed,car.reverseT>0?-8:(dist<7?5:maxSpeed),dt*(car.reverseT>0?3:.9));
+    const maxSpeed=(player.mode==='drive'?34:19)+player.wanted*1.7;
+    car.speed=lerp(car.speed,car.reverseT>0?-8:(dist<7?(player.mode==='drive'?5:1.6):maxSpeed),dt*(car.reverseT>0?3:.9));
     if(car.tailMat)car.tailMat.color.setHex(car.reverseT>0||dist<9?0xff2630:0x8f1218);
     p.x+=Math.sin(car.angle)*car.speed*dt;p.z+=Math.cos(car.angle)*car.speed*dt;
     resolveCollisions(p,1.5,false);car.group.rotation.y=angleLerp(car.group.rotation.y,car.angle,1-Math.exp(-8*dt));car.group.rotation.z=0;
@@ -2759,7 +2764,7 @@ function updatePeds(dt){
     ped.flee=Math.max(0,ped.flee-dt);ped.panic=Math.max(0,(ped.panic||0)-dt);ped.crouch=Math.max(0,(ped.crouch||0)-dt);ped.stumble=Math.max(0,(ped.stumble||0)-dt);
     let speed=ped.speed,angle=ped.angle;
     if(ped.crouch>0)speed=0;
-    else if(ped.flee>0)speed=5.35;
+    else if(ped.flee>0)speed=5.0;
     // dodge the player's car / nearby fast traffic
     if(player.mode==='drive'&&player.car&&Math.abs(player.car.speed)>7){
       const d=g.position.distanceTo(player.car.group.position);
@@ -2794,11 +2799,11 @@ function updatePeds(dt){
     resolveCollisions(g.position,.55,false);
     g.rotation.y=angleLerp(g.rotation.y,ped.moveAngle,1-Math.exp(-(ped.flee>0?10:5)*dt));
     g.rotation.x=0;g.rotation.z=0;g.position.y=0;
-    const pedRun=clamp((speed-2.35)/2.95,0,1);ped.phase+=dt*Math.PI*lerp(1.78,2.88,pedRun)*clamp(speed/lerp(1.50,5.35,pedRun),.35,1.03)*(ped.stride||1);
+    const pedRun=clamp((speed-2.20)/2.70,0,1);ped.phase+=dt*Math.PI*lerp(1.82,3.00,pedRun)*clamp(speed/lerp(1.45,5.0,pedRun),.35,1.03)*(ped.stride||1);
     ped.rig.crouchAmt=lerp(ped.rig.crouchAmt,ped.crouch>0?1:0,1-Math.exp(-8*dt));
     const handsUp=ped.panic>0&&ped.crouch>0?1:0;
     poseHuman(ped.rig,{
-      phase:ped.phase,speed:clamp(speed/5.4,0,1.15),moving:clamp(speed/1.30,0,1),run:pedRun,dt,
+      phase:ped.phase,speed:clamp(speed/5.0,0,1.15),moving:clamp(speed/1.30,0,1),run:pedRun,dt,
       crouch:ped.rig.crouchAmt,handsUp,lean:ped.lean||0,
       stumble:ped.stumble>0?clamp(ped.stumble,0,1):0,idle:performance.now()/1000
     });
@@ -2993,7 +2998,7 @@ function drawMinimap(){
 }
 let hudCd=0;
 function updateHUD(dt){
-  hudCd-=dt;if(hudCd>0)return;hudCd=.16;
+  hudCd-=dt;if(hudCd>0)return;hudCd=.22;
   $('stars').textContent='★'.repeat(player.wanted)+'☆'.repeat(5-player.wanted);
   $('stars').style.color=player.wanted?'#ffd23f':'#fff';
   $('health').style.width=player.health+'%';
