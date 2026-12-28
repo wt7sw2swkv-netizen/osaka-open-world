@@ -116,3 +116,7 @@ button{touch-action:none;-webkit-user-select:none;user-select:none}
 
 /* v23: calmer HUD motion for reduced-motion settings */
 @media (prefers-reduced-motion:reduce){#message,.round,#objective,.bar i{transition:none}}
+
+/* v27: horn button in the driving cluster */
+#driveButtons #btnHorn{width:64px;height:88px;align-self:flex-end;font-size:13px}
+@media(max-width:560px){#driveButtons #btnHorn{width:56px}}
