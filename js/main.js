@@ -1698,6 +1698,7 @@ function poseHuman(rig,o={}){
   const turnLean=clamp(o.turn||0,-.16,.16),lookYaw=clamp(o.lookYaw||0,-.65,.65),lookPitch=clamp(o.lookPitch||0,-.55,.55);
   const accelLean=clamp(o.accel||0,-1,1); // + starting/accelerating, - braking
   const fatigue=clamp(o.fatigue||0,0,1); // low stamina: drooped shoulders/head, smaller arm swing
+  const turnStep=clamp(o.turnStep||0,0,1)*(1-moving)*(1-crouch)*(1-fall)*(1-air); // shuffling feet while turning on the spot
   // Blend walk -> run from actual speed (or an explicit smoothed amount).
   // This avoids the old single sine cycle merely getting bigger/faster.
   const runTarget=o.run!==undefined?clamp(o.run,0,1):smoothstep(.58,1.02,speed);
@@ -1764,6 +1765,7 @@ function poseHuman(rig,o={}){
     // Rotation.x is negative for a limb swung forward (+z-facing character).
     hip.rotation.set(-hipFlex-crouch*.92+fall*(side<0?.22:-.34),side*(.018+runAmt*.010),side*(lerp(.026,.011,runAmt)+crouch*.10+fall*.16));
     knee.rotation.x=kneeFlex+crouch*1.72+fall*(side<0?.38:.16);
+    if(turnStep>0){const lift=Math.sin(idle*9.5+(side<0?0:Math.PI)+rig.phaseSeed);hip.rotation.x-=Math.max(0,lift)*.20*turnStep;knee.rotation.x+=Math.max(0,lift)*.42*turnStep;ankle.rotation.x-=Math.max(0,lift)*.18*turnStep;}
     ankle.rotation.x=ankleFlex+crouch*.72+fall*(side<0?.55:-.25);
     ankle.rotation.y=side*(.045-runAmt*.016);ankle.rotation.z=side*.010;
     // Foot stays planted with slight outward yaw in stance, toes turn in during swing.
@@ -1845,9 +1847,14 @@ function makePed(x,z){
     umbrella.position.set(.10,.02,.03);umbrella.rotation.z=-.10;umbrella.visible=false;
     rig.wristR.add(umbrella);
   }
+  let phone=null;
+  if(Math.random()<.36){ // some pedestrians walk looking at their phone
+    phone=box(.075,.15,.014,new THREE.MeshStandardMaterial({color:0x14181f,roughness:.35,metalness:.25}),0,-.05,.035,rig.wristL,false);
+    phone.rotation.x=-.5;
+  }
   const g=rig.group;g.position.set(x,0,z);scene.add(g);
   const ped={group:g,rig,angle:rand(Math.PI*2),speed:rand(1.05,1.95),phase:rand(10),dead:false,flee:0,panic:0,crouch:0,stumble:0,avoidT:0,
-    axis:Math.random()<.5?'x':'z',dir:Math.random()<.5?1:-1,fall:0,currentSpeed:0,stride:rand(.92,1.06),lean:rand(-.025,.045),detail:0,shadowCast:true,moveAngle:0,umbrella};
+    axis:Math.random()<.5?'x':'z',dir:Math.random()<.5?1:-1,fall:0,currentSpeed:0,stride:rand(.92,1.06),lean:rand(-.025,.045),detail:0,shadowCast:true,moveAngle:0,umbrella,phone};
   ped.moveAngle=ped.angle;
   rig.torso.userData.ped=ped;rig.headMesh.userData.ped=ped;rig.pelvis.userData.ped=ped;
   shootables.push(rig.torso,rig.headMesh,rig.pelvis);peds.push(ped);return ped;
@@ -2021,6 +2028,9 @@ const missionDefs=[
   {kind:'delivery',title:'北の湾岸倉庫へ荷物を届ける',target:new THREE.Vector3(-360,0,-270),reward:8400},
   {kind:'collect',title:'商店街と駅前の配達バッグを集める',targets:[new THREE.Vector3(-90,0,-90),new THREE.Vector3(90,0,0),new THREE.Vector3(0,0,118)],reward:9400},
   {kind:'race',title:'東部市街を南へ急げ（車で）',target:new THREE.Vector3(360,0,360),reward:14200,needCar:true,timeLimit:88},
+  {kind:'delivery',title:'淀川北岸の商店街へ配達する',target:new THREE.Vector3(270,0,-405),reward:8600},
+  {kind:'collect',title:'湾岸と運河の配達バッグを集める',targets:[new THREE.Vector3(-360,0,-180),new THREE.Vector3(360,0,-180),new THREE.Vector3(180,0,270)],reward:10100},
+  {kind:'photo',title:'夕日の湾が見える場所で立つ',target:new THREE.Vector3(-398,0,90),reward:6600,hold:3},
 ];
 let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWanted=false;
 function currentMission(){return missionDefs[missionIndex%missionDefs.length];}
@@ -2579,6 +2589,16 @@ function updatePlayer(dt,now){
     }
     // Avatar + articulated walk/run cycle
     playerAvatar.visible=player.view!=='first';
+    // Standing still but looking far to the side: shuffle-turn the body toward the camera heading.
+    player.turnStepAmt=lerp(player.turnStepAmt||0,0,1-Math.exp(-6*dt));
+    if(player.vel.length()<.35&&!firing&&player.onGround){
+      let rel=(player.yaw+Math.PI)-player.faceAngle;
+      while(rel>Math.PI)rel-=Math.PI*2;while(rel<-Math.PI)rel+=Math.PI*2;
+      if(Math.abs(rel)>.55){
+        const step=clamp(rel,-2.1*dt,2.1*dt);player.faceAngle+=step;
+        player.turnStepAmt=clamp(Math.abs(step)/Math.max(dt,.001)/1.6,0,1);
+      }
+    }
     player.landDip=lerp(player.landDip,0,1-Math.exp(-9*dt));
     playerAvatar.position.set(player.pos.x,player.pos.y-player.landDip,player.pos.z);
     playerAvatar.rotation.set(0,player.faceAngle,0);
@@ -2588,7 +2608,7 @@ function updatePlayer(dt,now){
       phase:bob,speed:clamp(player.vel.length()/4.85,0,1.12),actualSpeed:player.vel.length(),moving:clamp(player.vel.length()/1.35,0,1),
       run:player.runAmount,dt,aim:firing?1:(player.reloading>0?.42:lerp(.20,.045,player.runAmount)),idle:now,lean:0,
       turn:player.turnLean,accel:player.accelLean||0,fatigue:clamp((38-player.stamina)/38,0,1),lookYaw:firing?0:lookYaw,lookPitch:firing?0:clamp(-player.pitch*.55,-.4,.4),
-      air:player.onGround?0:clamp(Math.abs(player.pos.y-(player.insideShop>=0?0:groundHeight(player.pos,player.pos.y,player.elevated)))/2.2,0,1)
+      air:player.onGround?0:clamp(Math.abs(player.pos.y-(player.insideShop>=0?0:groundHeight(player.pos,player.pos.y,player.elevated)))/2.2,0,1),turnStep:player.turnStepAmt||0
     });
     gun.visible=player.view==='first';
     if(playerRig.handGun)playerRig.handGun.visible=firing||player.reloading>0||player.runAmount<.45;
@@ -2718,7 +2738,7 @@ let targetSpeed=(car.cruise||(car.cruise=rand(8.6,12.4)))*(worldState.rainAmount
       if(next!==undefined)targetSpeed=next<10?0:Math.min(targetSpeed,3.2);
     }
     const prevSpeed=car.speed;const maxDelta=(targetSpeed<car.speed?4.6:2.05)*dt;car.speed=clamp(car.speed+clamp(targetSpeed-car.speed,-maxDelta,maxDelta),0,14);
-    if(car.tailMat)car.tailMat.color.setHex(targetSpeed<prevSpeed-1.5?0xff2630:0x8f1218);
+    if(car.tailMat)car.tailMat.color.setHex(targetSpeed<prevSpeed-1.5||(targetSpeed===0&&car.speed<.4)?0xff2630:0x8f1218);
     if(targetSpeed===0&&prevSpeed>3&&car.group.position.distanceTo(player.pos)<42&&Math.random()<dt*.25)beep(choice([392,440]),.22,'square',.025);
     car.moveAngle=angleLerp(car.moveAngle,car.angle,1-Math.exp(-2.6*dt));
     car.group.position.x+=Math.sin(car.moveAngle)*car.speed*dt;
@@ -2747,7 +2767,7 @@ let targetSpeed=(car.cruise||(car.cruise=rand(8.6,12.4)))*(worldState.rainAmount
       car.bodyGroup.rotation.z=lerp(car.bodyGroup.rotation.z,clamp(((car.angle-car.moveAngle+Math.PI*3)%(Math.PI*2))-Math.PI,-.6,.6)*clamp(Math.abs(car.speed)/16,0,1)*.045,dt*4);
     }
     for(const fg of car.frontWheelGroups||[])fg.rotation.y=lerp(fg.rotation.y,clamp(((car.angle-car.moveAngle+Math.PI*3)%(Math.PI*2))-Math.PI,-.55,.55),dt*6);
-    if(car.indicatorMat)car.indicatorMat.color.setHex(car.turnCd>2.2&&Math.sin(performance.now()/160)>0?0xffc21f:0x8a5510);
+    if(car.indicatorMat)car.indicatorMat.color.setHex((car.turnCd>2.2||(targetSpeed===0&&car.speed<.3))&&Math.sin(performance.now()/160)>0?0xffc21f:0x8a5510); // turn signal, or hazards while held at a light/queue
     for(const w of car.wheels)w.rotation.x+=car.speed*dt/(car.wheelRadius||.39);
   }
 }
@@ -2819,6 +2839,7 @@ function updatePeds(dt){
     if(wantShadow!==ped.shadowCast){ped.shadowCast=wantShadow;ped.rig.setCastShadow(wantShadow);}
     if(ped.dead){
       if(ped.umbrella)ped.umbrella.visible=false;
+      if(ped.phone)ped.phone.visible=false;
       ped.fall=Math.min(1,ped.fall+dt*2.15);g.rotation.x=0;g.rotation.z=0;g.position.y=0;
       poseHuman(ped.rig,{phase:ped.phase,speed:0,moving:0,fall:ped.fall,idle:0});continue;
     }
@@ -2873,6 +2894,16 @@ function updatePeds(dt){
       crouch:ped.rig.crouchAmt,handsUp,lean:ped.lean||0,accel:ped.accelLean||0,fatigue:ped.flee>0?.35:ped.panic>0?.18:0,lookYaw:(ped.panic>0||(player.mode==='walk'&&distSq<72))?clamp(((Math.atan2(player.pos.x-g.position.x,player.pos.z-g.position.z)-ped.moveAngle+Math.PI*3)%(Math.PI*2))-Math.PI,-.65,.65):0,
       stumble:ped.stumble>0?clamp(ped.stumble,0,1):0,idle:performance.now()/1000
     });
+    if(ped.phone){
+      const looking=ped.flee<=0&&ped.panic<=0&&ped.crouch<=0&&lod>=1&&!(ped.umbrella&&ped.umbrella.visible);
+      ped.phone.visible=looking;
+      if(looking){ // left hand holds the phone up, head tilts down, right arm keeps swinging
+        ped.rig.shoulderL.rotation.set(-.48,.10,-.16);
+        ped.rig.elbowL.rotation.set(-1.18,0,-.06);
+        ped.rig.wristL.rotation.set(-.25,0,0);
+        ped.rig.neck.rotation.x+=.30;ped.rig.head.rotation.x+=.22;
+      }
+    }
     if(ped.umbrella){
       const open=worldState.rainAmount>.32&&ped.crouch<=0&&ped.panic<=0&&lod>=1;
       ped.umbrella.visible=open;
@@ -3106,6 +3137,22 @@ function updateHUD(dt){
   $('speed').textContent=player.mode==='drive'&&player.car?`${Math.round(Math.abs(player.car.speed)*3.6)} km/h`:player.mode==='train'&&player.train?`${Math.round(player.train.speed*3.6)} km/h`:(player.stamina<96?`スタミナ ${Math.round(player.stamina)}`:'');
   if((minimapTick++&1)===0)drawMinimap();
 }
+// GTA-style compass strip: cardinal ticks scroll with heading, ◆ marks the mission bearing.
+{const strip=$('compassStrip'),labels=['北','北東','東','南東','南','南西','西','北西'];
+ for(let rep=-1;rep<=1;rep++)for(let d=0;d<360;d+=15){
+   const x=(rep*360+d)*2;
+   if(d%45===0){const s=document.createElement('span');s.textContent=labels[d/45];s.style.left=x+'px';if(d===0)s.style.color='#ffd23f';strip.appendChild(s);}
+   else{const t=document.createElement('i');t.style.left=x+'px';strip.appendChild(t);}
+ }}
+function updateCompass(){
+  let heading=-player.yaw;while(heading>Math.PI)heading-=Math.PI*2;while(heading<-Math.PI)heading+=Math.PI*2; // 0 = north (-z), clockwise
+  $('compassStrip').style.transform=`translateX(${-heading*180/Math.PI*2}px)`;
+  const t=missionTarget(),bearing=Math.atan2(t.x-player.pos.x,-(t.z-player.pos.z));
+  let rel=bearing-heading;while(rel>Math.PI)rel-=Math.PI*2;while(rel<-Math.PI)rel+=Math.PI*2;
+  const marker=$('compassMarker'),px=clamp(rel*180/Math.PI*2,-(innerWidth<700?96:136),innerWidth<700?96:136);
+  marker.style.transform=`translateX(calc(-50% + ${px}px))`;
+  marker.style.opacity=Math.abs(rel)>2.4?.35:1;
+}
 const clock=new THREE.Clock();let qualityTimer=0,qualityFrames=0,cullTimer=0;
 function animate(){
   requestAnimationFrame(animate);
@@ -3140,7 +3187,7 @@ function animate(){
     }
   }
   if(window.__water)window.__water.material.map.offset.y=(now*.012)%1;
-  updateHUD(dt);
+  updateHUD(dt);updateCompass();
   renderer.render(scene,camera);
 }
 player.yaw=0;playerAvatar.position.copy(player.pos);camera.position.set(player.pos.x,4,player.pos.z+9);cameraPos.copy(camera.position);
