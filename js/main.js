@@ -950,6 +950,7 @@ function updateTrain(train,dt,now){
   }else{
     train.doorOpen=clamp(train.doorOpen-dt*2.2,0,1);
     const dist=Math.max(0,trainStationDistance(train));
+    if(player.train===train&&dist<170&&dist>40&&!train.approachAnnounced){train.approachAnnounced=true;message(`まもなく ${train.nextStation.name}駅です`,2.6);beep(659,.14,'sine',.04);setTimeout(()=>beep(880,.16,'sine',.04),180);}
     const maxSpeed=line.type==='subway'?19:25;
     const brakeTarget=Math.sqrt(Math.max(0,2*.82*dist));
     let target=Math.min(maxSpeed,brakeTarget);if(dist<14)target=Math.min(target,Math.max(.35,dist*.24));
@@ -960,7 +961,7 @@ function updateTrain(train,dt,now){
     if(line.loop)train.s=((train.s%line.total)+line.total)%line.total;
     else train.s=clamp(train.s,0,line.total);
     if(dist<1.6&&train.speed<2.2){
-      train.s=train.nextStation.s;train.speed=0;train.accel=0;train.dwell=7.5;train.station=train.nextStation;train.doorWarned=false;
+      train.s=train.nextStation.s;train.speed=0;train.accel=0;train.dwell=7.5;train.station=train.nextStation;train.doorWarned=false;train.approachAnnounced=false;
       if(player.train===train||player.station===train.station){
         message(`${line.name} ${train.station.name}駅に到着`,3);
         beep(784,.16,'sine',.055);setTimeout(()=>beep(1047,.2,'sine',.05),170);
@@ -2034,6 +2035,9 @@ const missionDefs=[
   {kind:'delivery',title:'城公園方面へ荷物を届ける',target:new THREE.Vector3(-270,0,-180),reward:7400},
   {kind:'collect',title:'湾岸・駅・商店街の配達バッグを集める',targets:[new THREE.Vector3(-360,0,0),new THREE.Vector3(118,0,24),new THREE.Vector3(-90,0,90)],reward:10400},
   {kind:'race',title:'大和川沿いを東へ急げ（車で）',target:new THREE.Vector3(360,0,360),reward:14600,needCar:true,timeLimit:92},
+  {kind:'delivery',title:'北東の商店街へ荷物を届ける',target:new THREE.Vector3(270,0,-90),reward:8000},
+  {kind:'collect',title:'環状線沿いの配達バッグを集める',targets:[new THREE.Vector3(118,0,118),new THREE.Vector3(-118,0,118),new THREE.Vector3(-118,0,-118)],reward:10600},
+  {kind:'photo',title:'淀川と高速が見える場所で立つ',target:new THREE.Vector3(-180,0,-338),reward:6800,hold:3},
 ];
 let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWanted=false;
 // Persist cash / mission progress / condition on this device only.
@@ -2090,7 +2094,7 @@ function updateMission(dt){
 }
 
 // Day/night + weather
-const worldState={hour:10.2,weather:'clear',weatherTimer:75,rainAmount:0};
+const worldState={hour:10.2,weather:'clear',weatherTimer:75,rainAmount:0,wetness:0};
 const rainCount=1100,rainGeo=new THREE.BufferGeometry(),rainPos=new Float32Array(rainCount*3);
 for(let i=0;i<rainCount;i++){rainPos[i*3]=rand(-55,55);rainPos[i*3+1]=rand(0,48);rainPos[i*3+2]=rand(-55,55);}
 rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPos,3));
@@ -2457,6 +2461,7 @@ holdButton('btnBrake',()=>brake=true,()=>brake=false);
 $('startBtn').addEventListener('click',()=>{started=true;initAudio();audioCtx?.resume();$('start').style.display='none';message('大阪型の街へようこそ。駅の色付き入口から電車にも乗れる',3.5);});
 $('restartBtn').addEventListener('click',()=>location.reload());
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&started)saveProgress();});
 
 // Updates
 function angleLerp(a,b,t){let d=b-a;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;return a+d*clamp(t,0,1);}
@@ -2574,6 +2579,7 @@ function updatePlayer(dt,now){
         const wet=worldState.rainAmount>.35&&player.insideShop<0&&!player.station;
         const vol=lerp(.032,.076,player.runAmount),freq=(wet?900:lerp(430,610,player.runAmount))+(player.stepSide>0?24:-18);
         noiseBurst(wet?.075:.052,vol,freq);beep(lerp(74,96,player.runAmount)+(player.stepSide>0?3:-3),.042,'sine',.013,-16);
+        if(!wet&&player.runAmount>.55&&player.insideShop<0&&!player.station)puff(new THREE.Vector3(player.pos.x,player.pos.y+.06,player.pos.z),0xb8b0a0,2,.7);
       }
     }else{bob=lerp(bob,Math.round(bob/Math.PI)*Math.PI,dt*7);player.turnLean=lerp(player.turnLean,0,1-Math.exp(-7*dt));}
     const gy=player.insideShop>=0?0:groundHeight(player.pos,player.pos.y,player.elevated);
@@ -2999,6 +3005,9 @@ function updateEnvironment(dt,now){
   }
   const rainTarget=worldState.weather==='rain'?1:0;
   worldState.rainAmount=lerp(worldState.rainAmount,rainTarget,dt*.55);
+  // Roads stay wet for a while after the rain stops, then dry gradually.
+  worldState.wetness=clamp(worldState.wetness+(worldState.rainAmount>.25?dt*.05:-dt*.006),0,1);
+  const wet=Math.max(worldState.rainAmount,worldState.wetness*.85);
   const sunArc=Math.sin((worldState.hour-6)/12*Math.PI);
   const day=clamp(sunArc*1.7+.18,0,1),dusk=clamp(1-Math.abs(sunArc)*2.6,0,1)*(worldState.hour>5&&worldState.hour<20?1:0);
   const cloud=worldState.weather==='clear'?0:worldState.weather==='cloud'?.55:.85;
@@ -3020,7 +3029,7 @@ function updateEnvironment(dt,now){
   sunSprite.material.opacity=clamp(day+.25,0,1)*(1-cloud*.82);
   starMat.opacity=clamp(.75-day,0,.8)*(1-cloud*.85);
   if(window.__cloudMat)window.__cloudMat.opacity=lerp(.88,.45,cloud);
-  if(window.__puddleMat)window.__puddleMat.opacity=worldState.rainAmount*.44;
+  if(window.__puddleMat)window.__puddleMat.opacity=wet*.44;
   updateBirds(dt,now,day);
   const night=clamp(1-day*1.35,0,1);
   headlight.intensity=started?night*(player.mode==='drive'?260:55):0;
@@ -3030,12 +3039,12 @@ function updateEnvironment(dt,now){
     if(player.car.lightMat)player.car.lightMat.color.setHex(night>.25?0xfff8d8:0xfff6c9);
   }else{headlight.position.copy(camera.position);const d=new THREE.Vector3();camera.getWorldDirection(d);headlight.target.position.copy(camera.position).addScaledVector(d,32);}
   for(const mat of buildingMats)mat.emissiveIntensity=lerp(.34,0,day);
-  roadMat.roughness=lerp(.985,.875,worldState.rainAmount);
-  roadMat.metalness=lerp(.002,.010,worldState.rainAmount);roadMat.envMapIntensity=lerp(.13,.20,worldState.rainAmount);
+  roadMat.roughness=lerp(.985,.875,wet);
+  roadMat.metalness=lerp(.002,.010,wet);roadMat.envMapIntensity=lerp(.13,.20,wet);
   for(const m of segmentRoadMats){m.roughness=roadMat.roughness;m.metalness=roadMat.metalness;m.envMapIntensity=roadMat.envMapIntensity;}
   trainGlassMat.emissiveIntensity=night*.34;
-  groundMat.roughness=lerp(.995,.90,worldState.rainAmount);groundMat.envMapIntensity=lerp(.08,.16,worldState.rainAmount);
-  concreteMat.roughness=lerp(.95,.86,worldState.rainAmount);
+  groundMat.roughness=lerp(.995,.90,wet);groundMat.envMapIntensity=lerp(.08,.16,wet);
+  concreteMat.roughness=lerp(.95,.86,wet);
   rain.material.opacity=worldState.rainAmount*.62;rain.visible=worldState.rainAmount>.02;
   if(rain.visible){
     const arr=rainGeo.attributes.position.array;
