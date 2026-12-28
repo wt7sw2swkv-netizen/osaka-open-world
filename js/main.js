@@ -2046,6 +2046,9 @@ const missionDefs=[
   {kind:'delivery',title:'西の商店街へ荷物を届ける',target:new THREE.Vector3(-180,0,90),reward:7700},
   {kind:'collect',title:'高速と駅の配達バッグを集める',targets:[new THREE.Vector3(158,0,90),new THREE.Vector3(-24,0,-118),new THREE.Vector3(270,0,180)],reward:10900},
   {kind:'race',title:'都心環状高速を西へ急げ（車で）',target:new THREE.Vector3(-158,9,0),reward:14800,needCar:true,timeLimit:85},
+  {kind:'delivery',title:'南港線沿いの倉庫へ配達する',target:new THREE.Vector3(-180,0,270),reward:8100},
+  {kind:'collect',title:'運河と港の配達バッグを集める',targets:[new THREE.Vector3(360,0,180),new THREE.Vector3(-360,0,-90),new THREE.Vector3(90,0,270)],reward:11000},
+  {kind:'photo',title:'淀川北岸で写真スポットに立つ',target:new THREE.Vector3(-90,0,-405),reward:6900,hold:3},
 ];
 let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWanted=false;
 // Persist cash / mission progress / condition on this device only.
@@ -2159,8 +2162,18 @@ function puff(pos,color=0xcccccc,n=10,speed=2.4){
     const m=new THREE.Mesh(puffGeo,puffMats.get(color));
     const sc=rand(.55,1.45);m.scale.set(sc,sc,sc);
     m.position.copy(pos);scene.add(m);
-    effects.push({obj:m,life:rand(.35,.75),vel:new THREE.Vector3(rand(-speed,speed),rand(.5,speed),rand(-speed,speed))});
+    const life=rand(.35,.75);
+    effects.push({obj:m,life,maxLife:life,baseScale:sc,vel:new THREE.Vector3(rand(-speed,speed),rand(.5,speed),rand(-speed,speed))});
   }
+}
+const rippleGeo=new THREE.RingGeometry(.42,.5,20);
+function ripple(x,y,z){
+  if(effects.length>170)return;
+  const mat=new THREE.MeshBasicMaterial({color:0xcfe6f2,transparent:true,opacity:.5,depthWrite:false,side:THREE.DoubleSide});
+  const m=new THREE.Mesh(rippleGeo,mat);m.rotation.x=-Math.PI/2;m.position.set(x,y,z);
+  const sc=rand(.5,1.15);m.scale.set(sc,sc,sc);scene.add(m);
+  const life=rand(.55,.9);
+  effects.push({obj:m,life,maxLife:life,grow:rand(1.7,2.7),disposeMat:true,baseOpacity:.5});
 }
 function killPed(ped,cause){
   if(ped.dead)return;ped.dead=true;ped.fall=0;ped.flee=0;ped.panic=0;ped.crouch=0;ped.stumble=0;ped.rig.crouchAmt=0;player.money+=Math.floor(rand(300,1800));
@@ -2898,6 +2911,10 @@ function updatePeds(dt){
       const headingToRoad=roadDiff*ped.dir>0;
       if(nearestRoad>11.5&&nearestRoad<16.5&&phase[crossAxis]!=='red'&&headingToRoad){speed=0;ped.waiting=true;}
     }
+    ped.pause=Math.max(0,(ped.pause||0)-dt);ped.pauseCd=Math.max(0,(ped.pauseCd||0)-dt);
+    if(ped.flee>0||ped.panic>0)ped.pause=0;
+    else if(ped.crouch<=0&&!ped.waiting&&ped.pause<=0&&ped.pauseCd<=0&&distSq<40000&&Math.random()<dt*.014){ped.pause=rand(1.6,3.6);ped.pauseCd=rand(9,22);}
+    if(ped.pause>0&&ped.flee<=0)speed=0;
     const prevPedSpeed=ped.currentSpeed||0;
     const accelRate=speed>prevPedSpeed?(ped.flee>0?4.6:2.4):6.5;
     ped.currentSpeed=lerp(prevPedSpeed,speed,1-Math.exp(-accelRate*dt));
@@ -2926,7 +2943,7 @@ function updatePeds(dt){
     const handsUp=ped.panic>0&&ped.crouch>0?1:0;
     poseHuman(ped.rig,{
       phase:ped.phase,speed:clamp(speed/4.85,0,1.10),actualSpeed:speed,moving:clamp(speed/1.25,0,1),run:pedRun,dt,
-      crouch:ped.rig.crouchAmt,handsUp,lean:ped.lean||0,accel:ped.accelLean||0,fatigue:ped.flee>0?.35:ped.panic>0?.18:0,lookYaw:ped.waiting?Math.sin(nowSec*1.7+ped.phase)*.55:(ped.panic>0||(player.mode==='walk'&&distSq<72))?clamp(((Math.atan2(player.pos.x-g.position.x,player.pos.z-g.position.z)-ped.moveAngle+Math.PI*3)%(Math.PI*2))-Math.PI,-.65,.65):0,
+      crouch:ped.rig.crouchAmt,handsUp,lean:ped.lean||0,accel:ped.accelLean||0,fatigue:ped.flee>0?.35:ped.panic>0?.18:0,lookYaw:(ped.waiting||ped.pause>0)?Math.sin(nowSec*1.7+ped.phase)*.55:(ped.panic>0||(player.mode==='walk'&&distSq<72))?clamp(((Math.atan2(player.pos.x-g.position.x,player.pos.z-g.position.z)-ped.moveAngle+Math.PI*3)%(Math.PI*2))-Math.PI,-.65,.65):0,
       stumble:ped.stumble>0?clamp(ped.stumble,0,1):0,idle:performance.now()/1000
     });
     if(ped.phone){
@@ -3056,6 +3073,10 @@ function updateEnvironment(dt,now){
   groundMat.roughness=lerp(.995,.90,wet);groundMat.envMapIntensity=lerp(.08,.16,wet);
   concreteMat.roughness=lerp(.95,.86,wet);
   rain.material.opacity=worldState.rainAmount*.62;rain.visible=worldState.rainAmount>.02;
+  if(started&&worldState.rainAmount>.25&&player.insideShop<0&&!player.station&&player.mode!=='train'&&Math.random()<dt*17*worldState.rainAmount){
+    const a=rand(0,Math.PI*2),r=rand(2.5,26);
+    ripple(player.pos.x+Math.cos(a)*r,Math.max(.14,player.pos.y+.14),player.pos.z+Math.sin(a)*r);
+  }
   if(rain.visible){
     const arr=rainGeo.attributes.position.array;
     for(let i=0;i<rainCount;i++){
@@ -3196,7 +3217,7 @@ function updateHUD(dt){
   const mission=currentMission();
   $('objectiveText').textContent=mission.title;
   const timeLeft=missionTimeLeft();
-  $('objectiveDist').textContent=player.insideShop>=0?'店の中':mission.kind==='escape'?(player.wanted?'警察の視界を切ろう':'手配度が付いたら逃げ切ろう'):`目的地まで ${Math.round(player.pos.distanceTo(missionTarget()))}m${mission.needCar&&player.mode!=='drive'?'（車で）':mission.kind==='train'?'（駅入口へ）':''} ${(()=>{const t=missionTarget(),a=Math.atan2(-(t.x-player.pos.x),-(t.z-player.pos.z))-player.yaw;const n=((a+Math.PI*3)%(Math.PI*2))-Math.PI;return ['↑','↗','→','↘','↓','↙','←','↖'][Math.round(n/(Math.PI/4)+8)%8];})()}${timeLeft!==null?` ／ 残り${Math.ceil(timeLeft)}秒`:''}${mission.kind==='collect'?` ／ ${missionCheckpoint}/${mission.targets.length}`:''}`;
+  $('objectiveDist').textContent=player.insideShop>=0?'店の中':mission.kind==='escape'?(player.wanted?'警察の視界を切ろう':'手配度が付いたら逃げ切ろう'):`目的地まで ${Math.round(player.pos.distanceTo(missionTarget()))}m${mission.needCar&&player.mode!=='drive'?'（車で）':mission.kind==='train'?'（駅入口へ）':''} ${(()=>{const t=missionTarget(),a=Math.atan2(-(t.x-player.pos.x),-(t.z-player.pos.z))-player.yaw;const n=((a+Math.PI*3)%(Math.PI*2))-Math.PI;return ['↑','↗','→','↘','↓','↙','←','↖'][Math.round(n/(Math.PI/4)+8)%8];})()}${timeLeft!==null?` ／ 残り${Math.ceil(timeLeft)}秒`:''}${mission.kind==='collect'?` ／ ${missionCheckpoint}/${mission.targets.length}`:''}${mission.reward?` ／ 報酬¥${mission.reward.toLocaleString('ja-JP')}`:''}`;
   $('btnInteract').textContent=interactLabel();
   $('money').textContent='¥'+player.money.toLocaleString('ja-JP');
   $('place').textContent=placeName();
@@ -3235,8 +3256,10 @@ function animate(){
   if(messageTimer>0){messageTimer-=dt;if(messageTimer<=0)$('message').style.opacity=0;}
   for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.life-=dt;
     if(e.vel){e.obj.position.addScaledVector(e.vel,dt);e.vel.y-=5*dt;}
-    if(e.obj.material&&e.obj.material.transparent)e.obj.material.opacity=Math.max(0,e.life*1.6);
-    if(e.life<=0){scene.remove(e.obj);if(e.disposeGeo)e.obj.geometry.dispose();effects.splice(i,1);}}
+    if(e.grow){const k=1+e.grow*dt;e.obj.scale.x*=k;e.obj.scale.y*=k;e.obj.scale.z*=k;}
+    if(e.baseScale){const k=e.baseScale*clamp(e.life/e.maxLife,0,1);e.obj.scale.set(k,k,k);}
+    else if(e.obj.material&&e.obj.material.transparent)e.obj.material.opacity=e.baseOpacity!==undefined?e.baseOpacity*clamp(e.life/e.maxLife,0,1):Math.max(0,e.life*1.6);
+    if(e.life<=0){scene.remove(e.obj);if(e.disposeGeo)e.obj.geometry.dispose();if(e.disposeMat)e.obj.material.dispose();effects.splice(i,1);}}
   ferris.rotation.z+=dt*.12;updateSignals(dt,now);updateEnvironment(dt,now);updateShopDoors(dt,now);
   if(player.insideShop>=0&&shops[player.insideShop].clerkRig)poseHuman(shops[player.insideShop].clerkRig,{phase:0,speed:0,moving:0,idle:now,aim:.07});
   qualityTimer+=dt;qualityFrames++;
