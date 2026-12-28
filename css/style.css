@@ -435,3 +435,21 @@ body.driving #sideButtons,body.flying #sideButtons,body.boating #sideButtons{dis
 body.driving #sideButtons button,body.flying #sideButtons button,body.boating #sideButtons button{width:auto;min-width:56px}
 @media(max-width:560px){#sideButtons{grid-template-columns:repeat(2,60px);max-width:126px}#sideButtons button{width:60px}}
 @media(max-height:500px){#sideButtons{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 104px);grid-template-columns:repeat(3,56px);max-width:180px}#sideButtons button{width:56px;min-height:40px}}
+
+/* v46: buttons must always win touches — HUD/transparent layers never eat
+   taps, side buttons sit above stick/view-drag, panels above everything. */
+.hidden{display:none!important}
+#hud{pointer-events:none!important}
+#hud *:not(#minimap){pointer-events:none!important}
+#hud #minimap{pointer-events:auto!important}
+#vignette,#damageFlash,#crosshair,#hitmarker,#message,#subtitle,#combo,#compass,#status,#objective,#info,#policeAlert{pointer-events:none!important}
+#touch{z-index:60}
+#stick,#buttons,#steerButtons,#wheelControl,#driveButtons{z-index:61}
+#buttons{pointer-events:none}
+#buttons .round,#steerButtons button,#driveButtons button{pointer-events:auto}
+#sideButtons{z-index:65;grid-template-columns:repeat(2,66px);max-width:138px}
+#sideButtons button{width:66px;min-height:46px;pointer-events:auto;touch-action:none;cursor:pointer;-webkit-user-select:none;user-select:none}
+#btnEnter.actionable{background:rgba(255,210,63,.92)!important;color:#151515;border-color:#fff;box-shadow:0 0 0 3px rgba(255,210,63,.45),0 8px 20px rgba(0,0,0,.4)}
+#weaponWheel,#areaPanel{z-index:70}#menuPanel{z-index:71}#mapPanel{z-index:72}#start,#end{z-index:80}
+@media(max-width:560px){#sideButtons{grid-template-columns:repeat(2,64px);max-width:134px}#sideButtons button{width:64px}}
+@media(max-height:500px){#sideButtons{grid-template-columns:repeat(3,58px);max-width:186px}#sideButtons button{width:58px;min-height:42px}}
