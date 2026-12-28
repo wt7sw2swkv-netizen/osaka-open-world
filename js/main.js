@@ -20,23 +20,23 @@ addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault();},{passive:false});
 
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x8fc3e8);
-scene.fog=new THREE.Fog(0xa8cbe4,110,480);
+scene.fog=new THREE.Fog(0xb7d4ea,130,560);
 const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.08,innerWidth<900?560:680);
 scene.add(camera);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',stencil:false});
 renderer.setSize(innerWidth,innerHeight);
-const pixelRatioMax=Math.min(devicePixelRatio||1,innerWidth<900?1.0:1.35);let pixelRatioCap=pixelRatioMax;let qualityLevel=innerWidth<900?1:0;
+const pixelRatioMax=Math.min(devicePixelRatio||1,innerWidth<900?1.18:1.5);let pixelRatioCap=pixelRatioMax;let qualityLevel=innerWidth<900?1:0;
 renderer.setPixelRatio(pixelRatioCap);
 renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=true;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=.99;
+renderer.toneMappingExposure=1.04;
 $('game').appendChild(renderer.domElement);
 
 const hemi=new THREE.HemisphereLight(0xcfe8ff,0x6b6252,1.65); scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff2d5,3.2);
-sun.castShadow=true; sun.shadow.mapSize.set(innerWidth<900?768:1280,innerWidth<900?768:1280);
+sun.castShadow=true; sun.shadow.mapSize.set(innerWidth<900?1024:1600,innerWidth<900?1024:1600);
 sun.shadow.camera.left=-58;sun.shadow.camera.right=58;sun.shadow.camera.top=58;sun.shadow.camera.bottom=-58;
 sun.shadow.camera.near=10;sun.shadow.camera.far=320;sun.shadow.bias=-0.00012;sun.shadow.normalBias=.022;sun.shadow.radius=1.35;
 scene.add(sun,sun.target);
@@ -52,7 +52,7 @@ function canvasTex(w,h,draw,rx=1,ry=1){
   t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
 }
 function noise(ctx,w,h,n,alpha){for(let i=0;i<n;i++){ctx.fillStyle=`rgba(${srand(255)|0},${srand(255)|0},${srand(255)|0},${alpha})`;ctx.fillRect(srand(w),srand(h),srand(1,3),srand(1,3));}}
-const asphaltTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#303439';x.fillRect(0,0,w,h);noise(x,w,h,340,.0022);
+const asphaltTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#33373c';x.fillRect(0,0,w,h);noise(x,w,h,5200,.010);noise(x,w,h,2600,.006);
   for(let i=0;i<26;i++){x.fillStyle=`rgba(${18+srand(35)|0},${20+srand(35)|0},${22+srand(35)|0},${srand(.05,.15)})`;x.beginPath();x.ellipse(srand(w),srand(h),srand(18,95),srand(8,42),srand(3),0,7);x.fill();}
   x.strokeStyle='rgba(12,13,15,.10)';x.lineWidth=1.2;for(let i=0;i<6;i++){x.beginPath();let px=srand(w),py=srand(h);x.moveTo(px,py);for(let j=0;j<5;j++){px+=srand(-38,38);py+=srand(12,52);x.lineTo(px,py);}x.stroke();}
   // No baked lane markings: repeated painted lines alias/shimmer and look like flowing.
@@ -397,11 +397,11 @@ function segmentRail(a,b,offset,y,mat=steelMat,parent=scene){
     for(const r of ROADS){
       for(let p=-456;p<=456;p+=12){
         if(ROADS.some(c=>Math.abs(p-c)<15))continue; // keep intersections clear
-        dashT.push([r,p,0]);dashT.push([p,r,1]);
+        dashT.push([r,p,0]);dashT.push([p,r,1]);dashT.push([r-5.6,p+6,0]);dashT.push([r+5.6,p+6,0]);dashT.push([p+6,r-5.6,1]);dashT.push([p+6,r+5.6,1]);
       }
       edgeT.push([r-10.6,0,0]);edgeT.push([r+10.6,0,0]);edgeT.push([0,r-10.6,1]);edgeT.push([0,r+10.6,1]);
     }
-    const dashMat=new THREE.MeshBasicMaterial({color:0xe8eae2,transparent:true,opacity:.54,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+    const dashMat=new THREE.MeshBasicMaterial({color:0xf2f3ec,transparent:true,opacity:.72,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
     const dashes=new THREE.InstancedMesh(new THREE.PlaneGeometry(.34,4.6),dashMat,dashT.length);
     const edges=new THREE.InstancedMesh(new THREE.PlaneGeometry(.28,930),dashMat,edgeT.length);
     const m4=new THREE.Matrix4(),v=new THREE.Vector3(),sc=new THREE.Vector3(1,1,1);
@@ -813,7 +813,7 @@ function signalPhase(now=performance.now()/1000){
   }
   // Crosswalk stripes + stop lines (single instanced draw)
   const stripeGeo=new THREE.PlaneGeometry(1,1);
-  const stripeMat=new THREE.MeshBasicMaterial({color:0xf5f6f0,transparent:true,opacity:.58,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-5});
+  const stripeMat=new THREE.MeshBasicMaterial({color:0xf7f8f2,transparent:true,opacity:.78,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-5});
   const transforms=[];
   for(const x of ROADS)for(const z of ROADS){
     for(let i=-2;i<=2;i++){
@@ -1059,11 +1059,11 @@ for(const line of railLines){
         pushTrackSegment(trackInst.rail,[a[0]+nx*off,a[1]+nz*off],[b[0]+nx*off,b[1]+nz*off],.13,line.y+.10,.18);
         if(line.type!=='subway')pushTrackSegment(trackInst.wire,[a[0]+nx*trackOffset,a[1]+nz*trackOffset],[b[0]+nx*trackOffset,b[1]+nz*trackOffset],.045,line.y+5.05,.045);
       }
-      const sleeperCount=Math.max(1,Math.floor(seg.len/steps/4.2));
+      const sleeperCount=Math.max(1,Math.floor(seg.len/steps/2.6));
       for(let j=0;j<sleeperCount;j++){
         const t=(i+(j+.5)/sleeperCount)/steps;
         const x=lerp(seg.a[0],seg.b[0],t),z=lerp(seg.a[1],seg.b[1],t);
-        trackInst.sleeper.push({x,y:line.y-.08,z,rotY:-Math.atan2(seg.b[1]-seg.a[1],seg.b[0]-seg.a[0]),sx:.58,sy:.14,sz:7.4});
+        trackInst.sleeper.push({x,y:line.y-.06,z,rotY:-Math.atan2(seg.b[1]-seg.a[1],seg.b[0]-seg.a[0]),sx:.62,sy:.16,sz:7.6});
       }
     }
     if(line.type!=='subway'){
@@ -1092,10 +1092,15 @@ function buildTrackInstances(list,mat,geometry=new THREE.BoxGeometry(1,1,1),shad
   });
   mesh.castShadow=shadow;mesh.receiveShadow=true;mesh.frustumCulled=false;scene.add(mesh);return mesh;
 }
-buildTrackInstances(trackInst.deck,concreteMat);
-buildTrackInstances(trackInst.rail,new THREE.MeshStandardMaterial({color:0xb9c2c9,roughness:.28,metalness:.88,envMapIntensity:1.1}));
+const ballastTex=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#5b564e';x.fillRect(0,0,w,h);
+  for(let i=0;i<2600;i++){const g=70+srand(70)|0;x.fillStyle=`rgb(${g},${g-4},${g-12})`;
+    x.beginPath();x.ellipse(srand(w),srand(h),srand(2,6),srand(1.5,4),srand(3),0,7);x.fill();}
+  noise(x,w,h,900,.05);},6,6);
+const ballastMat=new THREE.MeshStandardMaterial({map:ballastTex,bumpMap:ballastTex,bumpScale:.02,roughness:1});
+buildTrackInstances(trackInst.deck,ballastMat);
+buildTrackInstances(trackInst.rail,new THREE.MeshStandardMaterial({color:0xd4dbe1,roughness:.16,metalness:.92,envMapIntensity:1.35}));
 buildTrackInstances(trackInst.wire,darkMat);
-buildTrackInstances(trackInst.sleeper,new THREE.MeshStandardMaterial({color:0x4b4038,roughness:1}));
+buildTrackInstances(trackInst.sleeper,new THREE.MeshStandardMaterial({color:0x55483c,roughness:.96}));
 buildTrackInstances(trackInst.pillar,concreteMat,new THREE.CylinderGeometry(.5,.62,1,12),true);
 buildTrackInstances(trackInst.gantry,steelMat);
 buildTrackInstances(trackInst.tunnelWall,new THREE.MeshStandardMaterial({color:0x59636b,roughness:.92}));
@@ -1279,11 +1284,8 @@ function makeTrain(line,startS,dir=1){
   for(const car of cars){car.proxy.userData.train=train;car.proxy.userData.trainCar=car;}
   // choose the next station ahead
   const ahead=line.stations.filter(st=>line.loop||(st.s-startS)*dir>4);
-  train.nextStation=ahead.length?ahead.reduce((best,st)=>{
-    const d=line.loop?((st.s-startS)%line.total+line.total)%line.total:Math.abs(st.s-startS);
-    const bd=line.loop?((best.s-startS)%line.total+line.total)%line.total:Math.abs(best.s-startS);
-    return d<bd?st:best;
-  }):line.stations[0];
+  const aheadDist=st=>line.loop?(((st.s-startS)*dir)%line.total+line.total)%line.total:Math.abs(st.s-startS);
+  train.nextStation=ahead.length?ahead.reduce((best,st)=>aheadDist(st)<aheadDist(best)?st:best):line.stations[0];
   trains.push(train);return train;
 }
 for(const line of railLines){
@@ -1292,7 +1294,7 @@ for(const line of railLines){
 }
 function trainStationDistance(train){
   const st=train.nextStation;if(!st)return 999;
-  if(train.line.loop)return ((st.s-train.s)%train.line.total+train.line.total)%train.line.total;
+  if(train.line.loop)return (((st.s-train.s)*train.dir)%train.line.total+train.line.total)%train.line.total;
   return (st.s-train.s)*train.dir;
 }
 function updateTrain(train,dt,now){
@@ -1307,7 +1309,7 @@ function updateTrain(train,dt,now){
       train.station=null;
       const idx=line.stations.indexOf(train.nextStation);
       if(!line.loop&&(idx===0&&train.dir<0||idx===line.stations.length-1&&train.dir>0))train.dir*=-1;
-      const nextIdx=line.loop?(idx+1)%line.stations.length:idx+train.dir;
+      const nextIdx=line.loop?((idx+train.dir)%line.stations.length+line.stations.length)%line.stations.length:idx+train.dir;
       train.nextStation=line.stations[clamp(nextIdx,0,line.stations.length-1)];
       if(player.train===train)message(`${line.name}：次は ${train.nextStation.name}駅`,3);
     }
@@ -1326,7 +1328,7 @@ function updateTrain(train,dt,now){
     else train.s=clamp(train.s,0,line.total);
     if(dist<1.6&&train.speed<2.2){
       train.s=train.nextStation.s;train.speed=0;train.accel=0;train.dwell=20;train.holdForPlayer=0;train.station=train.nextStation;train.doorWarned=false;train.approachAnnounced=false;
-      if(player.queuedBoard===train&&player.station===train.station){player.queuedBoard=null;boardTrain(train);}
+      if(player.queuedBoard===train&&(player.station===train.station||Math.hypot(player.pos.x-train.station.x,player.pos.z-train.station.z)<60)){player.queuedBoard=null;player.station=train.station;boardTrain(train);}
       else if(player.train===train||player.station===train.station){
         message(player.station===train.station?`${line.name} ${train.station.name}駅に到着。「電車に乗る」ボタンで乗車`:`${line.name} ${train.station.name}駅に到着`,3.6);
         beep(784,.16,'sine',.055);setTimeout(()=>beep(1047,.2,'sine',.05),170);
@@ -1369,7 +1371,7 @@ function updateTrains(dt,now){
         station.guideCd=now+20;
         const stopped=stoppedTrainAt(station),info=nextTrainInfo(station);
         message(stopped?`${station.line.name} ${station.name}駅：電車が停車中。入口で「調べる」か「乗る」でホームへ、ホームで「乗る」で乗車`
-          :`${station.line.name} ${station.name}駅：入口で「調べる」か「乗る」でホームへ。次の電車まで約${info?Math.max(5,Math.round(info.dist/11)):40}秒`,4.2);
+          :`${station.line.name} ${station.name}駅：入口で「調べる」か「乗る」でホームへ。次の電車まで${trainEtaText(station)}`,4.2);
         beep(880,.09,'sine',.035);
       }
     }
@@ -1387,24 +1389,49 @@ function stoppedTrainAt(station){
   return trains.find(t=>t.station===station&&t.dwell>0)||null;
 }
 function arrivingTrainAt(station,maxDist=55){
-  let best=null,bd=maxDist;
-  for(const train of trains){
-    if(train.line!==station.line||train.nextStation!==station||train.station)continue;
-    const d=trainStationDistance(train);
-    if(d>=-2&&d<bd){bd=d;best=train;}
+  const info=nextTrainInfo(station);
+  if(!info||info.train.station===station)return null;
+  return info.dist<=maxDist?info.train:null;
+}
+function trainRouteToStation(train,station){
+  const line=train.line;
+  if(train.station===station&&train.dwell>0)return{dist:0,eta:0,stops:0};
+  if(line.loop){
+    const dist=(((station.s-train.s)*train.dir)%line.total+line.total)%line.total;
+    // count intermediate stops along travel direction
+    let stops=0;for(const st of line.stations){const d=(((st.s-train.s)*train.dir)%line.total+line.total)%line.total;if(d>4&&d<dist-4)stops++;}
+    const dwell=train.dwell>0?train.dwell:0;
+    return{dist,eta:dwell+dist/10.5+stops*20,stops};
   }
-  return best;
+  const direct=(station.s-train.s)*train.dir;
+  let dist,stops=0;
+  if(direct>=-2){dist=Math.max(0,direct);
+    for(const st of line.stations){const d=(st.s-train.s)*train.dir;if(d>4&&d<dist-4)stops++;}
+  }else{
+    // passed the station: ride to the terminus, reverse, come back
+    const term=train.dir>0?line.stations[line.stations.length-1]:line.stations[0];
+    const toTerm=Math.abs(term.s-train.s),back=Math.abs(station.s-term.s);
+    dist=toTerm+back;
+    for(const st of line.stations){const d1=(st.s-train.s)*train.dir;if(d1>4)stops++;}
+    for(const st of line.stations){const d2=(st.s-term.s)*(-train.dir);if(d2>4&&d2<back-4)stops++;}
+    stops+=1; // terminus reversal dwell
+  }
+  const dwell=train.dwell>0?train.dwell:0;
+  return{dist,eta:dwell+dist/10.5+stops*20,stops};
 }
 function nextTrainInfo(station){
-  let best=null,bd=1e9;
+  let best=null,bestEta=1e9,bestDist=0;
   for(const train of trains){
     if(train.line!==station.line)continue;
-    let d;
-    if(train.line.loop)d=((station.s-train.s)%train.line.total+train.line.total)%train.line.total;
-    else d=(station.s-train.s)*train.dir;
-    if(d>=-2&&d<bd){bd=d;best=train;}
+    const r=trainRouteToStation(train,station);
+    if(r.eta<bestEta){bestEta=r.eta;best=train;bestDist=r.dist;}
   }
-  return best?{train:best,dist:Math.max(0,bd)}:null;
+  return best?{train:best,dist:bestDist,eta:Math.max(0,bestEta)}:null;
+}
+function trainEtaText(station){
+  const info=nextTrainInfo(station);if(!info)return'約40秒';
+  const sec=Math.max(3,Math.round(info.eta));
+  return sec>=75?`約${Math.floor(sec/60)}分${String(sec%60).padStart(2,'0')}秒`:`約${sec}秒`;
 }
 
 // Cars: shaped bodies, glasshouse, lights, wheels and interiors with distance LOD.
@@ -2970,7 +2997,7 @@ const fist=new THREE.Group();camera.add(fist);fist.visible=false;
  for(let i=0;i<4;i++){const kn=new THREE.Mesh(new THREE.SphereGeometry(.038,9,7),skin);kn.position.set(-.062+i*.042,.035,-.105);fist.add(kn);}
  const arm=cyl(.055,.07,.42,new THREE.MeshStandardMaterial({color:0x315a8c,roughness:.9}),0,-.05,.24,fist,10);arm.rotation.x=Math.PI/2-.25;}
 // First-person cockpit: dashboard, wheel, mirrors and pillars always readable.
-const cockpit=new THREE.Group();camera.add(cockpit);cockpit.visible=false;
+const cockpit=new THREE.Group();cockpit.position.set(0,-.10,-.18);cockpit.scale.setScalar(.88);camera.add(cockpit);cockpit.visible=false;
 let cockpitWheel=null,cockpitNeedle=null;
 {
   const dashMat=new THREE.MeshStandardMaterial({color:0x20242a,roughness:.78,metalness:.08});
@@ -2996,7 +3023,7 @@ let cockpitWheel=null,cockpitNeedle=null;
   for(const vx of[-.58,-.38,.08,.62])box(.15,.05,.03,darkMat,vx,-.42,-.86,cockpit,false); // vents
   for(let i=0;i<4;i++)box(.055,.035,.02,trimMat,-.24+i*.075,-.585,-.80,cockpit,false); // climate buttons
   // right-hand steering wheel at hand height, not oversized
-  cockpitWheel=new THREE.Group();cockpitWheel.position.set(.36,-.47,-.64);cockpitWheel.rotation.x=-.36;cockpit.add(cockpitWheel);
+  cockpitWheel=new THREE.Group();cockpitWheel.position.set(.36,-.47,-.64);cockpitWheel.rotation.x=-.36;cockpitWheel.visible=false;cockpit.add(cockpitWheel); // HTML wheel is the single on-screen wheel
   const rim=new THREE.Mesh(new THREE.TorusGeometry(.185,.024,10,36),leatherMat);cockpitWheel.add(rim);
   box(.34,.038,.03,trimMat,0,0,0,cockpitWheel,false);box(.038,.27,.03,trimMat,0,-.06,0,cockpitWheel,false);
   const hub=new THREE.Mesh(new THREE.CylinderGeometry(.062,.062,.045,18),dashMat);hub.rotation.x=Math.PI/2;cockpitWheel.add(hub);
@@ -4700,7 +4727,7 @@ try{savedProgress=JSON.parse(localStorage.getItem('naniwa-open-world-v1')||'null
 function restoreSavedPosition(){
   const saved=savedProgress;
   if(!saved||!saved.pos||![saved.pos.x,saved.pos.y,saved.pos.z].every(Number.isFinite))return false;
-  player.mode='walk';player.car=null;player.bike=null;player.train=null;player.station=null;player.aircraft=null;player.boat=null;player.carjack=null;
+  player.mode='walk';if(player.car&&player.car.bodyGroup)player.car.bodyGroup.visible=true;player.car=null;player.bike=null;player.train=null;player.station=null;player.aircraft=null;player.boat=null;player.carjack=null;
   player.insideHome=!!saved.insideHome;
   player.insideShop=Number.isFinite(saved.insideShop)&&saved.insideShop>=0&&saved.insideShop<shops.length?Math.floor(saved.insideShop):-1;
   if(player.insideHome)player.insideShop=-1;
@@ -4812,9 +4839,13 @@ let crowdGain=null,shopGain=null,trafficGain=null,waterGain=null,insectGain=null
 function initAudio(){
   if(audioCtx)return;try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();
     const master=audioCtx.createGain();master.gain.value=.82;
-    const comp=audioCtx.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=6;
+    const comp=audioCtx.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=6;comp.knee.value=18;comp.attack.value=.004;comp.release.value=.24;
     master.connect(comp).connect(audioCtx.destination);audioCtx.__master=master;
-    engineOsc=audioCtx.createOscillator();engineGain=audioCtx.createGain();engineOsc.type='sawtooth';engineGain.gain.value=0;
+    // generated hall reverb send (modern, spacious; no recordings)
+    try{const conv=audioCtx.createConvolver(),len=audioCtx.sampleRate*1.6,imp=audioCtx.createBuffer(2,len,audioCtx.sampleRate);
+      for(let ch=0;ch<2;ch++){const d=imp.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6);}
+      conv.buffer=imp;const wet=audioCtx.createGain();wet.gain.value=.16;master.connect(conv);conv.connect(wet);wet.connect(comp);}catch(e){}
+    engineOsc=audioCtx.createOscillator();engineGain=audioCtx.createGain();engineOsc.type='triangle';engineGain.gain.value=0;
     const filter=audioCtx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=420;engineFilter=filter;
     engineOsc.connect(filter).connect(engineGain).connect(audioCtx.__master||audioCtx.destination);engineOsc.start();
     engineOsc2=audioCtx.createOscillator();engineOsc2.type='triangle';engineOsc2.frequency.value=104;
@@ -4831,10 +4862,17 @@ function initAudio(){
     swell(crowdGain,.13,.004);swell(shopGain,.09,.003);swell(waterGain,.07,.006);swell(windGain,.05,.004);
   }catch(e){}
 }
-function beep(freq,dur,type='square',vol=.08,slide=0){
-  if(!audioCtx)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime;
-  o.type=type;o.frequency.setValueAtTime(freq,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),t+dur);
-  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(audioCtx.__master||audioCtx.destination);o.start(t);o.stop(t+dur);
+function beep(freq,dur,type='sine',vol=.08,slide=0){
+  if(!audioCtx)return;const t=audioCtx.currentTime;
+  // Reiwa UI tone: soft sine+harmonic through a gentle lowpass, no square buzz.
+  const lp=audioCtx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3200;lp.Q.value=.4;
+  const g=audioCtx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  lp.connect(g).connect(audioCtx.__master||audioCtx.destination);
+  for(const [mult,amp] of [[1,1],[2,.28],[3,.08]]){
+    const o=audioCtx.createOscillator();o.type=type==='sawtooth'&&mult===1?'triangle':'sine';
+    o.frequency.setValueAtTime(freq*mult,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,(freq+slide)*mult),t+dur);
+    const og=audioCtx.createGain();og.gain.value=amp;o.connect(og).connect(lp);o.start(t);o.stop(t+dur+.02);
+  }
 }
 function noiseBurst(dur=.14,vol=.22,freq=1400){
   if(!audioCtx)return;const len=audioCtx.sampleRate*dur,buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate),d=buf.getChannelData(0);
@@ -5041,7 +5079,7 @@ function updateConversations(dt){
 }
 // ---- ambient scheduler: BGM, register, birds, passing cars, footsteps ----
 let ambSchedT=0,bgmStep=0,registerCd=6,birdCd=3,stepNpcCd=0;
-const BGM_NOTES=[523,587,659,784,659,587,523,440,494,587,659,587];
+const BGM_CHORDS=[[220,261.6,329.6,392],[174.6,220,261.6,329.6],[130.8,196,261.6,329.6],[196,246.9,293.7,349.2]];const BGM_MEL=[659.3,587.3,523.3,587.3,784,659.3,587.3,523.3];
 function updateAmbientSounds(dt,day){
   if(!audioCtx||!started)return;
   ambSchedT-=dt;registerCd-=dt;birdCd-=dt;stepNpcCd-=dt;
@@ -5050,9 +5088,12 @@ function updateAmbientSounds(dt,day){
     ambSchedT=.42;
     // soft shop BGM (music-box-ish), only indoors in a shop/mall
     if(player.insideShop>=0){
-      const note=BGM_NOTES[bgmStep++%BGM_NOTES.length];
-      toneAt(player.pos,note,.55,'sine',.016,0,30);toneAt(player.pos,note*2,.3,'sine',.005,0,30);
-      if(bgmStep%4===0)toneAt(player.pos,note/2,.9,'triangle',.010,0,30);
+      // modern city-pop/lo-fi pad: Am7-Fmaj7-Cmaj7-G6, soft piano-ish melody
+      const step=bgmStep++,chord=BGM_CHORDS[Math.floor(step/4)%BGM_CHORDS.length];
+      if(step%4===0){for(const f of chord)toneAt(player.pos,f,1.9,'triangle',.0075,0,30);
+        toneAt(player.pos,chord[0]/2,1.9,'sine',.012,0,30);}
+      if(step%2===0)toneAt(player.pos,BGM_MEL[step%BGM_MEL.length],.7,'sine',.011,0,30);
+      noiseAt(player.pos,.05,.004,6500,30,0,'bandpass'); // brushed hat
     }
     // distant city details: crossing chime / construction / siren far away
     if(!indoors&&player.mode!=='train'&&Math.random()<.10){
@@ -5311,6 +5352,7 @@ function updateFirePatches(dt){
       f.tick=.55;
       for(const ped of peds)if(!ped.dead&&ped.group.position.distanceTo(f.pos)<f.radius)hitPed(ped,17,'fire',f.pos);
       for(const v of victims)if(!v.dead&&victimWorldPos(v).distanceTo(f.pos)<f.radius)hitVictim(v,17,'fire',f.pos);
+      for(const a of animals)if(!a.dead&&a.obj.g.position.distanceTo(f.pos)<f.radius)hitAnimal(a,17,'fire');
       for(const o of officers)if(!o.dead&&o.group.position.distanceTo(f.pos)<f.radius)hitOfficer(o,17,'fire',f.pos);
       for(const car of cars)if(!car.dead&&car.group.position.distanceTo(f.pos)<f.radius+1.4)damageCar(car,9,null,'fire');
       for(const item of breakables)if(!item.dead&&item.group.position.distanceTo(f.pos)<f.radius)damageBreakable(item,24,'fire');
@@ -5435,6 +5477,7 @@ function explodeAtInner(pos,radius=7.5){
   noiseBurst(.65,.42,320);beep(72,.55,'sawtooth',.16,-38);shake=Math.min(1,shake+.65);muzzle.position.copy(pos);muzzle.intensity=60;
   for(const ped of peds){if(ped.dead)continue;const d=ped.group.position.distanceTo(pos);if(d<radius)hitPed(ped,d<3.5?130:65,'blast',pos);}
   for(const v of victims){if(v.dead)continue;const d=victimWorldPos(v).distanceTo(pos);if(d<radius)hitVictim(v,d<3.5?130:65,'blast',pos);}
+  for(const a of animals){if(a.dead)continue;const d=a.obj.g.position.distanceTo(pos);if(d<radius)hitAnimal(a,d<3.5?130:65,'blast');}
   for(const o of officers){if(o.dead)continue;const d=o.group.position.distanceTo(pos);if(d<radius)hitOfficer(o,d<3.5?150:75,'blast',pos);}
   for(const car of [...cars]){const d=car.group.position.distanceTo(pos);if(d<radius+2){car.speed*=.45;damageCar(car,55,null,'blast');}}
   for(const air of [...aircraft]){const d=air.group.position.distanceTo(pos);if(d<radius+3)damageAircraft(air,70,null,'blast');}
@@ -5569,7 +5612,7 @@ function updateVictims(dt,now){
     v.group.visible=near;
     if(!near)continue;
     v.panic=Math.max(0,v.panic-dt);v.crouch=Math.max(0,v.crouch-dt);v.stumble=Math.max(0,v.stumble-dt);
-    if(v.kind==='clerk'||v.kind==='vendor')continue; // posed by shop/stall updates
+    if(v.kind==='clerk'||v.kind==='vendor'||v.kind==='fisherman')continue; // posed by shop/stall/fishing updates (panic/fall handled above)
     if(v.kind==='station'&&v.panic<=0)continue; // posed by station waiting update
     poseHuman(v.rig,{phase:v.phase,speed:0,moving:0,idle:now+v.phase,crouch:v.seated?.58:(v.crouch>0?.72:0),
       handsUp:v.panic>0&&v.crouch>0?1:0,stumble:v.stumble>0?clamp(v.stumble,0,1):0,
@@ -5680,7 +5723,7 @@ function toggleCar(){
     player.mode='walk';document.body.classList.remove('driving');
     const side=new THREE.Vector3(Math.cos(car.angle),0,-Math.sin(car.angle));
     player.pos.copy(car.group.position).addScaledVector(side,2.6);player.pos.y=car.group.position.y;
-    player.elevated=car.elevated;player.car=null;car.ai=false;car.occupied=false;
+    player.elevated=car.elevated;if(car.bodyGroup)car.bodyGroup.visible=true;for(const fg of car.frontWheelGroups||[])fg.visible=true;cockpit.visible=false;player.car=null;car.ai=false;car.occupied=false;
     if(moving){player.vel.set(Math.sin(car.angle)*car.speed*.35,0,Math.cos(car.angle)*car.speed*.35);car.speed*=.72;
       if(Math.abs(car.speed)>18)damagePlayer(5,'走行中の車から飛び降りた。');}
     else{player.vel.set(0,0,0);car.speed=0;}
@@ -5753,7 +5796,7 @@ function returnToPlatform(station){
   player.station=station;player.queuedBoard=null;player.mode='walk';
   player.pos.copy(station.platform);player.pos.y=station.platformY;
   player.vel.set(0,0,0);player.vy=0;player.onGround=true;player.elevated=false;
-  $('btnEnter').textContent=stoppedTrainAt(station)?'電車に乗る':'電車を待つ';
+  $('btnEnter').textContent='電車に乗る';
   message(`${station.name}駅ホームに戻った。出口はホーム端の「駅を出る」`,2.6);beep(520,.09,'sine',.05);
   return true;
 }
@@ -5775,9 +5818,9 @@ function enterStation(station){
   player.pos.copy(station.platform);player.pos.y=station.platformY;player.onGround=true;player.vy=0;
   player.yaw=station.angle+Math.PI;player.faceAngle=station.angle;
   const train=stoppedTrainAt(station),info=nextTrainInfo(station);
-  $('btnEnter').textContent=train?'電車に乗る':'電車を待つ';
+  $('btnEnter').textContent='電車に乗る';
   message(train?`${station.line.name} ${station.name}駅ホーム：電車が停車中。「電車に乗る」ボタンで乗車（長めに停車）`:
-    `${station.line.name} ${station.name}駅ホーム：次の電車まで約${info?Math.max(5,Math.round(info.dist/9)):40}秒。来たら「電車に乗る」ボタン（先に押すと予約乗車）`,4.2);
+    `${station.line.name} ${station.name}駅ホーム：次の電車まで${trainEtaText(station)}。来たら「電車に乗る」ボタン（先に押すと予約乗車）`,4.2);
   beep(660,.1,'sine',.055);noiseBurst(.06,.045,900);
 }
 function exitStation(){
@@ -5820,10 +5863,9 @@ function toggleEnter(){
   if(player.mode==='walk'&&player.station){
     const train=stoppedTrainAt(player.station);
     if(train){boardTrain(train);return;}
-    const arriving=arrivingTrainAt(player.station,80);
-    if(arriving){player.queuedBoard=arriving;message('電車が来たら自動で乗るよ（予約乗車）',2.6);beep(784,.1,'sine',.05);return;}
     const info=nextTrainInfo(player.station);
-    message(`電車を待っている。次の電車まで約${info?Math.max(5,Math.round(info.dist/9)):40}秒。近づいたら「電車に乗る」で予約できる`,3);return;
+    if(info){player.queuedBoard=info.train;message(`乗車予約した。次の電車まで${trainEtaText(player.station)}、来たら自動で乗る`,3);beep(784,.1,'sine',.05);return;}
+    message(`電車を待っている。次の電車まで${trainEtaText(player.station)}。「電車に乗る」を押せば来たら自動で乗る`,3);return;
   }
   // Stopped train nearby even if not in station mode (tracks / entrance / street):
   if(player.mode==='walk'&&player.insideShop<0&&!player.insideHome){
@@ -5953,6 +5995,11 @@ function meleeAttack(weapon){
     spawnImpact({point,face:{normal:f.clone().multiplyScalar(-1)},object:{userData:{officer:o},matrixWorld:new THREE.Matrix4()}},weapon,weapon.type==='blade'?1.15:.72);
     hitOfficer(o,weapon.damage,cause);noteMissionEvent('fight');
   });
+  for(const a of animals)if(!a.dead)consider(a.obj.g.position,()=>{
+    const point=a.obj.g.position.clone().add(new THREE.Vector3(0,a.height,0));
+    spawnImpact({point,face:{normal:f.clone().multiplyScalar(-1)},object:{userData:{animal:a},matrixWorld:new THREE.Matrix4()}},weapon,.8);
+    hitAnimal(a,weapon.damage,cause);noteMissionEvent('fight');
+  });
   for(const item of breakables)if(!item.dead)consider(item.group.position,()=>{
     spawnImpact({point:item.group.position.clone().add(new THREE.Vector3(0,.62,0)),face:{normal:f.clone().multiplyScalar(-1)},object:{userData:{breakable:item},matrixWorld:new THREE.Matrix4()}},weapon,1);
     damageBreakable(item,weapon.damage*1.45,cause);noteMissionEvent('fight');
@@ -6055,6 +6102,7 @@ function shoot(now){
       if(Math.random()<.20)addDecal(hit,'scorch',rand(.65,1.05));
       if(u.ped)hitPed(u.ped,weapon.damage,'fire');
       else if(u.victim)hitVictim(u.victim,weapon.damage,'fire');
+      else if(u.animal)hitAnimal(u.animal,weapon.damage,'fire');
       else if(u.officer)hitOfficer(u.officer,weapon.damage,'fire');
       else if(u.breakable)damageBreakable(u.breakable,weapon.damage*1.7,'fire');
       else if(u.aircraft)damageAircraft(u.aircraft,weapon.damage*.8,hit.point,'fire');
@@ -6090,6 +6138,7 @@ function shoot(now){
       spawnImpact(hit,weapon,pellets>1?.62:1);
       if(u.ped){personHit=true;if(pellets>1)addAggregate(u.ped,amt=>hitPed(u.ped,amt,'gun'),damage);else hitPed(u.ped,damage,'gun');}
       else if(u.victim){personHit=true;if(pellets>1)addAggregate(u.victim,amt=>hitVictim(u.victim,amt,'gun'),damage);else hitVictim(u.victim,damage,'gun');}
+      else if(u.animal){personHit=true;if(pellets>1)addAggregate(u.animal,amt=>hitAnimal(u.animal,amt,'gun'),damage);else hitAnimal(u.animal,damage,'gun');}
       else if(u.officer){personHit=true;if(pellets>1)addAggregate(u.officer,amt=>hitOfficer(u.officer,amt,'gun'),damage);else hitOfficer(u.officer,damage,'gun');}
       else if(u.breakable){if(pellets>1)addAggregate(u.breakable,amt=>damageBreakable(u.breakable,amt,'gun'),damage*1.25);else{damageBreakable(u.breakable,damage*1.25,'gun');showHitmarker(false);}}
       else if(u.aircraft){if(pellets>1)addAggregate(u.aircraft,amt=>damageAircraft(u.aircraft,amt,end,'gun'),damage*.45);else damageAircraft(u.aircraft,damage*.45,end,'gun');crimeWanted('property',1,2,9,end,{key:'gunfire',sound:62,label:'機体を撃つところ'});}
@@ -6116,6 +6165,7 @@ function shoot(now){
     for(const ped of peds)if(!ped.dead)check(ped.group.position,()=>hitPed(ped,weapon.damage,'gun'));
     for(const v of victims)if(!v.dead)check(victimWorldPos(v),()=>hitVictim(v,weapon.damage,'gun'));
     for(const o of officers)if(!o.dead)check(o.group.position,()=>hitOfficer(o,weapon.damage,'gun'));
+    for(const a of animals)if(!a.dead)check(a.obj.g.position.clone().add(new THREE.Vector3(0,a.height-1.18,0)),()=>hitAnimal(a,weapon.damage,'gun'));
     if(best){
       best.fn();
       spawnImpact({point:best.end,face:{normal:baseDir.clone().multiplyScalar(-1)},object:{userData:{ped:true},matrixWorld:new THREE.Matrix4()}},weapon,1);
@@ -6336,10 +6386,9 @@ function interact(){
     if(onTrack){returnToPlatform(station);return;} // always a way back, even if a train is stopped here
     if(train){boardTrain(train);return;}
     if(player.pos.distanceTo(station.exitPoint)<11||along>20){exitStation();return;}
-    const arriving=arrivingTrainAt(station,80);
-    if(arriving){player.queuedBoard=arriving;message('電車が来たら自動で乗るよ（予約乗車）',2.6);beep(784,.1,'sine',.05);return;}
     const info=nextTrainInfo(station);
-    message(`${station.line.name} ${station.name}駅：次の電車まで約${info?Math.max(5,Math.round(info.dist/9)):30}秒。出口はホーム端、飛び降りても出られる`,3);return;
+    if(info){player.queuedBoard=info.train;message(`乗車予約した。次の電車まで${trainEtaText(station)}、来たら自動で乗る`,3);beep(784,.1,'sine',.05);return;}
+    message(`${station.line.name} ${station.name}駅：次の電車まで${trainEtaText(station)}。出口はホーム端、飛び降りても出られる`,3);return;
   }
   {const trackSt=stationTrackNear();if(trackSt&&!player.station){returnToPlatform(trackSt);return;}}
   if(player.insideHome){
@@ -6485,8 +6534,7 @@ function interactLabel(){
     if(Math.abs(across)<5.4)return 'ホームに戻る';
     if(stoppedTrainAt(player.station))return '電車に乗る';
     if(player.pos.distanceTo(player.station.exitPoint)<11||along>20)return '駅を出る';
-    if(arrivingTrainAt(player.station,80))return player.queuedBoard?'乗車予約中':'電車に乗る';
-    return '電車を待つ';
+    return player.queuedBoard?'乗車予約中':'電車に乗る';
   }
   if(player.mode==='walk'&&!player.station&&stationTrackNear())return 'ホームに戻る';
   if(player.insideHome){
@@ -7305,7 +7353,11 @@ function updatePlayer(dt,now){
       else if(Math.abs(car.speed)>29)trafficWarning('速度超過！');
     }
     playerAvatar.visible=false;gun.visible=false;fist.visible=false;cockpit.visible=player.view==='first';
-    if(cockpit.visible){if(cockpitWheel)cockpitWheel.rotation.z=-steer*2.1;if(cockpitNeedle)cockpitNeedle.rotation.z=lerp(.85,-.85,clamp(Math.abs(car.speed)/38,0,1));cockpit.position.y=Math.sin(car.bounce)*.006*clamp(Math.abs(car.speed)/24,0,1);}
+    // First person: hide own body/glass/interior so nothing clips across the
+    // view (the pink/black slab); the low dashboard overlay remains.
+    if(car.bodyGroup)car.bodyGroup.visible=player.view!=='first';
+    for(const fg of car.frontWheelGroups||[])fg.visible=player.view!=='first';
+    if(cockpit.visible){if(cockpitNeedle)cockpitNeedle.rotation.z=lerp(.85,-.85,clamp(Math.abs(car.speed)/38,0,1));cockpit.position.y=-.10+Math.sin(car.bounce)*.006*clamp(Math.abs(car.speed)/24,0,1);}
     const behindYaw=car.angle+Math.PI;
     if(!lookPointer&&Math.abs(car.speed)>2)player.yaw=angleLerp(player.yaw,behindYaw,1-Math.pow(.01,dt));
     if(player.view==='first'){
@@ -7831,12 +7883,13 @@ const birds=[];
     const wl=new THREE.Mesh(wingGeo,birdMat),wr=new THREE.Mesh(wingGeo,birdMat);
     wr.scale.x=-1;g.add(wl,wr);scene.add(g);
     const c=centers[i%centers.length];
-    birds.push({g,wl,wr,cx:c[0]+rand(-25,25),cy:c[1]+rand(-7,9),cz:c[2]+rand(-25,25),r:rand(24,68),a:rand(Math.PI*2),speed:rand(.10,.22)*(Math.random()<.5?1:-1),flap:rand(7,10),phase:rand(10)});
+    const bird={g,wl,wr,cx:c[0]+rand(-25,25),cy:c[1]+rand(-7,9),cz:c[2]+rand(-25,25),r:rand(24,68),a:rand(Math.PI*2),speed:rand(.10,.22)*(Math.random()<.5?1:-1),flap:rand(7,10),phase:rand(10)};birds.push(bird);registerAnimal(bird,'bird',20,.30);
   }
 }
 function updateBirds(dt,now,day){
   const visible=day>.28&&worldState.rainAmount<.45;
   for(const b of birds){
+    if(b.animal&&b.animal.dead)continue;
     b.g.visible=visible;if(!visible)continue;
     b.a+=dt*b.speed;
     const x=b.cx+Math.cos(b.a)*b.r,z=b.cz+Math.sin(b.a)*b.r;
@@ -7844,6 +7897,59 @@ function updateBirds(dt,now,day){
     b.g.rotation.y=Math.atan2(-Math.sin(b.a)*Math.sign(b.speed),Math.cos(b.a)*Math.sign(b.speed))+Math.PI/2;
     const flap=Math.sin(now*b.flap+b.phase)*.62;
     b.wl.rotation.z=flap;b.wr.rotation.z=-flap;
+  }
+}
+// Animals are not invincible: cats, dogs, pigeons and gulls share one
+// hit/flee/fall/respawn system with invisible raycast proxies.
+const animals=[];
+function registerAnimal(obj,kind,hp,height,home){
+  const proxyMat=new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false});proxyMat.colorWrite=false;
+  const proxy=new THREE.Mesh(new THREE.BoxGeometry(height*1.5,height*1.7,height*2.1),proxyMat);
+  proxy.position.y=height*.85;proxy.castShadow=false;proxy.receiveShadow=false;obj.g.add(proxy);
+  const a={obj,kind,hp,maxHp:hp,height,dead:false,deadT:0,gone:false,fall:0,panic:0,home:home||obj.g.position.clone()};
+  proxy.userData.animal=a;shootables.push(proxy);animals.push(a);obj.animal=a;return a;
+}
+function hitAnimal(a,amount,cause='gun'){
+  if(!a||a.dead)return false;
+  a.hp-=amount;a.panic=4;
+  const pos=a.obj.g.position.clone();pos.y+=a.height;
+  puff(pos,0x9e2a2a,cause==='punch'?4:9,1.8);noiseBurst(.09,.14,700);
+  if(a.kind==='cat')beep(880,.22,'sine',.05,-420);
+  else if(a.kind==='dog'){beep(420,.12,'sine',.06,-180);setTimeout(()=>beep(380,.1,'sine',.05,-160),140);}
+  else beep(1150,.1,'sine',.035,-500);
+  if(a.hp<=0){
+    a.dead=true;a.deadT=rand(35,50);a.gone=false;a.fall=0;
+    witnessCrime(pos,{key:'animal',stars:1,cap:2,sound:cause==='gun'?62:22,label:'動物を倒すところ'});
+    message(a.kind==='cat'?'猫を倒した':a.kind==='dog'?'犬を倒した':'鳥を倒した');
+    showHitmarker(true);addCombo('倒した！',250);panicAround(pos,26,cause);return true;
+  }
+  showHitmarker(false);addCombo('命中！',80);
+  witnessCrime(pos,{key:'animal',stars:1,cap:2,sound:cause==='gun'?62:22,label:'動物を襲うところ'});
+  panicAround(pos,24,cause);return false;
+}
+function updateAnimals(dt){
+  for(const a of animals){
+    const g=a.obj.g;
+    if(a.dead){
+      a.fall=Math.min(1,a.fall+dt*2.6);
+      g.rotation.z=a.fall*1.45; // falls on its side, stays down
+      if(a.kind==='bird')g.position.y=Math.max(0,g.position.y-dt*7);
+      a.deadT-=dt;
+      if(a.deadT<=0&&!a.gone){a.gone=true;g.visible=false;}
+      if(a.gone&&g.position.distanceToSquared(player.pos)>19600){
+        a.dead=false;a.gone=false;a.hp=a.maxHp;a.fall=0;a.panic=0;g.rotation.z=0;
+        if(a.kind==='cat'||a.kind==='pigeon'){g.position.copy(a.home);g.position.y=0;}
+        g.visible=true;
+      }
+      continue;
+    }
+    a.panic=Math.max(0,a.panic-dt);
+    // run over by car / bicycle
+    if(player.mode==='drive'&&player.car&&Math.abs(player.car.speed)>4.5&&g.position.distanceTo(player.car.group.position)<1.7&&Math.abs(g.position.y-player.car.group.position.y)<2){
+      hitAnimal(a,999,'car');player.car.speed*=.94;
+    }else if(player.mode==='bike'&&Math.abs(player.bikeSpeed)>5.5&&g.position.distanceTo(player.pos)<1.05){
+      hitAnimal(a,999,'bike');player.bikeSpeed*=.7;
+    }
   }
 }
 // Street cats wandering the sidewalks; they sit and watch, then trot off if rushed.
@@ -7897,16 +8003,18 @@ const cats=[];
     }
     tailBase.rotation.x=-.55;
     const [x,z]=randomSidewalkPoint();g.position.set(x,0,z);scene.add(g);
-    cats.push({g,body,headG,legs,tailBase,tailSegs,angle:rand(Math.PI*2),phase:rand(10),
-      tx:x,tz:z,state:'sit',timer:rand(1,5),speed:0,meowCd:rand(4,14)});
+    const cat={g,body,headG,legs,tailBase,tailSegs,angle:rand(Math.PI*2),phase:rand(10),
+      tx:x,tz:z,state:'sit',timer:rand(1,5),speed:0,meowCd:rand(4,14)};
+    cats.push(cat);registerAnimal(cat,'cat',42,.34);
   }
 }
 function updateCats(dt,now){
   for(const cat of cats){
+    if(cat.animal&&cat.animal.dead)continue;
     if(!cat.g.visible)continue;
     const p=cat.g.position;
     const dxp=p.x-player.pos.x,dzp=p.z-player.pos.z,distP=Math.hypot(dxp,dzp);
-    const threat=started&&((distP<7&&((player.mode==='drive'||(player.mode==='bike'&&Math.abs(player.bikeSpeed)>5))||player.runAmount>.45||now-lastShot<1.2))||(distP<13&&now-lastHorn<1.0));
+    const threat=(cat.animal&&cat.animal.panic>0)||(started&&((distP<7&&((player.mode==='drive'||(player.mode==='bike'&&Math.abs(player.bikeSpeed)>5))||player.runAmount>.45||now-lastShot<1.2))||(distP<13&&now-lastHorn<1.0)));
     cat.timer-=dt;cat.meowCd-=dt;
     let targetSpeed=0;
     if(threat){cat.state='flee';cat.timer=Math.max(cat.timer,.9);
@@ -8012,11 +8120,12 @@ const dogs=[];
     const leash=new THREE.Line(leashGeo,new THREE.LineBasicMaterial({color:0x333333}));
     leash.frustumCulled=false;scene.add(leash);
     g.position.copy(owner.group.position);scene.add(g);
-    dogs.push({g,body,headG,legs,tailBase,leash,owner,phase:rand(10),barkCd:rand(5,15),sniff:0});
+    const dog={g,body,headG,legs,tailBase,leash,owner,phase:rand(10),barkCd:rand(5,15),sniff:0};dogs.push(dog);registerAnimal(dog,'dog',65,.48);
   });
 }
 function updateDogs(dt,now){
   for(const dog of dogs){
+    if(dog.animal&&dog.animal.dead){dog.leash.visible=false;continue;}
     const owner=dog.owner,op=owner.group.position;
     const near=op.distanceToSquared(player.pos)<40000;
     dog.g.visible=near;dog.leash.visible=near&&!owner.dead;
@@ -8095,17 +8204,19 @@ const pigeons=[];
       leg.position.set(side*.028,-.10,.01);body.add(leg);
     }
     const [x,z]=randomSidewalkPoint();g.position.set(x,0,z);scene.add(g);
-    pigeons.push({g,body,headG,wings,angle:rand(Math.PI*2),phase:rand(10),state:'peck',timer:rand(1,5),
-      tx:x,tz:z,vy:0,flyT:0,homeX:x,homeZ:z});
+    const pg={g,body,headG,wings,angle:rand(Math.PI*2),phase:rand(10),state:'peck',timer:rand(1,5),
+      tx:x,tz:z,vy:0,flyT:0,homeX:x,homeZ:z};
+    pigeons.push(pg);registerAnimal(pg,'pigeon',24,.20);
   }
 }
 function updatePigeons(dt,now){
   for(const pg of pigeons){
+    if(pg.animal&&pg.animal.dead)continue;
     if(!pg.g.visible)continue;
     const p=pg.g.position;
     const dxp=p.x-player.pos.x,dzp=p.z-player.pos.z,distP=Math.hypot(dxp,dzp);
     pg.timer-=dt;
-    const rushed=started&&pg.state!=='fly'&&((distP<5.5&&((player.mode==='drive'||(player.mode==='bike'&&Math.abs(player.bikeSpeed)>5))||player.runAmount>.4||now-lastShot<1.4||distP<1.6))||(distP<12&&now-lastHorn<1.0));
+    const rushed=pg.state!=='fly'&&((pg.animal&&pg.animal.panic>0)||(started&&((distP<5.5&&((player.mode==='drive'||(player.mode==='bike'&&Math.abs(player.bikeSpeed)>5))||player.runAmount>.4||now-lastShot<1.4||distP<1.6))||(distP<12&&now-lastHorn<1.0))));
     if(rushed){
       pg.state='fly';pg.flyT=rand(2.6,4.2);pg.vy=rand(2.6,3.6);
       pg.angle=Math.atan2(dxp,dzp)+rand(-.7,.7);
@@ -8389,13 +8500,14 @@ const fishermen=[];
     bobber.position.set(0,-.32,4.65);g.add(bobber);
     cyl(.20,.16,.42,new THREE.MeshStandardMaterial({color:0x2f7fd0,roughness:.6}),.55,.21,-.15,g,10); // bucket
     box(.62,.42,.40,whiteMat,-.62,.21,-.1,g,false); // cooler
-    fishermen.push({g,rig,rod,bobber,phase:rand(10),castCd:rand(4,14),castT:0});
+    const fv=registerVictim(rig,rig.group,'fisherman');fishermen.push({g,rig,rod,bobber,victim:fv,phase:rand(10),castCd:rand(4,14),castT:0});
   }
 }
 function updateFishermen(dt,now){
   for(const f of fishermen){
     const near=f.g.position.distanceToSquared(player.pos)<36100;
-    f.g.visible=near;if(!near)continue;
+    f.g.visible=near&&!(f.victim&&f.victim.gone);if(!near)continue;
+    if(f.victim&&(f.victim.dead||f.victim.panic>0)){f.rod.rotation.x=lerp(f.rod.rotation.x,.25,dt*6);f.bobber.visible=false;continue;} // hit: rod drops, victim system poses fall/panic
     poseHuman(f.rig,{phase:f.phase,speed:0,moving:0,idle:now+f.phase,lookPitch:.16,lookYaw:Math.sin(now*.3+f.phase)*.18});
     // Both hands forward holding the rod.
     f.rig.shoulderR.rotation.set(-.72,.08,.18);f.rig.elbowR.rotation.set(-.55,0,0);
@@ -8857,8 +8969,8 @@ function updateHUD(dt){
   const timeLeft=missionTimeLeft();
   $('objectiveDist').textContent=player.insideHome?'家の中（拠点）':player.insideShop>=0?(shops[player.insideShop].landmark?shops[player.insideShop].name+'の中':shops[player.insideShop].mall?'モールの中':'店の中'):mission.kind==='escape'?(player.wanted?'警察の視界を切ろう':'手配度が付いたら逃げ切ろう'):`目的地まで ${Math.round(player.pos.distanceTo(missionTarget()))}m${mission.needCar&&player.mode!=='drive'?'（車で）':mission.needBike&&player.mode!=='bike'?'（自転車で）':mission.kind==='train'?'（駅入口へ）':''} ${(()=>{const t=missionTarget(),a=Math.atan2(-(t.x-player.pos.x),-(t.z-player.pos.z))-player.yaw;const n=((a+Math.PI*3)%(Math.PI*2))-Math.PI;return ['↑','↗','→','↘','↓','↙','←','↖'][Math.round(n/(Math.PI/4)+8)%8];})()}${timeLeft!==null?` ／ 残り${Math.ceil(timeLeft)}秒`:''}${mission.need?` ／ 進捗 ${missionProgress}/${mission.need}`:''}${mission.kind==='collect'?` ／ ${missionCheckpoint}/${mission.targets.length}`:''}${mission.reward?` ／ 報酬¥${mission.reward.toLocaleString('ja-JP')}`:''}`;
   const interactText=interactLabel();$('btnInteract').textContent=interactText;
-  if(player.mode==='walk'&&player.station){const bt=stoppedTrainAt(player.station),at2=arrivingTrainAt(player.station,80);
-    $('btnEnter').textContent=bt||at2?'電車に乗る':'電車を待つ';
+  if(player.mode==='walk'&&player.station){const bt=stoppedTrainAt(player.station);
+    $('btnEnter').textContent=player.queuedBoard&&!bt?'乗車予約中':'電車に乗る';
     $('btnEnter').classList.toggle('actionable',!!bt);}
   else if(player.mode==='walk'&&nearestStationEntrance())$('btnEnter').textContent='駅に入る';
   else if(player.mode==='walk'){$('btnEnter').textContent='乗る';$('btnEnter').classList.remove('actionable');}$('btnInteract').classList.toggle('actionable',interactText!=='調べる'&&player.mode==='walk');
@@ -8909,7 +9021,7 @@ function animate(){
     ambientTick++;const adt=dt*2;
     if(ambientTick%2===0){safe('cats',()=>updateCats(adt,now));safe('dogs',()=>updateDogs(adt,now));safe('pigeons',()=>updatePigeons(adt,now));safe('boats',()=>updateBoats(adt,now));}
     else{safe('fishermen',()=>updateFishermen(adt,now));safe('cyclists',()=>updateCyclists(adt,now));safe('stalls',()=>updateFoodStalls(adt,now));}
-    safe('victims',()=>updateVictims(dt,now));safe('breakables',()=>updateBreakables(dt));
+    safe('victims',()=>updateVictims(dt,now));safe('animals',()=>updateAnimals(dt));safe('breakables',()=>updateBreakables(dt));
     safe('reports',()=>updateReports(dt));safe('vehicleDamage',()=>updateVehicleDamage(dt));
     safe('carCollisions',()=>updateCarCollisions(dt));safe('mission',()=>updateMission(dt));
   }else{
@@ -8918,7 +9030,7 @@ function animate(){
     safe('peds',()=>updatePeds(dt));safe('cats',()=>updateCats(dt,now));safe('dogs',()=>updateDogs(dt,now));
     safe('pigeons',()=>updatePigeons(dt,now));safe('boats',()=>updateBoats(dt,now));
     safe('fishermen',()=>updateFishermen(dt,now));safe('cyclists',()=>updateCyclists(dt,now));
-    safe('stalls',()=>updateFoodStalls(dt,now));safe('victims',()=>updateVictims(dt,now));safe('breakables',()=>updateBreakables(dt));
+    safe('stalls',()=>updateFoodStalls(dt,now));safe('victims',()=>updateVictims(dt,now));safe('animals',()=>updateAnimals(dt));safe('breakables',()=>updateBreakables(dt));
   }
   if(messageTimer>0){messageTimer-=dt;if(messageTimer<=0)$('message').style.opacity=0;}
   for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.life-=dt;
