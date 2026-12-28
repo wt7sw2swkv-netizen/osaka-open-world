@@ -473,6 +473,7 @@ let ferris;
 
 // Street detail: sidewalks, crosswalks, stop lines, storefronts, props, signals
 const trafficSignals=[];let signalLampMesh=null,signalLampData=[];
+const vendingMachines=[];
 function signalPhase(now=performance.now()/1000){
   const t=now%20;
   if(t<7.5)return {ns:'green',ew:'red'};
@@ -524,7 +525,7 @@ function signalPhase(now=performance.now()/1000){
   const vendMats=[0xc62828,0x1565c0,0xef6c00].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.42,metalness:.25,emissive:c,emissiveIntensity:.08}));
   for(let i=0;i<54;i++){
     const road=schoice(ROADS),side=srand()<.5?-16.8:16.8,pos=srand(-430,430);
-    if(srand()<.55){const vm=box(1.15,1.95,.75,schoice(vendMats),road+side,.98,pos);vm.rotation.y=side<0?Math.PI/2:-Math.PI/2;
+    if(srand()<.55){const vm=box(1.15,1.95,.75,schoice(vendMats),road+side,.98,pos);vm.rotation.y=side<0?Math.PI/2:-Math.PI/2;vendingMachines.push({pos:new THREE.Vector3(road+side,0,pos),cool:0});
       const glow=new THREE.Mesh(new THREE.PlaneGeometry(.82,1.25),new THREE.MeshBasicMaterial({color:0xdff4ff}));glow.position.set(road+side+(side<0?.4:-.4),1.08,pos);glow.rotation.y=side<0?Math.PI/2:-Math.PI/2;scene.add(glow);}
     else{box(2.4,.16,.62,new THREE.MeshStandardMaterial({color:0x7a5a3a,roughness:.9}),road+side,.55,pos);box(2.4,.55,.13,steelMat,road+side,.9,pos-.28);}
   }
@@ -2106,6 +2107,9 @@ const missionDefs=[
   {kind:'delivery',title:'自転車で駅前から商店街へ配達する',target:new THREE.Vector3(-90,0,-45),reward:6800,needBike:true},
   {kind:'collect',title:'駐輪場と店先の配達バッグを集める',targets:[new THREE.Vector3(24,0,-104),new THREE.Vector3(-24,0,104),new THREE.Vector3(104,0,-24)],reward:11900},
   {kind:'photo',title:'駐輪した自転車の列が見える場所で立つ',target:new THREE.Vector3(14,0,-38),reward:7400,hold:3},
+  {kind:'delivery',title:'犬の散歩道の先へ荷物を届ける',target:new THREE.Vector3(90,0,-180),reward:8600},
+  {kind:'collect',title:'自販機と駅前の配達バッグを集める',targets:[new THREE.Vector3(16.8,0,90),new THREE.Vector3(-104,0,24),new THREE.Vector3(180,0,-90)],reward:12000},
+  {kind:'photo',title:'犬を連れた人が行き交う通りで立つ',target:new THREE.Vector3(104,0,45),reward:7500,hold:3},
 ];
 let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWanted=false;
 // Persist cash / mission progress / condition on this device only.
@@ -2486,10 +2490,26 @@ function interact(){
     const shop=shops[idx];player.insideShop=idx;player.vel.set(0,0,0);player.pos.copy(shop.entrancePos);player.yaw=0;player.elevated=false;
     message(`${shop.name}：${shop.item.label} ¥${shop.item.price.toLocaleString('ja-JP')}`,3);beep(660,.1,'sine',.06);noiseBurst(.06,.05,900);return;
   }
+  const vend=player.mode==='walk'?nearestVendingMachine():null;
+  if(vend){
+    const now=performance.now()/1000;
+    if(now<vend.cool){message('飲み物を買ったばかり。少し待って');return;}
+    if(player.money<150){message('お金が足りない（¥150必要）');beep(180,.12,'square',.05);return;}
+    player.money-=150;vend.cool=now+18;
+    player.stamina=clamp(player.stamina+48,0,100);player.health=clamp(player.health+8,0,100);
+    message('冷たい飲み物を買った（¥150）スタミナ回復',2.4);
+    beep(1180,.08,'square',.045);setTimeout(()=>beep(760,.10,'sine',.05),110);setTimeout(()=>beep(520,.14,'sine',.04,-120),240);
+    saveProgress();return;
+  }
   const bike=nearestParkedBike(4.2);
   if(bike&&player.mode==='walk')message('「乗る」で自転車に乗れる');
   else if(nearestCar(6)&&player.mode==='walk')message('「乗る」で運転できる');
   else message('黄色いマーカーが次の目的地');
+}
+function nearestVendingMachine(maxDist=3.4){
+  let best=null,bd=maxDist;
+  for(const vm of vendingMachines){const d=Math.hypot(player.pos.x-vm.pos.x,player.pos.z-vm.pos.z);if(d<bd){bd=d;best=vm;}}
+  return best;
 }
 function interactLabel(){
   if(player.mode==='bike')return 'ベル';
@@ -2507,6 +2527,7 @@ function interactLabel(){
   }
   const station=nearestStationEntrance();if(station)return station.name+'駅';
   if(nearestShopEntrance()>=0)return '店に入る';
+  if(nearestVendingMachine())return '飲み物 ¥150';
   return nearestParkedBike(4.2)?'自転車に乗る':'調べる';
 }
 
@@ -3342,6 +3363,107 @@ function updateCats(dt,now){
     }
   }
 }
+
+// Dogs on leashes with a few pedestrians: trot beside their owner, sniff when
+// the owner pauses, wag, and bark once if the player rushes past.
+const dogs=[];
+{
+  const coats=[0xb98a56,0x4a3a2c,0xe3dccb,0x8a5a34,0x2e2e33,0xc7a06a];
+  const darkD=new THREE.MeshStandardMaterial({color:0x1c1a18,roughness:.55});
+  const pinkD=new THREE.MeshStandardMaterial({color:0xc98a8a,roughness:.6});
+  const collarMats=[0xc62828,0x1565c0,0x2e7d52,0xef6c00].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.6}));
+  const owners=peds.filter((_,i)=>i%9===3).slice(0,6);
+  owners.forEach((owner,i)=>{
+    const coat=new THREE.MeshStandardMaterial({color:coats[i%coats.length],roughness:.94});
+    const g=new THREE.Group();const body=new THREE.Group();body.position.y=.40;g.add(body);
+    const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.145,.34,6,12),coat);
+    torso.rotation.x=Math.PI/2;torso.scale.set(.9,1,1.05);torso.castShadow=true;body.add(torso);
+    const chest=new THREE.Mesh(new THREE.SphereGeometry(.145,12,10),coat);
+    chest.position.set(0,.01,.20);chest.scale.set(.92,1,1.05);body.add(chest);
+    const headG=new THREE.Group();headG.position.set(0,.14,.38);body.add(headG);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.125,14,12),coat);
+    head.scale.set(.92,.95,1);head.castShadow=true;headG.add(head);
+    const snout=new THREE.Mesh(new THREE.CapsuleGeometry(.052,.075,5,10),coat);
+    snout.position.set(0,-.035,.13);snout.rotation.x=Math.PI/2;headG.add(snout);
+    const nose=new THREE.Mesh(new THREE.SphereGeometry(.026,9,7),darkD);
+    nose.position.set(0,-.025,.20);nose.scale.set(1.15,.8,.7);headG.add(nose);
+    const tongue=new THREE.Mesh(new THREE.BoxGeometry(.045,.012,.09),pinkD);
+    tongue.position.set(0,-.095,.14);tongue.rotation.x=.35;headG.add(tongue);
+    for(const side of[-1,1]){
+      const ear=new THREE.Mesh(new THREE.CapsuleGeometry(.038,.10,4,8),coat);
+      ear.position.set(side*.105,.035,-.015);ear.rotation.z=side*.38;headG.add(ear);
+      const eye=new THREE.Mesh(new THREE.SphereGeometry(.017,8,8),darkD);
+      eye.position.set(side*.052,.028,.098);headG.add(eye);
+    }
+    const collar=new THREE.Mesh(new THREE.TorusGeometry(.105,.020,8,18),collarMats[i%collarMats.length]);
+    collar.position.set(0,.075,.30);collar.rotation.x=.5;body.add(collar);
+    const legs=[];
+    for(const [lx,lz] of [[-.085,.20],[.085,.20],[-.09,-.21],[.09,-.21]]){
+      const hip=new THREE.Group();hip.position.set(lx,-.07,lz);body.add(hip);
+      const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.034,.20,4,8),coat);
+      leg.position.y=-.15;leg.castShadow=true;hip.add(leg);
+      const paw=new THREE.Mesh(new THREE.SphereGeometry(.042,8,6),coat);
+      paw.position.set(0,-.305,.025);paw.scale.set(1,.55,1.35);hip.add(paw);
+      legs.push(hip);
+    }
+    const tailBase=new THREE.Group();tailBase.position.set(0,.08,-.34);body.add(tailBase);
+    const tail=new THREE.Mesh(new THREE.CapsuleGeometry(.028,.17,4,8),coat);
+    tail.position.y=.10;tailBase.add(tail);tailBase.rotation.x=-.75;
+    const leashGeo=new THREE.BufferGeometry();
+    leashGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3));
+    const leash=new THREE.Line(leashGeo,new THREE.LineBasicMaterial({color:0x333333}));
+    leash.frustumCulled=false;scene.add(leash);
+    g.position.copy(owner.group.position);scene.add(g);
+    dogs.push({g,body,headG,legs,tailBase,leash,owner,phase:rand(10),barkCd:rand(5,15),sniff:0});
+  });
+}
+function updateDogs(dt,now){
+  for(const dog of dogs){
+    const owner=dog.owner,op=owner.group.position;
+    const near=op.distanceToSquared(player.pos)<40000;
+    dog.g.visible=near;dog.leash.visible=near&&!owner.dead;
+    if(!near)continue;
+    const heading=owner.moveAngle??owner.angle;
+    const sideX=Math.cos(heading),sideZ=-Math.sin(heading);
+    const paused=(owner.currentSpeed||0)<.25&&owner.flee<=0;
+    dog.sniff=lerp(dog.sniff,paused?1:0,1-Math.exp(-3*dt));
+    const ahead=paused?.55:1.05,side=.85;
+    const tx=op.x+Math.sin(heading)*ahead+sideX*side;
+    const tz=op.z+Math.cos(heading)*ahead+sideZ*side;
+    const p=dog.g.position;
+    const k=1-Math.exp(-(owner.flee>0?7:4.2)*dt);
+    p.x=lerp(p.x,tx,k);p.z=lerp(p.z,tz,k);p.y=0;
+    dog.g.rotation.y=angleLerp(dog.g.rotation.y,heading,1-Math.exp(-6*dt));
+    const speed=owner.currentSpeed||0,moving=clamp(speed/1.4,0,1);
+    dog.phase+=dt*(5+speed*3.6);
+    const swing=Math.sin(dog.phase)*.55*moving;
+    dog.legs[0].rotation.x=swing;dog.legs[3].rotation.x=swing;
+    dog.legs[1].rotation.x=-swing;dog.legs[2].rotation.x=-swing;
+    dog.body.position.y=.40+Math.abs(Math.sin(dog.phase))*.022*moving;
+    dog.body.rotation.x=dog.sniff*.16;
+    dog.headG.rotation.x=dog.sniff*.72+Math.sin(now*2.2+dog.phase)*.05*dog.sniff;
+    dog.headG.rotation.y=Math.sin(now*.8+dog.phase)*.18*(1-moving*.6);
+    dog.tailBase.rotation.z=Math.sin(now*(owner.flee>0?13:8)+dog.phase)*(owner.flee>0?.25:.55);
+    if(!owner.dead&&owner.flee<=0&&!(owner.umbrella&&owner.umbrella.visible)){
+      owner.rig.shoulderR.rotation.set(-.42,.05,.22);
+      owner.rig.elbowR.rotation.set(-.55,0,.04);
+      owner.rig.wristR.rotation.set(-.15,0,.03);
+    }
+    // Leash from the owner's right hand area to the collar, with a slight sag.
+    const pos=dog.leash.geometry.attributes.position;
+    const hx=op.x+sideX*.34,hz=op.z+sideZ*.34;
+    pos.setXYZ(0,hx,.92,hz);
+    pos.setXYZ(1,p.x+Math.sin(heading)*.34,.58,p.z+Math.cos(heading)*.34);
+    pos.needsUpdate=true;
+    dog.barkCd-=dt;
+    const distP=p.distanceTo(player.pos);
+    if(started&&dog.barkCd<=0&&distP<4.2&&(player.runAmount>.45||player.mode==='bike'||now-lastHorn<1)){
+      dog.barkCd=rand(10,22);
+      beep(340,.10,'square',.045,-140);setTimeout(()=>beep(320,.09,'square',.04,-120),150);
+    }
+  }
+}
+
 // Pigeons pecking around the sidewalks; they burst into flight if rushed.
 const pigeons=[];
 {
@@ -3943,11 +4065,11 @@ function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),.05),now=performance.now()/1000;
   if(started&&!player.dead){
-    updateTrains(dt,now);updatePlayer(dt,now);updateTraffic(dt);updatePolice(dt,now);updateHeli(dt,now);updatePeds(dt);updateCats(dt,now);updatePigeons(dt,now);updateBoats(dt,now);updateFishermen(dt,now);updateCyclists(dt,now);updateCarCollisions(dt);updateMission(dt);
+    updateTrains(dt,now);updatePlayer(dt,now);updateTraffic(dt);updatePolice(dt,now);updateHeli(dt,now);updatePeds(dt);updateCats(dt,now);updateDogs(dt,now);updatePigeons(dt,now);updateBoats(dt,now);updateFishermen(dt,now);updateCyclists(dt,now);updateCarCollisions(dt);updateMission(dt);
   }else{
     // Slow menu orbit
     const t=now*.045;camera.position.set(Math.sin(t)*95,42,Math.cos(t)*95+35);camera.lookAt(0,18,0);gun.visible=false;playerAvatar.visible=false;
-    updateTrains(dt,now);updateTraffic(dt);updateHeli(dt,now);updatePeds(dt);updateCats(dt,now);updatePigeons(dt,now);updateBoats(dt,now);updateFishermen(dt,now);updateCyclists(dt,now);
+    updateTrains(dt,now);updateTraffic(dt);updateHeli(dt,now);updatePeds(dt);updateCats(dt,now);updateDogs(dt,now);updatePigeons(dt,now);updateBoats(dt,now);updateFishermen(dt,now);updateCyclists(dt,now);
   }
   if(messageTimer>0){messageTimer-=dt;if(messageTimer<=0)$('message').style.opacity=0;}
   for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.life-=dt;
