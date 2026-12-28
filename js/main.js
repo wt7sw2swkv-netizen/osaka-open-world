@@ -43,12 +43,12 @@ function canvasTex(w,h,draw,rx=1,ry=1){
   t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
 }
 function noise(ctx,w,h,n,alpha){for(let i=0;i<n;i++){ctx.fillStyle=`rgba(${srand(255)|0},${srand(255)|0},${srand(255)|0},${alpha})`;ctx.fillRect(srand(w),srand(h),srand(1,3),srand(1,3));}}
-const asphaltTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#303439';x.fillRect(0,0,w,h);noise(x,w,h,4200,.013);
+const asphaltTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#303439';x.fillRect(0,0,w,h);noise(x,w,h,2600,.009);
   for(let i=0;i<34;i++){x.fillStyle=`rgba(${18+srand(35)|0},${20+srand(35)|0},${22+srand(35)|0},${srand(.05,.15)})`;x.beginPath();x.ellipse(srand(w),srand(h),srand(18,95),srand(8,42),srand(3),0,7);x.fill();}
   x.strokeStyle='rgba(12,13,15,.15)';x.lineWidth=1.4;for(let i=0;i<10;i++){x.beginPath();let px=srand(w),py=srand(h);x.moveTo(px,py);for(let j=0;j<5;j++){px+=srand(-38,38);py+=srand(12,52);x.lineTo(px,py);}x.stroke();}
   // No baked lane markings: repeated painted lines alias/shimmer and look like flowing.
-  for(let i=0;i<180;i++){x.fillStyle=`rgba(210,214,218,${srand(.012,.035)})`;x.fillRect(srand(w),srand(h),1.4,1.4);}},2,80);
-const groundTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#8f8b7e';x.fillRect(0,0,w,h);noise(x,w,h,6500,.026);
+  for(let i=0;i<90;i++){x.fillStyle=`rgba(210,214,218,${srand(.008,.022)})`;x.fillRect(srand(w),srand(h),1.4,1.4);}},2,80);
+const groundTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#8f8b7e';x.fillRect(0,0,w,h);noise(x,w,h,4200,.018);
   for(let i=0;i<8;i++)for(let j=0;j<8;j++){x.fillStyle=`rgba(${115+srand(45)|0},${112+srand(42)|0},${98+srand(35)|0},.28)`;x.fillRect(i*64+2,j*64+2,60,60);}
   x.strokeStyle='rgba(62,63,58,.34)';x.lineWidth=2;for(let i=0;i<=8;i++){x.beginPath();x.moveTo(i*64,0);x.lineTo(i*64,h);x.stroke();x.beginPath();x.moveTo(0,i*64);x.lineTo(w,i*64);x.stroke();}
   x.fillStyle='rgba(55,58,55,.35)';for(let i=0;i<28;i++)x.fillRect(srand(w),srand(h),srand(8,55),srand(2,7));},90,90);
@@ -84,7 +84,7 @@ function buildingTex(base,windowColor){
 const buildingMats=[
   ['#b8aa98','#33485c'],['#8fa3ad','#263b4d'],['#c7b8a4','#40566b'],['#7f8b94','#22384c'],
   ['#d0c3ae','#4a6074'],['#9b7f72','#2d4257'],['#aeb8ba','#31536e'],['#c9a58c','#3a4f63']
-].map(([b,w])=>{const t=buildingTex(b,w);return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:.011,emissive:0xffdf9e,emissiveMap:t,emissiveIntensity:0,roughness:.72,metalness:.06,envMapIntensity:.38});});
+].map(([b,w])=>{const t=buildingTex(b,w);return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:.007,emissive:0xffdf9e,emissiveMap:t,emissiveIntensity:0,roughness:.72,metalness:.06,envMapIntensity:.38});});
 const roofMat=new THREE.MeshStandardMaterial({color:0x555b60,roughness:.95});
 const buildingFaceCache=new Map();
 function buildingFaceMat(index,width,height){
@@ -93,13 +93,13 @@ function buildingFaceMat(index,width,height){
   if(buildingFaceCache.has(key))return buildingFaceCache.get(key);
   const base=buildingMats[index],tex=base.map.clone();
   tex.repeat.set(rx,ry);tex.needsUpdate=true;
-  const mat=base.clone();mat.map=tex;mat.bumpMap=tex;mat.emissiveMap=tex;mat.bumpScale=.014;
+  const mat=base.clone();mat.map=tex;mat.bumpMap=tex;mat.emissiveMap=tex;mat.bumpScale=.009;
   buildingFaceCache.set(key,mat);buildingMats.push(mat);return mat;
 }
-const roadMat=new THREE.MeshStandardMaterial({map:asphaltTex,bumpMap:asphaltTex,bumpScale:.002,roughness:.97,metalness:.005,envMapIntensity:.20,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+const roadMat=new THREE.MeshStandardMaterial({map:asphaltTex,bumpMap:asphaltTex,bumpScale:.0012,roughness:.985,metalness:.002,envMapIntensity:.13,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
 const segmentAsphaltTex=asphaltTex.clone();segmentAsphaltTex.repeat.set(10,2);segmentAsphaltTex.needsUpdate=true;
-const segmentRoadMat=new THREE.MeshStandardMaterial({map:segmentAsphaltTex,bumpMap:segmentAsphaltTex,bumpScale:.002,roughness:.97,metalness:.005,envMapIntensity:.20,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
-const groundMat=new THREE.MeshStandardMaterial({map:groundTex,bumpMap:groundTex,bumpScale:.010,roughness:.99,envMapIntensity:.12});
+const segmentRoadMat=new THREE.MeshStandardMaterial({map:segmentAsphaltTex,bumpMap:segmentAsphaltTex,bumpScale:.0012,roughness:.985,metalness:.002,envMapIntensity:.13,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+const groundMat=new THREE.MeshStandardMaterial({map:groundTex,bumpMap:groundTex,bumpScale:.006,roughness:.995,envMapIntensity:.08});
 const segmentRoadMats=[segmentRoadMat],segmentRoadCache=new Map();
 function segmentRoadMaterial(len,width){
   const rx=Math.max(1,Math.round(len/13)),ry=Math.max(1,Math.round(width/13));
@@ -342,7 +342,7 @@ function segmentRail(a,b,offset,y,mat=steelMat,parent=scene){
       }
       edgeT.push([r-10.6,0,0]);edgeT.push([r+10.6,0,0]);edgeT.push([0,r-10.6,1]);edgeT.push([0,r+10.6,1]);
     }
-    const dashMat=new THREE.MeshBasicMaterial({color:0xf2f3ec,transparent:true,opacity:.68,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+    const dashMat=new THREE.MeshBasicMaterial({color:0xf2f3ec,transparent:true,opacity:.60,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
     const dashes=new THREE.InstancedMesh(new THREE.PlaneGeometry(.34,4.6),dashMat,dashT.length);
     const edges=new THREE.InstancedMesh(new THREE.PlaneGeometry(.28,930),dashMat,edgeT.length);
     const m4=new THREE.Matrix4(),v=new THREE.Vector3(),sc=new THREE.Vector3(1,1,1);
@@ -471,7 +471,7 @@ function signalPhase(now=performance.now()/1000){
 }
 {
   const sidewalkTex=groundTex.clone();sidewalkTex.repeat.set(1,12);sidewalkTex.needsUpdate=true;
-  const sidewalkMat=new THREE.MeshStandardMaterial({map:sidewalkTex,bumpMap:sidewalkTex,bumpScale:.035,color:0xcfc9b8,roughness:.96});
+  const sidewalkMat=new THREE.MeshStandardMaterial({map:sidewalkTex,bumpMap:sidewalkTex,bumpScale:.018,color:0xcfc9b8,roughness:.96});
   const blockCenters=[];for(let i=0;i<ROADS.length-1;i++)blockCenters.push((ROADS[i]+ROADS[i+1])/2);
   for(const r of ROADS)for(const c of blockCenters){
     box(5.4,.14,66,sidewalkMat,r-14.2,.07,c,scene,false);box(5.4,.14,66,sidewalkMat,r+14.2,.07,c,scene,false);
@@ -479,7 +479,7 @@ function signalPhase(now=performance.now()/1000){
   }
   // Crosswalk stripes + stop lines (single instanced draw)
   const stripeGeo=new THREE.PlaneGeometry(1,1);
-  const stripeMat=new THREE.MeshBasicMaterial({color:0xf5f6f0,transparent:true,opacity:.72,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-5});
+  const stripeMat=new THREE.MeshBasicMaterial({color:0xf5f6f0,transparent:true,opacity:.64,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-5});
   const transforms=[];
   for(const x of ROADS)for(const z of ROADS){
     for(let i=-2;i<=2;i++){
@@ -1666,11 +1666,11 @@ const GAIT_KEYS={
   // Angles are anatomical: hip flexion forward, knee flexion backward,
   // ankle positive = plantar-flexion (toe down / push-off).
   hipWalk:[.54,.36,.04,-.40,-.10,.36],
-  hipRun:[.56,.39,.02,-.43,-.03,.45],
+  hipRun:[.52,.37,.02,-.40,-.02,.42],
   kneeWalk:[.05,.15,.20,.42,.68,.20],
-  kneeRun:[.22,.42,.33,.56,1.16,.31],
+  kneeRun:[.20,.38,.30,.52,1.04,.28],
   ankleWalk:[-.10,.00,.14,.38,.00,-.12],
-  ankleRun:[-.01,.17,.24,.48,.03,-.05]
+  ankleRun:[-.01,.15,.21,.43,.02,-.05]
 };
 // Walk stance lasts ~58% of the cycle; running stance only ~30%, followed by
 // flight. Sharing one timing made the planted foot drag/skate while running.
@@ -1706,11 +1706,11 @@ function poseHuman(rig,o={}){
   const weightShift=Math.sin(idle*.72+rig.phaseSeed)*.018*(1-moving);
   // Vertical travel: lowest just after contact, highest in flight/passing.
   // Contact is phase ~= PI/2 and 3PI/2, hence cos(2*phase).
-  const bobAmp=lerp(.009,.027,runAmt)*moving;
-  const flightLift=runAmt*.016*moving;
-  const forwardLean=(lerp(.012,.058,runAmt)*moving+lean)*(1-crouch*.35);
-  const pelvisYaw=swing*lerp(.036,.055,runAmt)*moving;
-  const chestYaw=-swing*lerp(.044,.070,runAmt)*moving;
+  const bobAmp=lerp(.008,.023,runAmt)*moving;
+  const flightLift=runAmt*.013*moving;
+  const forwardLean=(lerp(.010,.050,runAmt)*moving+lean)*(1-crouch*.35);
+  const pelvisYaw=swing*lerp(.032,.047,runAmt)*moving;
+  const chestYaw=-swing*lerp(.040,.060,runAmt)*moving;
   const pelvisRoll=swing*lerp(.020,.030,runAmt)*moving;
   const chestRoll=-swing*lerp(.018,.030,runAmt)*moving;
 
@@ -1777,8 +1777,8 @@ function poseHuman(rig,o={}){
     // Arm swings opposite the same-side leg. Elbow stays bent while running:
     // hand travels roughly cheek-to-hip instead of windmilling straight.
     const armPhase=legPhase+Math.PI;
-    const armForward=(Math.sin(armPhase)+.04*Math.sin(armPhase*2))*lerp(.20,.30,runAmt)*strideScale*(side<0?1:.94);
-    const elbowBend=lerp(.23+Math.max(0,Math.sin(armPhase))*.14,.82+Math.sin(armPhase-.45)*.08,runAmt)*moving
+    const armForward=(Math.sin(armPhase)+.025*Math.sin(armPhase*2))*lerp(.18,.27,runAmt)*strideScale*(side<0?1:.95);
+    const elbowBend=lerp(.22+Math.max(0,Math.sin(armPhase))*.12,.76+Math.sin(armPhase-.45)*.06,runAmt)*moving
       + .16*(1-moving);
     let sx=-armForward-crouch*.55;
     let sy=side*lerp(.020,.085,runAmt)*moving; // hands track inward, not across body
@@ -1988,6 +1988,9 @@ const missionDefs=[
   {kind:'collect',title:'港・駅・商店街の配達バッグを集める',targets:[new THREE.Vector3(-360,0,90),new THREE.Vector3(118,0,-24),new THREE.Vector3(-90,0,0)],reward:9500},
   {kind:'race',title:'都心環状高速の東側へ急げ（車で）',target:new THREE.Vector3(158,9,0),reward:14000,needCar:true,timeLimit:80},
   {kind:'photo',title:'大和川の橋の上で写真スポットに立つ',target:new THREE.Vector3(0,0,398),reward:6200,hold:3},
+  {kind:'delivery',title:'湾岸の倉庫から商店街へ配達する',target:new THREE.Vector3(-90,0,90),reward:7600},
+  {kind:'collect',title:'川沿いの配達バッグを3つ集める',targets:[new THREE.Vector3(90,0,-360),new THREE.Vector3(270,0,360),new THREE.Vector3(360,0,-90)],reward:9800},
+  {kind:'photo',title:'港のクレーンが見える場所で立つ',target:new THREE.Vector3(-360,0,180),reward:6400,hold:3},
 ];
 let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWanted=false;
 function currentMission(){return missionDefs[missionIndex%missionDefs.length];}
@@ -2383,7 +2386,7 @@ addEventListener('pointercancel',()=>{lookPointer=null;firing=false;});
   function move(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
     let dx=(e.clientX-cx)/(r.width/2),dy=(e.clientY-cy)/(r.height/2);
     const len=Math.hypot(dx,dy);if(len>1){dx/=len;dy/=len;}
-    const dz=.13;joy.x=Math.abs(dx)<dz?0:(dx-Math.sign(dx)*dz)/(1-dz);joy.y=Math.abs(dy)<dz?0:(dy-Math.sign(dy)*dz)/(1-dz);setKnob(dx*38,dy*38);}
+    const dz=.12,mag=Math.hypot(dx,dy),scaled=mag<dz?0:(mag-dz)/(1-dz);joy.x=mag?dx/mag*scaled:0;joy.y=mag?dy/mag*scaled:0;setKnob(dx*38,dy*38);}
 }
 function holdButton(id,on,off){
   const el=$(id);
@@ -2677,7 +2680,7 @@ let targetSpeed=(car.cruise||(car.cruise=rand(8.6,12.4)))*(worldState.rainAmount
       const next=ROADS.map(r=>(r-coord)*car.dir).filter(d=>d>5&&d<24).sort((a,b)=>a-b)[0];
       if(next!==undefined)targetSpeed=next<10?0:Math.min(targetSpeed,3.2);
     }
-    const prevSpeed=car.speed;const maxDelta=(targetSpeed<car.speed?5.2:2.35)*dt;car.speed=clamp(car.speed+clamp(targetSpeed-car.speed,-maxDelta,maxDelta),0,14);
+    const prevSpeed=car.speed;const maxDelta=(targetSpeed<car.speed?4.6:2.05)*dt;car.speed=clamp(car.speed+clamp(targetSpeed-car.speed,-maxDelta,maxDelta),0,14);
     if(car.tailMat)car.tailMat.color.setHex(targetSpeed<prevSpeed-1.5?0xff2630:0x8f1218);
     if(targetSpeed===0&&prevSpeed>3&&car.group.position.distanceTo(player.pos)<42&&Math.random()<dt*.25)beep(choice([392,440]),.22,'square',.025);
     car.moveAngle=angleLerp(car.moveAngle,car.angle,1-Math.exp(-2.6*dt));
@@ -2732,7 +2735,7 @@ function updatePolice(dt,now){
     if(dist>14&&moved<dt*1.2&&Math.abs(car.speed)>5)car.stuck+=dt;else car.stuck=Math.max(0,car.stuck-dt*2);
     if(car.stuck>.8){car.reverseT=.75;car.stuck=0;}
     car.reverseT=Math.max(0,(car.reverseT||0)-dt);
-    const maxSpeed=(player.mode==='drive'?30:15.5)+player.wanted*1.25;
+    const maxSpeed=((player.mode==='drive'?29:15)+player.wanted*1.15)*(worldState.rainAmount>.35?.9:1);
     car.speed=lerp(car.speed,car.reverseT>0?-7:(dist<7?(player.mode==='drive'?4.2:1.2):dist<16?Math.min(maxSpeed,9+dist*.7):maxSpeed),dt*(car.reverseT>0?3:.9));
     if(car.tailMat)car.tailMat.color.setHex(car.reverseT>0||dist<9?0xff2630:0x8f1218);
     p.x+=Math.sin(car.angle)*car.speed*dt;p.z+=Math.cos(car.angle)*car.speed*dt;
@@ -2807,11 +2810,11 @@ function updatePeds(dt){
     ped.moveAngle=angleLerp(ped.moveAngle??angle,angle,1-Math.exp(-(ped.flee>0?7:3.6)*dt));
     g.position.x+=Math.sin(ped.moveAngle)*speed*dt;g.position.z+=Math.cos(ped.moveAngle)*speed*dt;
     // Gentle separation so pedestrians do not walk through each other/player.
-    if(distSq<900){
+    if(distSq<625){
       for(const other of peds){
         if(other===ped||other.dead)continue;
         const dx=g.position.x-other.group.position.x,dz=g.position.z-other.group.position.z,d2=dx*dx+dz*dz;
-        if(d2>.0001&&d2<1.25){const d=Math.sqrt(d2),push=(1.12-d)*dt*1.7;g.position.x+=dx/d*push;g.position.z+=dz/d*push;}
+        if(d2>.0001&&d2<1.25){const d=Math.sqrt(d2),push=(1.12-d)*dt*1.45;g.position.x+=dx/d*push;g.position.z+=dz/d*push;}
       }
       const pdx=g.position.x-player.pos.x,pdz=g.position.z-player.pos.z,pd2=pdx*pdx+pdz*pdz;
       if(player.mode==='walk'&&pd2>.0001&&pd2<1.1){const d=Math.sqrt(pd2),push=(1.05-d)*dt*2.1;g.position.x+=pdx/d*push;g.position.z+=pdz/d*push;}
@@ -2895,8 +2898,8 @@ function updateEnvironment(dt,now){
     if(player.car.lightMat)player.car.lightMat.color.setHex(night>.25?0xfff8d8:0xfff6c9);
   }else{headlight.position.copy(camera.position);const d=new THREE.Vector3();camera.getWorldDirection(d);headlight.target.position.copy(camera.position).addScaledVector(d,32);}
   for(const mat of buildingMats)mat.emissiveIntensity=lerp(.34,0,day);
-  roadMat.roughness=lerp(.96,.70,worldState.rainAmount);
-  roadMat.metalness=lerp(.005,.025,worldState.rainAmount);roadMat.envMapIntensity=lerp(.20,.44,worldState.rainAmount);
+  roadMat.roughness=lerp(.985,.78,worldState.rainAmount);
+  roadMat.metalness=lerp(.002,.016,worldState.rainAmount);roadMat.envMapIntensity=lerp(.13,.32,worldState.rainAmount);
   for(const m of segmentRoadMats){m.roughness=roadMat.roughness;m.metalness=roadMat.metalness;m.envMapIntensity=roadMat.envMapIntensity;}
   trainGlassMat.emissiveIntensity=night*.34;
   rain.material.opacity=worldState.rainAmount*.62;rain.visible=worldState.rainAmount>.02;
@@ -2909,8 +2912,8 @@ function updateEnvironment(dt,now){
     rainGeo.attributes.position.needsUpdate=true;
   }
   if(ambienceGain)ambienceGain.gain.value=started?.008+day*.008+worldState.rainAmount*.003:0;
-  if(rainGain)rainGain.gain.value=worldState.rainAmount*.034;
-  if(windGain){const spd=player.mode==='drive'&&player.car?Math.abs(player.car.speed):player.mode==='train'&&player.train?player.train.speed*.55:player.vel.length();windGain.gain.value=started?clamp((spd-4.2)/38,0,1)*.023:0;}
+  if(rainGain)rainGain.gain.value=worldState.rainAmount*.028;
+  if(windGain){const spd=player.mode==='drive'&&player.car?Math.abs(player.car.speed):player.mode==='train'&&player.train?player.train.speed*.55:player.vel.length();windGain.gain.value=started?clamp((spd-4.2)/38,0,1)*.019:0;}
   if(trainGain){
     let trainLevel=0;
     if(player.mode==='train'&&player.train)trainLevel=.018+clamp(player.train.speed/25,0,1)*.075;
@@ -3063,8 +3066,8 @@ function animate(){
   qualityTimer+=dt;qualityFrames++;
   if(qualityTimer>2.5){
     const fps=qualityFrames/qualityTimer;qualityTimer=0;qualityFrames=0;
-    if(fps<42&&pixelRatioCap>1){pixelRatioCap=Math.max(1,pixelRatioCap-.18);renderer.setPixelRatio(pixelRatioCap);}
-    else if(fps>58&&pixelRatioCap<Math.min(devicePixelRatio||1,innerWidth<900?1.35:1.5)){pixelRatioCap=Math.min(Math.min(devicePixelRatio||1,innerWidth<900?1.35:1.5),pixelRatioCap+.10);renderer.setPixelRatio(pixelRatioCap);}
+    if(fps<44&&pixelRatioCap>1){pixelRatioCap=Math.max(1,pixelRatioCap-.16);renderer.setPixelRatio(pixelRatioCap);}
+    else if(fps>59&&pixelRatioCap<Math.min(devicePixelRatio||1,innerWidth<900?1.35:1.5)){pixelRatioCap=Math.min(Math.min(devicePixelRatio||1,innerWidth<900?1.35:1.5),pixelRatioCap+.08);renderer.setPixelRatio(pixelRatioCap);}
   }
   cullTimer-=dt;
   if(cullTimer<=0){cullTimer=.3;
