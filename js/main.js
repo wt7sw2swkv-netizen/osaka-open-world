@@ -19,12 +19,12 @@ addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault();},{passive:false});
 
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x8fc3e8);
-scene.fog=new THREE.Fog(0xa8cbe4,120,520);
-const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.08,680);
+scene.fog=new THREE.Fog(0xa8cbe4,110,480);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.08,innerWidth<900?560:680);
 scene.add(camera);
 const renderer=new THREE.WebGLRenderer({antialias:innerWidth>=900,powerPreference:'high-performance',stencil:false});
 renderer.setSize(innerWidth,innerHeight);
-const pixelRatioMax=Math.min(devicePixelRatio||1,innerWidth<900?1.0:1.25);let pixelRatioCap=pixelRatioMax;let qualityLevel=innerWidth<900?1:0;
+const pixelRatioMax=Math.min(devicePixelRatio||1,innerWidth<900?.92:1.25);let pixelRatioCap=pixelRatioMax;let qualityLevel=innerWidth<900?1:0;
 renderer.setPixelRatio(pixelRatioCap);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=true;
@@ -35,7 +35,7 @@ $('game').appendChild(renderer.domElement);
 
 const hemi=new THREE.HemisphereLight(0xcfe8ff,0x6b6252,1.65); scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff2d5,3.2);
-sun.castShadow=true; sun.shadow.mapSize.set(innerWidth<900?768:1024,innerWidth<900?768:1024);
+sun.castShadow=true; sun.shadow.mapSize.set(innerWidth<900?640:1024,innerWidth<900?640:1024);
 sun.shadow.camera.left=-58;sun.shadow.camera.right=58;sun.shadow.camera.top=58;sun.shadow.camera.bottom=-58;
 sun.shadow.camera.near=10;sun.shadow.camera.far=320;sun.shadow.bias=-0.00012;sun.shadow.normalBias=.022;sun.shadow.radius=1.35;
 scene.add(sun,sun.target);
@@ -48,7 +48,7 @@ scene.add(sun,sun.target);
 function canvasTex(w,h,draw,rx=1,ry=1){
   const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
-  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
 }
 function noise(ctx,w,h,n,alpha){for(let i=0;i<n;i++){ctx.fillStyle=`rgba(${srand(255)|0},${srand(255)|0},${srand(255)|0},${alpha})`;ctx.fillRect(srand(w),srand(h),srand(1,3),srand(1,3));}}
 const asphaltTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#303439';x.fillRect(0,0,w,h);noise(x,w,h,340,.0022);
@@ -249,7 +249,7 @@ const RAIL_LINES=[
     stations:[[-90,18,'にし口'],[-162,12,'うみかぜ'],[-234,6,'しおさい'],[-306,0,'みなとまち'],[-378,-6,'かいがん'],[-438,-12,'ゆうひ島']]},
   {id:'eastwest',name:'東西横断線',color:0x00838f,css:'#00a3ad',type:'elevated',y:7.8,
     points:[[-420,-48],[-300,-48],[-180,-48],[-60,-48],[60,-48],[180,-48],[300,-48],[420,-48]],
-    stations:[[-420,-48,'にしの果て'],[-300,-48,'あさひ町'],[-180,-48,'きたにし'],[-60,-48,'きたまち南'],[60,-48,'ひがしきた'],[180,-48,'あおば'],[300,-48,'かわひがし'],[420,-48,'ひがしの果て']]},
+    stations:[[-420,-48,'にしの果て'],[-300,-48,'あさひ町'],[-180,-48,'此花'],[-60,-48,'きたまち南'],[60,-48,'ひがしきた'],[180,-48,'あおば'],[300,-48,'かわひがし'],[420,-48,'ひがしの果て']]},
   {id:'subwayNS',name:'南北地下鉄線',color:0x2e9e5b,css:'#35b96a',type:'subway',y:-7.6,
     points:[[24,-420],[24,-300],[24,-180],[24,-60],[24,60],[24,180],[24,300],[24,420]],
     stations:[[24,-420,'きたのはし'],[24,-300,'きたまち北'],[24,-180,'かぜまち'],[24,-60,'まんなか北'],[24,60,'まんなか南'],[24,180,'みなみ通り'],[24,300,'かわみなみ'],[24,420,'みなみのはし']]},
@@ -444,26 +444,54 @@ const signWords=['たこ焼き','うどん','カラオケ','なにわホテル',
 
 // Fictional ward districts: geography, fast-travel points and streetscape character.
 const DISTRICTS=[
- {id:'center',name:'まんなか区',desc:'看板と人通りが多い中心街',spawn:[14.5,0],accent:'#c62828',height:1.18,sign:.72,plaza:.05,mats:[0,2,4,7]},
- {id:'northwest',name:'きたにし区',desc:'ツインタワーとオフィス、家のある西の住宅街',spawn:[-165.5,-180],accent:'#1565c0',height:1.05,sign:.34,plaza:.10,mats:[1,3,6,2]},
- {id:'northeast',name:'きたひがし区',desc:'城公園と駅前ビルが混ざる街',spawn:[194.5,-180],accent:'#00897b',height:.92,sign:.48,plaza:.08,mats:[0,1,4,6]},
- {id:'southwest',name:'みなみにし区',desc:'ドームと屋台、路地の雰囲気が濃い街',spawn:[-165.5,180],accent:'#ef6c00',height:.78,sign:.82,plaza:.06,mats:[5,7,0,2]},
- {id:'southeast',name:'みなみひがし区',desc:'展望塔・超高層と商店が並ぶ下町',spawn:[194.5,180],accent:'#6a1b9a',height:.72,sign:.52,plaza:.13,mats:[2,4,5,7]},
- {id:'bay',name:'うみべ区',desc:'水族館・観覧車・港の湾岸区',spawn:[-345.5,0],accent:'#0277bd',height:.48,sign:.20,plaza:.04,mats:[1,3,6,6]},
- {id:'canal',name:'かわひがし区',desc:'運河と工場・倉庫の区',spawn:[345.5,0],accent:'#455a64',height:.55,sign:.24,plaza:.05,mats:[3,1,6,5]},
- {id:'riverNorth',name:'かわきた区',desc:'大河の北岸・住宅と公園',spawn:[5.2,-405],accent:'#2e7d32',height:.58,sign:.28,plaza:.20,mats:[0,2,4,6]},
- {id:'riverSouth',name:'かわみなみ区',desc:'大河の南岸・下町と緑地',spawn:[5.2,405],accent:'#558b2f',height:.62,sign:.36,plaza:.17,mats:[4,2,7,5]},
+ {id:'konohana',name:'此花区',desc:'家のある西の住宅街・湾寄り',spawn:[-194.5,-222],accent:'#1565c0',height:.62,sign:.34,plaza:.12,mats:[1,3,6,2],rect:[-388,-350,208,320]},
+ {id:'kita',name:'北区',desc:'ツインタワーとオフィスのキタ',spawn:[-104.5,-180],accent:'#37474f',height:1.22,sign:.55,plaza:.06,mats:[1,3,6,2],rect:[-180,-350,210,290]},
+ {id:'fukushima',name:'福島区',desc:'北区の西、川と商店の街',spawn:[-149.5,-104],accent:'#00897b',height:.78,sign:.48,plaza:.08,mats:[0,2,4,7],rect:[-180,-60,90,120]},
+ {id:'chuo',name:'中央区',desc:'川沿い繁華街と看板の中心',spawn:[14.5,0],accent:'#c62828',height:1.18,sign:.78,plaza:.05,mats:[0,2,4,7],rect:[-30,-180,180,240]},
+ {id:'nishi',name:'西区',desc:'ドーム西側と堀江風の街',spawn:[-104.5,42],accent:'#ef6c00',height:.85,sign:.62,plaza:.07,mats:[5,7,0,2],rect:[-270,-60,240,150]},
+ {id:'minato',name:'港区',desc:'水族館・観覧車・港の湾岸',spawn:[-345.5,90],accent:'#0277bd',height:.48,sign:.22,plaza:.05,mats:[1,3,6,6],rect:[-455,-30,185,330]},
+ {id:'taisho',name:'大正区',desc:'川に囲まれた下町と屋台',spawn:[-194.5,132],accent:'#6d4c41',height:.62,sign:.58,plaza:.08,mats:[5,7,0,2],rect:[-270,90,150,150]},
+ {id:'naniwa',name:'浪速区',desc:'展望塔と下町飲食店街',spawn:[44.5,180],accent:'#ad1457',height:.68,sign:.72,plaza:.06,mats:[2,4,5,7],rect:[-120,60,180,180]},
+ {id:'tennoji',name:'天王寺区',desc:'寺町と駅前の街',spawn:[104.5,132],accent:'#6a1b9a',height:.82,sign:.52,plaza:.10,mats:[2,4,5,7],rect:[60,60,150,180]},
+ {id:'abeno',name:'阿倍野区',desc:'超高層と商店の下町',spawn:[134.5,270],accent:'#4527a0',height:.88,sign:.55,plaza:.10,mats:[2,4,5,7],rect:[-60,240,210,160]},
+ {id:'joto',name:'城東区',desc:'城公園の東、駅前ビルと住宅',spawn:[224.5,-135],accent:'#00897b',height:.78,sign:.42,plaza:.12,mats:[0,1,4,6],rect:[150,-350,150,290]},
+ {id:'ikuno',name:'生野区',desc:'東の商店と住宅の街',spawn:[224.5,132],accent:'#558b2f',height:.60,sign:.50,plaza:.10,mats:[4,2,7,5],rect:[210,-60,160,300]},
+ {id:'yodogawa',name:'淀川区',desc:'大河の北岸・住宅と公園',spawn:[-104.5,-405],accent:'#2e7d32',height:.58,sign:.30,plaza:.18,mats:[0,2,4,6],rect:[-455,-455,455,105]},
+ {id:'higashiyodogawa',name:'東淀川区',desc:'大河の北東・住宅街',spawn:[134.5,-405],accent:'#43a047',height:.58,sign:.30,plaza:.16,mats:[0,2,4,6],rect:[0,-455,455,105]},
+ {id:'suminoe',name:'住之江区',desc:'南港と緑地の湾岸',spawn:[-194.5,330],accent:'#0277bd',height:.55,sign:.28,plaza:.14,mats:[1,3,6,6],rect:[-455,240,395,215]},
+ {id:'sumiyoshi',name:'住吉区',desc:'大河の南岸・下町と緑地',spawn:[44.5,405],accent:'#558b2f',height:.60,sign:.38,plaza:.15,mats:[4,2,7,5],rect:[-60,300,270,155]},
+ {id:'higashisumiyoshi',name:'東住吉区',desc:'南東の住宅と商店',spawn:[224.5,270],accent:'#7cb342',height:.60,sign:.40,plaza:.12,mats:[4,2,7,5],rect:[150,240,305,215]},
 ];
+const DISTRICT_BY_ID=Object.fromEntries(DISTRICTS.map(d=>[d.id,d]));
 function districtAt(x,z){
-  if(z<-300)return DISTRICTS[7];
-  if(z>300)return DISTRICTS[8];
-  if(x<-240)return DISTRICTS[5];
-  if(x>240)return DISTRICTS[6];
-  if(x<-80&&z<-80)return DISTRICTS[1];
-  if(x>80&&z<-80)return DISTRICTS[2];
-  if(x<-80&&z>80)return DISTRICTS[3];
-  if(x>80&&z>80)return DISTRICTS[4];
-  return DISTRICTS[0];
+  // Relative positions follow real Osaka: Konohana west/bay-side (home),
+  // Kita north-centre, Chuo centre, Minato south-west bay, Joto east by the
+  // castle, Yodogawa north of the river, Suminoe/Sumiyoshi south.
+  if(z<-350)return x<0?DISTRICT_BY_ID.yodogawa:DISTRICT_BY_ID.higashiyodogawa;
+  if(z>371)return x<-60?DISTRICT_BY_ID.suminoe:x<210?DISTRICT_BY_ID.sumiyoshi:DISTRICT_BY_ID.higashisumiyoshi;
+  if(x<-270&&z>=-30)return DISTRICT_BY_ID.minato;
+  if(x<-180&&z<-30)return DISTRICT_BY_ID.konohana;
+  if(z<-60){
+    if(x<-90)return x<-180?DISTRICT_BY_ID.konohana:DISTRICT_BY_ID.fukushima;
+    if(x<30)return DISTRICT_BY_ID.kita;
+    if(x<150)return DISTRICT_BY_ID.chuo;
+    return DISTRICT_BY_ID.joto;
+  }
+  if(z<60){
+    if(x<-150)return DISTRICT_BY_ID.nishi;
+    if(x<150)return DISTRICT_BY_ID.chuo;
+    return DISTRICT_BY_ID.ikuno;
+  }
+  if(z<240){
+    if(x<-270)return DISTRICT_BY_ID.minato;
+    if(x<-120)return DISTRICT_BY_ID.taisho;
+    if(x<60)return DISTRICT_BY_ID.naniwa;
+    if(x<210)return DISTRICT_BY_ID.tennoji;
+    return DISTRICT_BY_ID.ikuno;
+  }
+  if(x<-60)return DISTRICT_BY_ID.suminoe;
+  if(x<150)return DISTRICT_BY_ID.abeno;
+  return DISTRICT_BY_ID.higashisumiyoshi;
 }
 function signTexture(word,color){
   return canvasTex(256,128,(x,w,h)=>{x.fillStyle=color;x.fillRect(0,0,w,h);x.strokeStyle='#fff';x.lineWidth=7;x.strokeRect(8,8,w-16,h-16);
@@ -1585,7 +1613,7 @@ function setIndicators(car,turn,hazards,now){
   car.indicatorMats.R.color.setHex(on&&(hazards||turn<0)?0xffc21f:0x8a5510);
 }
 function spawnTraffic(){
-  for(let i=0;i<34;i++){
+  for(let i=0;i<52;i++){
     const vertical=Math.random()<.5,road=choice(ROADS),dir=Math.random()<.5?1:-1;
     const lane=dir>0?5.2:-5.2;
     let p=rand(-420,420);
@@ -2351,14 +2379,14 @@ function randomSidewalkPoint(){
   }
   return [14.5,34];
 }
-// 92 pedestrians: busier centre / landmark / shopping streets, still cheap
+// 128 pedestrians: busier centre / landmark / shopping streets, still cheap
 // because only near people get detail meshes, shadows and full posing.
-for(let i=0;i<92;i++){
+for(let i=0;i<128;i++){
   let x,z;
-  if(i<34){const road=choice(ROADS.filter(r=>Math.abs(r)<=180)),side=Math.random()<.5?-14.5:14.5,p=rand(-240,240);
+  if(i<48){const road=choice(ROADS.filter(r=>Math.abs(r)<=180)),side=Math.random()<.5?-14.5:14.5,p=rand(-240,240);
     if(Math.random()<.5){x=road+side;z=p;}else{x=p;z=road+side;}}
-  else if(i<52){const lm=choice(LANDMARKS),a=rand(Math.PI*2),r=rand(lm.r*.55,lm.r+26);x=lm.x+Math.cos(a)*r;z=lm.z+Math.sin(a)*r;}
-  else if(i<64){x=rand(-235,-165);z=rand(-260,-165);} // home / west residential streets
+  else if(i<74){const lm=choice(LANDMARKS),a=rand(Math.PI*2),r=rand(lm.r*.55,lm.r+26);x=lm.x+Math.cos(a)*r;z=lm.z+Math.sin(a)*r;}
+  else if(i<90){x=rand(-235,-165);z=rand(-260,-165);} // home / west residential streets
   else{[x,z]=randomSidewalkPoint();}
   if(isWaterAt(x,z)||x<GEO.bayX+18){[x,z]=randomSidewalkPoint();}
   makePed(x,z);
@@ -2418,6 +2446,18 @@ function message(text,sec=2.2){$('message').textContent=text;$('message').style.
 function addWanted(n=1){
   player.wanted=clamp(player.wanted+n,0,5);player.lastCrime=performance.now()/1000;
   if(player.wanted>0)message(`手配度 ${'★'.repeat(player.wanted)}`,1.6);
+}
+const crimeCd={};
+function crimeWanted(key,n=1,cap=5,cdSec=8){
+  const now=performance.now()/1000;
+  if(player.wanted>=cap||now<(crimeCd[key]||0))return false;
+  crimeCd[key]=now+cdSec;addWanted(n);return true;
+}
+let trafficWarnCd=0;
+function trafficWarning(text){
+  const now=performance.now()/1000;
+  if(now<trafficWarnCd)return;trafficWarnCd=now+14;
+  message(text+'（注意のみ・手配度は上がらない）',2.2);beep(880,.09,'square',.035);
 }
 function noteResistance(reason='抵抗した'){
   const now=performance.now()/1000;
@@ -3191,6 +3231,7 @@ function shopFloorY(shop,pos,currentY){
 // Player's home: fictional 2-storey / 8-unit light-steel apartment,
 // 1LDK (LDK about 10 tatami + 3-tatami western room, about 35 m2).
 // No real building name or address is shown.
+let ownCar=null;
 const home={
   name:'かわぞえハイツ',unit:'201号室',
   exterior:new THREE.Vector3(-208,0,-222),
@@ -3246,7 +3287,7 @@ const home={
     box(4.0,.045,.20,smat(0xffffff,.8),-195+i*4.2,.14,-210.2,scene,false);
   }
   signPlane('駐車場','#263238',3.2,.85,-198.2,1.65,-211.2,Math.PI/2);
-  makeCar(-188,-206,Math.PI/2,{ai:false,color:0x315a8c,type:'sedan'});
+  ownCar=makeCar(-188,-206,Math.PI/2,{ai:false,color:0x315a8c,type:'sedan'});ownCar.own=true;
   for(let i=0;i<5;i++){
     const rack=new THREE.Mesh(new THREE.TorusGeometry(.42,.035,7,18,Math.PI),steelMat);
     rack.position.set(-199.5,.06,-235+i*1.05);rack.rotation.y=Math.PI/2;scene.add(rack);
@@ -3631,7 +3672,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
   money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
-  wanted:player.wanted,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
+  wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,
   hour:worldState.hour,weather:worldState.weather,savedAt:Date.now()}));}catch(e){}}
@@ -3642,7 +3683,7 @@ try{savedProgress=JSON.parse(localStorage.getItem('naniwa-open-world-v1')||'null
     if(Number.isFinite(saved.health)&&saved.health>0)player.health=clamp(saved.health,1,100);
     if(Number.isFinite(saved.armor))player.armor=clamp(saved.armor,0,100);
     if(Number.isFinite(saved.stamina))player.stamina=clamp(saved.stamina,0,100);
-    if(Number.isFinite(saved.wanted))player.wanted=clamp(Math.floor(saved.wanted),0,5);
+    player.wanted=0;player.busted=0;player.escapeTimer=0; // restart always clears the police stars
     if(Number.isFinite(saved.weaponIndex))player.weaponIndex=clamp(Math.floor(saved.weaponIndex),0,WEAPONS.length-1);
     if(Number.isFinite(saved.outfitIndex))player.outfitIndex=clamp(Math.floor(saved.outfitIndex),0,outfitPalettes.length-1);
     if(['third','first','far'].includes(saved.view))player.view=saved.view;
@@ -3666,7 +3707,7 @@ function restoreSavedPosition(){
   }else{
     player.elevated=!!saved.elevated;
     player.pos.y=groundHeight(player.pos,player.pos.y,player.elevated);
-    if(isWaterAt(player.pos.x,player.pos.z)&&!isBridgeAt(player.pos.x,player.pos.z))player.pos.copy(home.entrance);
+    if(isWaterAt(player.pos.x,player.pos.z)&&!isBridgeAt(player.pos.x,player.pos.z))player.pos.y=-.62;
   }
   if(Number.isFinite(saved.yaw))player.yaw=saved.yaw;
   if(Number.isFinite(saved.pitch))player.pitch=clamp(saved.pitch,-1.2,1.2);
@@ -3802,7 +3843,7 @@ function tracer(from,to,color=0xffe28a,radius=.020){
   effects.push({obj:line,life:.10,maxLife:.10,disposeGeo:true,disposeMat:true,baseOpacity:.96});
 }
 function puff(pos,color=0xcccccc,n=10,speed=2.4){
-  if(effects.length>150)return;
+  if(effects.length>110)return;
   if(!puffMats.has(color))puffMats.set(color,new THREE.MeshBasicMaterial({color,transparent:true,opacity:.82}));
   for(let i=0;i<n;i++){
     const m=new THREE.Mesh(puffGeo,puffMats.get(color));
@@ -3814,7 +3855,7 @@ function puff(pos,color=0xcccccc,n=10,speed=2.4){
 }
 const rippleGeo=new THREE.RingGeometry(.42,.5,20);
 function ripple(x,y,z){
-  if(effects.length>170)return;
+  if(effects.length>120)return;
   const mat=new THREE.MeshBasicMaterial({color:0xcfe6f2,transparent:true,opacity:.5,depthWrite:false,side:THREE.DoubleSide});
   const m=new THREE.Mesh(rippleGeo,mat);m.rotation.x=-Math.PI/2;m.position.set(x,y,z);
   const sc=rand(.5,1.15);m.scale.set(sc,sc,sc);scene.add(m);
@@ -3867,7 +3908,7 @@ function addGroundDecal(pos,kind='blood',size=1.1){
   return addDecal(fake,kind,size);
 }
 function impactRing(point,normal,color=0xffe28a,size=.34){
-  if(effects.length>190)return;
+  if(effects.length>130)return;
   const mat=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95,depthWrite:false,side:THREE.DoubleSide});
   const ring=new THREE.Mesh(new THREE.RingGeometry(.72,1,24),mat);
   ring.position.copy(point).addScaledVector(normal,.045);
@@ -4017,7 +4058,8 @@ function updateFirePatches(dt){
 }
 
 function killPed(ped,cause){
-  if(ped.dead)return;ped.dead=true;ped.fall=0;ped.flee=0;ped.panic=0;ped.crouch=0;ped.stumble=0;ped.rig.crouchAmt=0;player.money+=Math.floor(rand(300,1800));
+  if(ped.dead)return;ped.dead=true;panicAround(ped.group.position,44,cause==='car'?'car':'gun');
+  addGroundDecal(new THREE.Vector3(ped.group.position.x,.04,ped.group.position.z),'blood',rand(1.1,1.6));ped.fall=0;ped.flee=0;ped.panic=0;ped.crouch=0;ped.stumble=0;ped.rig.crouchAmt=0;player.money+=Math.floor(rand(300,1800));
   addWanted(1);message(cause==='car'?'人をひいた！警察が来る':cause==='punch'?'殴り倒した！警察が来る':cause==='blast'?'爆発に巻き込んだ！警察が来る':'撃った！警察が来る');
   setTimeout(()=>{ // respawn elsewhere later, keep body visible for a while
     const [rx,rz]=randomSidewalkPoint();ped.group.position.set(rx,0,rz);
@@ -4038,7 +4080,7 @@ function groundHeight(pos,currentY,elevated){
   if(elevated&&exp.deckDist<11)return EXP_H;
   return 0;
 }
-function resolveCollisions(pos,radius,elevated){
+function resolveCollisions(pos,radius,elevated,allowWater=false){
   pos.x=clamp(pos.x,-WORLD,WORLD);pos.z=clamp(pos.z,-WORLD,WORLD);
   if(elevated){
     const exp=expresswayInfo(pos.x,pos.z);
@@ -4064,7 +4106,7 @@ function resolveCollisions(pos,radius,elevated){
     }
   }
   // Water: bay / Yodo / Yamato / canal, except bridges and the port causeway.
-  if(!onPlatform&&isWaterAt(pos.x,pos.z)&&!isBridgeAt(pos.x,pos.z)){
+  if(!allowWater&&!onPlatform&&isWaterAt(pos.x,pos.z)&&!isBridgeAt(pos.x,pos.z)){
     if(pos.x<GEO.bayX)pos.x=GEO.bayX+radius;
     else if(pos.z>GEO.yodo.min&&pos.z<GEO.yodo.max)pos.z=(pos.z<GEO.yodo.center?GEO.yodo.min-radius:GEO.yodo.max+radius);
     else if(pos.z>GEO.yamato.min&&pos.z<GEO.yamato.max)pos.z=(pos.z<GEO.yamato.center?GEO.yamato.min-radius:GEO.yamato.max+radius);
@@ -4166,11 +4208,12 @@ function panicAround(pos,radius=42,cause='gun'){
 }
 function hitPed(ped,amount,cause='gun',fromPos=player.pos){
   if(!ped||ped.dead)return false;
+  if(cause==='gun')amount*=1.75; // a solid gun hit drops a person
   ped.hp=(ped.hp??100)-amount;ped.stumble=1.15;ped.panic=3.2;
   const away=ped.group.position.clone().sub(fromPos);away.y=0;
   if(away.lengthSq()>.01){away.normalize();ped.group.position.addScaledVector(away,cause==='blast'?1.45:cause==='punch'||cause==='blade'?.9:.38);
     ped.fleeAngle=Math.atan2(away.x,away.z)+rand(-.4,.4);ped.angle=ped.fleeAngle;ped.flee=3.6;}
-  puff(ped.group.position.clone().add(new THREE.Vector3(0,1.15,0)),0x9e2a2a,cause==='punch'?5:11,2.0);
+  puff(ped.group.position.clone().add(new THREE.Vector3(0,1.15,0)),0x9e2a2a,cause==='punch'?5:16,2.6);beep(rand(620,880),.16,'sawtooth',.05,-260);
   noiseBurst(.12,.2,cause==='punch'?520:900);
   if(ped.hp<=0){killPed(ped,cause);showHitmarker(true);addCombo(cause==='punch'?'殴り倒した！':cause==='blade'?'切り倒した！':cause==='fire'?'燃やした！':'倒した！',700);return true;}
   showHitmarker(false);addCombo(cause==='punch'?'パンチ命中！':cause==='blade'?'斬撃命中！':cause==='fire'?'炎が命中！':'命中！',120);
@@ -4180,9 +4223,10 @@ function hitPed(ped,amount,cause='gun',fromPos=player.pos){
 }
 function hitVictim(v,amount,cause='gun',fromPos=player.pos){
   if(!v||v.dead)return false;
+  if(cause==='gun')amount*=1.75; // a solid gun hit drops a person
   v.hp-=amount;v.stumble=1.2;v.panic=3.4;v.crouch=.8;
   const wp=victimWorldPos(v);
-  puff(wp.clone().add(new THREE.Vector3(0,1.15,0)),0x9e2a2a,cause==='punch'?5:9,1.8);
+  puff(wp.clone().add(new THREE.Vector3(0,1.15,0)),0x9e2a2a,cause==='punch'?5:14,2.4);beep(rand(620,880),.16,'sawtooth',.05,-260);
   noiseBurst(.12,.2,cause==='punch'?520:900);
   if(v.hp<=0){
     v.dead=true;v.fall=0;player.money+=Math.floor(rand(300,1400));addWanted(1);
@@ -4477,7 +4521,7 @@ function meleeAttack(weapon){
   for(const car of cars)if(!car.dead)consider(car.group.position,()=>{
     const point=car.group.position.clone().add(new THREE.Vector3(0,.85,0)).addScaledVector(f,-1.15);
     spawnImpact({point,face:{normal:f.clone().multiplyScalar(-1)},object:{userData:{kind:'car',car,decalParent:car.bodyGroup},matrixWorld:new THREE.Matrix4()}},weapon,1.05);
-    damageCar(car,weapon.damage*.62,point,cause);addWanted(1);noteMissionEvent('fight');
+    damageCar(car,weapon.damage*.62,point,cause);crimeWanted('property',1,2,9);noteMissionEvent('fight');
   });
   if(best){setTimeout(()=>{if(started&&!player.dead)best();},78);shake=Math.min(1,shake+.13*weapon.knock);return;}
   // Swing at a wall / shop / train side: still leave a visible mark.
@@ -4488,7 +4532,7 @@ function meleeAttack(weapon){
     const hit=hits[0],u=hit.object.userData;
     spawnImpact(hit,weapon,.82);
     if(u.kind==='train')damageTrain(u.train,weapon.damage,hit.point);
-    if(u.kind==='glass'||u.kind==='carGlass')addWanted(1);
+    if(u.kind==='glass'||u.kind==='carGlass')crimeWanted('property',1,2,9);
     noiseBurst(.09,.14,760);shake=Math.min(1,shake+.08);
   }
 }
@@ -4587,10 +4631,10 @@ function shoot(now){
       else if(u.victim){personHit=true;if(pellets>1)addAggregate(u.victim,amt=>hitVictim(u.victim,amt,'gun'),damage);else hitVictim(u.victim,damage,'gun');}
       else if(u.officer){personHit=true;if(pellets>1)addAggregate(u.officer,amt=>hitOfficer(u.officer,amt,'gun'),damage);else hitOfficer(u.officer,damage,'gun');}
       else if(u.breakable){if(pellets>1)addAggregate(u.breakable,amt=>damageBreakable(u.breakable,amt,'gun'),damage*1.25);else{damageBreakable(u.breakable,damage*1.25,'gun');showHitmarker(false);}}
-      else if(u.car){if(pellets>1)addAggregate(u.car,amt=>damageCar(u.car,amt,end,'gun'),damage*.42);else damageCar(u.car,damage*.42,end,'gun');addWanted(1);}
-      else if(u.kind==='train'){if(pellets>1)addAggregate(u.train,amt=>damageTrain(u.train,amt,end),damage);else damageTrain(u.train,damage,end);addWanted(1);}
-      else if(u.kind==='glass'||u.kind==='carGlass'){showHitmarker(false);addWanted(1);}
-      else if(u.kind==='shop'||u.kind==='shopFloor'){showHitmarker(false);if(player.insideShop>=0)addWanted(1);}
+      else if(u.car){if(pellets>1)addAggregate(u.car,amt=>damageCar(u.car,amt,end,'gun'),damage*.42);else damageCar(u.car,damage*.42,end,'gun');crimeWanted('property',1,2,9);}
+      else if(u.kind==='train'){if(pellets>1)addAggregate(u.train,amt=>damageTrain(u.train,amt,end),damage);else damageTrain(u.train,damage,end);crimeWanted('property',1,2,9);}
+      else if(u.kind==='glass'||u.kind==='carGlass'){showHitmarker(false);crimeWanted('property',1,2,9);}
+      else if(u.kind==='shop'||u.kind==='shopFloor'){showHitmarker(false);if(player.insideShop>=0)crimeWanted('property',1,2,9);}
       else showHitmarker(false);
     }
     tracer(muzzlePos,end,weapon.id==='sniper'?0xffffff:weapon.id==='shotgun'?0xffb03a:0xffe28a,weapon.id==='sniper'?.030:weapon.id==='rifle'?.022:.017);
@@ -4620,7 +4664,7 @@ function shoot(now){
   if((player.insideShop>=0||player.mode==='train')&&now>(player.contextMsgCd||0)){
     player.contextMsgCd=now+2.4;
     message(player.insideShop>=0?'店の中で撃った！警察が来る':'電車の中で撃った！警察が来る',1.6);
-    addWanted(1);
+    crimeWanted('indoorGun',1,3,10);
   }
   if(ammo.mag===0)setTimeout(reload,280);
 }
@@ -4672,6 +4716,7 @@ function clearPolice(){
 }
 function hitOfficer(officer,amount,cause='gun',fromPos=player.pos){
   if(!officer||officer.dead)return false;
+  if(cause==='gun')amount*=1.75; // a solid gun hit drops a person
   officer.hp-=amount;officer.stumble=1.15;officer.warnPose=1;
   const away=officer.group.position.clone().sub(fromPos);away.y=0;
   if(away.lengthSq()>.01){away.normalize();officer.group.position.addScaledVector(away,cause==='blast'?1.5:cause==='punch'||cause==='blade'?.85:.35);}
@@ -4706,11 +4751,11 @@ function makeCheckpoint(car){
 }
 function spawnPolice(){
   const wantedCars=cars.filter(c=>c.police&&!c.dead&&c!==player.car);
-  const need=player.wanted===0?0:Math.min(7,player.wanted+2);
+  const need=player.wanted===0?0:Math.min(5,player.wanted+1); // 1 star = 2 cars
   const playerVel=player.mode==='drive'&&player.car?new THREE.Vector3(Math.sin(player.car.angle),0,Math.cos(player.car.angle)).multiplyScalar(player.car.speed):player.vel;
   while(wantedCars.length<need){
     const idx=wantedCars.length;
-    const roadblock=player.wanted>=3&&idx%3===2;
+    const roadblock=player.wanted>=4&&idx%3===2;
     let x,z,angle;
     if(roadblock){
       const ahead=playerVel.length()>3?playerVel.clone().normalize():new THREE.Vector3(Math.sin(player.faceAngle),0,Math.cos(player.faceAngle));
@@ -4718,13 +4763,13 @@ function spawnPolice(){
       x=clamp(p.x,-430,430);z=clamp(p.z,-430,430);
       angle=Math.atan2(ahead.x,ahead.z)+Math.PI/2;
     }else{
-      const a=rand(Math.PI*2),dist=rand(72,112);
+      const a=rand(Math.PI*2),dist=rand(88,132);
       x=clamp(player.pos.x+Math.cos(a)*dist,-430,430);z=clamp(player.pos.z+Math.sin(a)*dist,-430,430);
       const road=ROADS.reduce((p,r)=>Math.abs(r-x)<Math.abs(p-x)?r:p,0);x=road+5;
       angle=Math.atan2(player.pos.x-x,player.pos.z-z);
     }
     const car=makeCar(x,z,angle,{police:true,ai:false});
-    car.speed=roadblock?0:9;car.roadblock=roadblock?22:0;car.slot=idx;
+    car.speed=roadblock?0:6;car.roadblock=roadblock?22:0;car.slot=idx;
     if(roadblock)makeCheckpoint(car);
     wantedCars.push(car);
   }
@@ -4733,7 +4778,7 @@ function spawnPolice(){
 function ensureOfficers(){
   if(player.wanted<=0)return;
   const alive=officers.filter(o=>!o.dead);
-  const desired=Math.min(7,2+player.wanted);
+  const desired=Math.min(5,1+player.wanted); // 1 star = 2 officers
   const policeCars=cars.filter(c=>c.police&&!c.dead&&c!==player.car)
     .sort((a,b)=>a.group.position.distanceToSquared(player.pos)-b.group.position.distanceToSquared(player.pos));
   let guard=0;
@@ -5042,6 +5087,7 @@ holdButton('btnTime',()=>toggleDayNight());
 holdButton('btnWeapon',()=>{const w=$('weaponWheel');if(w){const show=w.classList.contains('hidden');refreshWeaponUI();toggleAreaPanel(false);toggleMenuPanel(false);toggleMapPanel(false);w.classList.toggle('hidden',!show);if(show)message('武器を選んでね',1.2);}});
 holdButton('btnArea',()=>{toggleAreaPanel();if(!$('areaPanel').classList.contains('hidden'))message('区を選ぶと飛べるよ',1.4);});
 holdButton('btnMenu',()=>toggleMenuPanel());
+holdButton('btnCallCar',()=>callOwnCar());
 $('menuClose')?.addEventListener('pointerdown',e=>{e.preventDefault();toggleMenuPanel(false);});
 $('menuPanel')?.addEventListener('pointerdown',e=>{if(e.target===$('menuPanel'))toggleMenuPanel(false);});
 $('menuHomeReset')?.addEventListener('pointerdown',e=>{e.preventDefault();toggleMenuPanel(false);resetToHome();});
@@ -5061,6 +5107,30 @@ holdButton('btnHand',()=>handbrake=true,()=>handbrake=false);
 holdButton('btnGas',()=>gas=true,()=>gas=false);
 holdButton('btnHorn',()=>honk());
 holdButton('btnBrake',()=>brake=true,()=>brake=false);
+let callCarCd=0;
+function callOwnCar(){
+  if(!started||player.dead||!ownCar)return;
+  const now=performance.now()/1000;
+  if(now<callCarCd){message('自分の車は手配中…',1.2);return;}
+  if(player.mode==='drive'&&player.car===ownCar){message('自分の車に乗ってるよ',1.4);return;}
+  if(player.mode==='train'||player.station){message('電車を降りてから呼んで',1.8);return;}
+  callCarCd=now+6;
+  const base=player.insideHome?home.entrance:player.insideShop>=0?shops[player.insideShop].returnPos:player.pos;
+  // nearest road lane beside the player, facing along the road
+  const roadX=ROADS.reduce((p,r)=>Math.abs(r-base.x)<Math.abs(p-base.x)?r:p,0);
+  const roadZ=ROADS.reduce((p,r)=>Math.abs(r-base.z)<Math.abs(p-base.z)?r:p,0);
+  let x,z,angle;
+  if(Math.abs(roadX-base.x)<=Math.abs(roadZ-base.z)){x=roadX+5.2;z=clamp(base.z,-440,440);angle=0;}
+  else{x=clamp(base.x,-440,440);z=roadZ-5.2;angle=Math.PI/2;}
+  if(isWaterAt(x,z)&&!isBridgeAt(x,z)){x=home.parking.x;z=home.parking.z;angle=Math.PI/2;}
+  ownCar.group.position.set(x,groundHeight({x,z},0,false),z);
+  ownCar.angle=angle;ownCar.moveAngle=angle;ownCar.speed=0;ownCar.slip=0;
+  ownCar.dead=false;ownCar.health=Math.max(ownCar.health,70);ownCar.ai=false;ownCar.occupied=false;ownCar.elevated=false;
+  ownCar.group.rotation.set(0,angle,0);ownCar.group.visible=true;
+  message(player.insideHome||player.insideShop>=0?'自分の車を入口の近くに呼んだ':'自分の車を呼んだ。近くの道路に停まってる',2.6);
+  beep(740,.10,'sine',.06);setTimeout(()=>beep(990,.12,'sine',.055),110);
+  saveProgress();
+}
 function startGame(){if(started)return;started=true;initAudio();audioCtx?.resume();$('start').style.display='none';message(savedProgress&&savedProgress.pos?'前回の場所からスタート。右上マップで全体マップ、メニューで家リセット':'家からスタート。玄関から外へ、駐車スペースに車。ベッド回復/セーブ、クローゼット着替え',4.2);saveProgress();}
 $('startBtn').addEventListener('pointerdown',e=>{e.preventDefault();startGame();});
 $('startBtn').addEventListener('click',startGame);
@@ -5155,7 +5225,9 @@ function updatePlayer(dt,now){
     const run=wantRun&&player.stamina>2;
     player.stamina=clamp(player.stamina+(run&&player.vel.length()>2.75?-8*dt:9*dt),0,100);
     if(wantRun&&!run&&Math.random()<dt*.8)message('疲れた。少し歩いて回復',1.2);
-    const speed=run?5.15:2.05;
+    const swimming=player.insideShop<0&&!player.insideHome&&!player.station&&isWaterAt(player.pos.x,player.pos.z)&&!isBridgeAt(player.pos.x,player.pos.z);
+    player.swimming=swimming;
+    const speed=(run?5.15:2.05)*(swimming?.42:1);
     const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
     const r=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));
     const move=new THREE.Vector3().addScaledVector(f,-inputY).addScaledVector(r,inputX);
@@ -5197,7 +5269,8 @@ function updatePlayer(dt,now){
         if(player.insideShop<0&&!player.station){if(wet&&player.runAmount>.35)puff(new THREE.Vector3(player.pos.x,player.pos.y+.05,player.pos.z),0xcfe6f2,2,.85);else if(!wet&&player.runAmount>.55)puff(new THREE.Vector3(player.pos.x,player.pos.y+.06,player.pos.z),0xb8b0a0,2,.7);}
       }
     }else{bob=lerp(bob,Math.round(bob/Math.PI)*Math.PI,dt*7);player.turnLean=lerp(player.turnLean,0,1-Math.exp(-7*dt));}
-    const gy=player.insideShop>=0?shopFloorY(shops[player.insideShop],player.pos,player.pos.y):player.insideHome?home.interior.y:groundHeight(player.pos,player.pos.y,player.elevated);
+    const gy=player.insideShop>=0?shopFloorY(shops[player.insideShop],player.pos,player.pos.y):player.insideHome?home.interior.y:swimming?-.62:groundHeight(player.pos,player.pos.y,player.elevated);
+    if(swimming&&player.vel.length()>0.6&&Math.random()<dt*7){ripple(player.pos.x,-.34,player.pos.z);puff(new THREE.Vector3(player.pos.x,-.25,player.pos.z),0xd7e8f2,2,1.0);}
     if(player.pos.y>gy+.02||!player.onGround){
       player.vy-=18*dt;player.pos.y+=player.vy*dt;
       if(player.pos.y<=gy){player.pos.y=gy;player.landDip=clamp(-player.vy/22,0,.32);player.vy=0;player.onGround=true;player.elevated=gy>4;noiseBurst(.07,.06,420);}
@@ -5251,7 +5324,7 @@ function updatePlayer(dt,now){
         }
       }
     }else{
-      resolveCollisions(player.pos,.65,player.elevated&&onExpressway(player.pos.x,player.pos.z));
+      resolveCollisions(player.pos,.65,player.elevated&&onExpressway(player.pos.x,player.pos.z),true);
       for(const car of cars){
         const d=car.group.position.distanceTo(player.pos);
         if(d<2.3&&Math.abs(car.group.position.y-player.pos.y)<2){
@@ -5441,6 +5514,12 @@ function updatePlayer(dt,now){
     setIndicators(car,Math.abs(steer)>.45?Math.sign(steer):0,hand&&Math.abs(car.speed)<1,now);
     if(car.steering)car.steering.rotation.z=lerp(car.steering.rotation.z,-steer*1.9,dt*10);
     player.pos.copy(car.group.position);player.elevated=car.elevated;
+    if(Math.abs(car.speed)>9&&!car.elevated){
+      const phase=signalPhase(now),nearX=ROADS.some(r=>Math.abs(car.group.position.x-r)<7),nearZ=ROADS.some(r=>Math.abs(car.group.position.z-r)<7);
+      const headingNS=Math.abs(Math.sin(car.angle))<.5;
+      if(nearX&&nearZ&&((headingNS&&phase.ns==='red')||(!headingNS&&phase.ew==='red')))trafficWarning('信号無視！');
+      else if(Math.abs(car.speed)>40)trafficWarning('速度超過！');
+    }
     playerAvatar.visible=false;gun.visible=false;fist.visible=false;cockpit.visible=player.view==='first';
     if(cockpit.visible){if(cockpitWheel)cockpitWheel.rotation.z=-steer*2.1;if(cockpitNeedle)cockpitNeedle.rotation.z=lerp(.85,-.85,clamp(Math.abs(car.speed)/58,0,1));cockpit.position.y=Math.sin(car.bounce)*.006*clamp(Math.abs(car.speed)/24,0,1);}
     const behindYaw=car.angle+Math.PI;
@@ -5491,7 +5570,7 @@ function updatePlayer(dt,now){
     if(player.seenByPolice)player.escapeTimer=0;
     else{
       player.escapeTimer+=dt;
-      if(player.escapeTimer>13){
+      if(player.escapeTimer>6+player.wanted*2.5){
         player.wanted--;player.escapeTimer=0;player.lastCrime=now;
         message(player.wanted?'警察をまきつつある':'手配が解除された');if(player.wanted===0)clearPolice();
       }
@@ -5504,8 +5583,8 @@ function updateTraffic(dt){
   trafficTick++;
   for(let carIndex=0;carIndex<cars.length;carIndex++){
     const car=cars[carIndex];
-    const farCar=car.group.position.distanceToSquared(player.pos)>22500; // >150m
-    if(farCar&&car.ai&&!car.police&&(trafficTick+carIndex)%3!==0){car.group.position.x+=Math.sin(car.moveAngle??car.angle)*car.speed*dt*3;car.group.position.z+=Math.cos(car.moveAngle??car.angle)*car.speed*dt*3;continue;}
+    const farCar=car.group.position.distanceToSquared(player.pos)>14400; // >120m
+    if(farCar&&car.ai&&!car.police&&(trafficTick+carIndex)%4!==0){car.group.position.x+=Math.sin(car.moveAngle??car.angle)*car.speed*dt*4;car.group.position.z+=Math.cos(car.moveAngle??car.angle)*car.speed*dt*4;continue;}
     if(car===player.car||car.police||car.dead)continue;
     if(!car.ai){car.speed=lerp(car.speed,0,dt*2);continue;}
 let targetSpeed=(car.cruise||(car.cruise=rand(8.6,12.4)))*(worldState.rainAmount>.35?.78:worldState.wetness>.55?.90:1)*(worldState.hour<6||worldState.hour>18?.9:1);
@@ -5594,20 +5673,20 @@ function updatePolice(dt,now){
     const slotAngle=car.slotAngle;
     const ringRadius=player.mode==='drive'?(playerSpeed>16?27:15):11.5;
     const slot=player.pos.clone().add(new THREE.Vector3(Math.sin(slotAngle)*ringRadius,0,Math.cos(slotAngle)*ringRadius));
-    const intercept=player.pos.clone().addScaledVector(playerVel,clamp(dist/58,0,1.05));
+    const intercept=player.pos.clone().addScaledVector(playerVel,clamp(dist/80,0,.7));
     const target=dist>46?intercept:slot;
     const toT=target.clone().sub(p);toT.y=0;
     const ahead=p.clone().add(new THREE.Vector3(Math.sin(car.angle),0,Math.cos(car.angle)).multiplyScalar(9));
     let avoid=0;for(const c of colliders){if(ahead.x>c.minX-1&&ahead.x<c.maxX+1&&ahead.z>c.minZ-1&&ahead.z<c.maxZ+1){avoid=(p.x<(c.minX+c.maxX)/2?-1:1)*.85;break;}}
     const desired=Math.atan2(toT.x,toT.z)+avoid;
     let diff=desired-car.angle;while(diff>Math.PI)diff-=Math.PI*2;while(diff<-Math.PI)diff+=Math.PI*2;
-    car.angle+=clamp(diff,-(player.wanted>=4?2.0:1.65)*dt,(player.wanted>=4?2.0:1.65)*dt);
+    car.angle+=clamp(diff,-(player.wanted>=4?1.55:1.25)*dt,(player.wanted>=4?1.55:1.25)*dt);
     const moved=p.distanceTo(car.lastPos);car.lastPos.copy(p);
     if(dist>15&&moved<dt*1.1&&Math.abs(car.speed)>5)car.stuck+=dt;else car.stuck=Math.max(0,car.stuck-dt*2);
     if(car.stuck>.8){car.reverseT=.7;car.stuck=0;}
     car.reverseT=Math.max(0,(car.reverseT||0)-dt);
     const weatherFactor=worldState.rainAmount>.35?.88:worldState.wetness>.55?.94:1;
-    let maxSpeed=sheltered?5:((player.mode==='drive'?30:16)+player.wanted*1.1)*weatherFactor;
+    let maxSpeed=sheltered?4:((player.mode==='drive'?23:12.5)+player.wanted*.8)*weatherFactor;
     if(dist<22)maxSpeed=Math.min(maxSpeed,player.mode==='drive'?Math.max(7,playerSpeed+4):8.5);
     if(dist<10)maxSpeed=Math.min(maxSpeed,player.mode==='drive'?Math.max(3.5,playerSpeed+1.5):3.2);
     if(dist<6&&player.mode!=='drive')maxSpeed=Math.min(maxSpeed,1.4);
@@ -5661,14 +5740,14 @@ function updatePolice(dt,now){
     const rawSlotAngle=baseAngle+(slotIndex-(alive.length-1)/2)*.92;
     officer.slotAngle=officer.slotAngle===undefined?rawSlotAngle:angleLerp(officer.slotAngle,rawSlotAngle,1-Math.exp(-2.2*dt));
     const slotAngle=officer.slotAngle;
-    const closing=player.wanted>=3||playerSpeed<3.2||dist<15;
+    const closing=player.wanted>=4||playerSpeed<2.6||dist<12;
     const ringRadius=sheltered?13:closing?(player.mode==='drive'?4.6:2.35):6.8;
     const slot=player.pos.clone().add(new THREE.Vector3(Math.sin(slotAngle)*ringRadius,0,Math.cos(slotAngle)*ringRadius));
     const toSlot=slot.clone().sub(g.position);toSlot.y=0;
     const slotDist=toSlot.length();
     let targetSpeed=0;
     if(!sheltered&&slotDist>.35){
-      targetSpeed=slotDist>18?5.15:slotDist>7?4.35:slotDist>2.5?2.7:slotDist>1.1?1.35:.55;
+      targetSpeed=slotDist>18?4.35:slotDist>7?3.7:slotDist>2.5?2.3:slotDist>1.1?1.15:.5;
       if(worldState.rainAmount>.35)targetSpeed*=.92;
     }
     if(officer.stumble>0)targetSpeed*=.25;
@@ -5708,7 +5787,7 @@ function updatePolice(dt,now){
     }
   }
   const nearest=Math.min(nearestCar,nearestOfficer);
-  player.seenByPolice=player.wanted>0&&nearest<92&&!sheltered;
+  player.seenByPolice=player.wanted>0&&nearest<68&&!sheltered;
   // Stage + warnings.
   let stage='none';
   if(player.wanted>0){
@@ -5729,27 +5808,27 @@ function updatePolice(dt,now){
   // cooldown so it escalates in steps rather than instantly maxing out.
   const fleeing=player.policeWarned&&!sheltered&&(
     (player.mode==='walk'&&playerSpeed>3.7)||(player.mode==='bike'&&playerSpeed>7)||(player.mode==='drive'&&playerSpeed>13));
-  if(fleeing&&nearest<58){
+  if(fleeing&&nearest<44){
     player.resistTimer+=dt;
-    if(player.resistTimer>4.5){player.resistTimer=0;noteResistance('警告を無視して逃走した');}
+    if(player.resistTimer>7){player.resistTimer=0;noteResistance('警告を無視して逃走した');}
   }else player.resistTimer=Math.max(0,player.resistTimer-dt*1.6);
   // Arrest progress: officers must actually reach the player. Stopping
   // surrenders; moving away slows or reverses the capture.
-  const captureRange=player.mode==='drive'?5.4:3.35;
-  const inCapture=!sheltered&&player.wanted>0&&(nearestOfficer<captureRange||(nearestOfficer<6.2&&officersNear>=2));
+  const captureRange=player.mode==='drive'?4.4:2.7;
+  const inCapture=!sheltered&&player.wanted>0&&(nearestOfficer<captureRange||(nearestOfficer<5&&officersNear>=3));
   const slowEnough=player.mode==='drive'?playerSpeed<2.6:player.mode==='bike'?playerSpeed<2.2:playerSpeed<1.75;
   const partlySlow=player.mode==='drive'?playerSpeed<5.5:playerSpeed<3.1;
   if(inCapture&&slowEnough){
-    const rate=(.52+Math.min(.34,officersNear*.10)+player.wanted*.035)*(nearestOfficer<2.2?1.18:.88);
+    const rate=(.30+Math.min(.20,officersNear*.06)+player.wanted*.02)*(nearestOfficer<2.2?1.1:.82);
     player.busted+=dt*rate;
     if(player.busted>=1){arrestPlayer();return;}
   }else if(inCapture&&partlySlow){
-    player.busted+=dt*.16;
+    player.busted+=dt*.08;
     if(player.busted>=1){arrestPlayer();return;}
   }else{
-    player.busted=Math.max(0,player.busted-dt*(fleeing?.55:.34));
+    player.busted=Math.max(0,player.busted-dt*(fleeing?.8:.5));
   }
-  const alertText=stage==='arrest'?`逮捕まで ${Math.max(0,(1-player.busted)*2.2).toFixed(1)}秒`:stage==='warn'?(player.mode==='drive'?'車を止めなさい。逃走・抵抗で手配度アップ':'止まりなさい。逃走・抵抗で手配度アップ'):stage==='surround'?'警察車両と警官が包囲している':stage==='pursuit'?'警察が追跡している。視界を切れば逃げ切れる':'';
+  const alertText=stage==='arrest'?`逮捕まで ${Math.max(0,(1-player.busted)*3.4).toFixed(1)}秒`:stage==='warn'?(player.mode==='drive'?'車を止めなさい。逃走・抵抗で手配度アップ':'止まりなさい。逃走・抵抗で手配度アップ'):stage==='surround'?'警察車両と警官が包囲している':stage==='pursuit'?'警察が追跡している。視界を切れば逃げ切れる':'';
   updatePoliceAlert(stage,player.busted,alertText);
   if(player.wanted>0&&nearest<88&&sirenCd<=0){
     sirenCd=.68;const sv=clamp(1-nearest/88,.10,1)*.036;
@@ -5837,7 +5916,7 @@ function updatePeds(dt){
       if(player.mode==='walk'&&pd2>.0001&&pd2<1.1){const d=Math.sqrt(pd2),push=(1.05-d)*dt*2.1;g.position.x+=pdx/d*push;g.position.z+=pdz/d*push;}
     }
     if(Math.abs(g.position.x)>445||Math.abs(g.position.z)>445){ped.dir*=-1;ped.angle+=Math.PI;g.position.x=clamp(g.position.x,-442,442);g.position.z=clamp(g.position.z,-442,442);}
-    if(distSq>28900&&ped.flee<=0){continue;} // simplified far update beyond ~170m (no posing/collision)
+    if(distSq>19600&&ped.flee<=0){continue;} // simplified far update beyond ~140m (no posing/collision)
     resolveCollisions(g.position,.55,false);
     g.rotation.y=angleLerp(g.rotation.y,ped.moveAngle,1-Math.exp(-(ped.flee>0?10:5)*dt));
     g.rotation.x=0;g.rotation.z=0;g.position.y=0;
@@ -5904,7 +5983,9 @@ function updateCarCollisions(dt){
         noiseBurst(.26,.30,600);noiseBurst(.14,.18,1900);shake=Math.min(1,shake+.55);
         car.health-=16;pc.health-=12;damagePlayer(3,'車が大破した。');
         car.speed=(car.speed||0)-pc.speed*.28;car.angle+=rand(-.22,.22);
-        if(car.police)noteResistance('警察車両にぶつけた');else if(Math.random()<.7)addWanted(1);
+        if(car.police){if(player.wanted>0)noteResistance('警察車両にぶつけた');else crimeWanted('policeCar',1,2,10);}
+        else if(Math.abs(pc.speed)>24)crimeWanted('severeCrash',1,2,12);
+        else trafficWarning('接触事故！気をつけて');
         pc.speed*=.45;pc.slip=clamp((pc.slip||0)+rand(-.28,.28),-.65,.65);
         addCombo('衝突！',120);
       }
@@ -6295,10 +6376,10 @@ const heli={amount:0,angle:rand(Math.PI*2),announced:false,soundCd:0,spotTarget:
   Object.assign(heli,{g,rotor,tailRotor,beaconMats,spot,cone});
 }
 function updateHeli(dt,now){
-  const active=started&&!player.dead&&player.wanted>=3;
+  const active=started&&!player.dead&&player.wanted>=4;
   heli.amount=lerp(heli.amount,active?1:0,1-Math.exp(-dt*.45));
   heli.g.visible=heli.amount>.02;
-  if(player.wanted<3)heli.announced=false;
+  if(player.wanted<4)heli.announced=false;
   if(!heli.g.visible){heli.spot.intensity=0;heli.cone.visible=false;return;}
   if(active&&heli.amount>.45&&!heli.announced){heli.announced=true;message('警察ヘリ：下の車両・人物、止まりなさい！',3);beep(620,.16,'square',.05);setTimeout(()=>beep(620,.16,'square',.045),220);}
   heli.angle+=dt*.21;
@@ -6487,11 +6568,11 @@ const parkedBikes=[];
   }
 }
 const cyclists=[];
-for(let i=0;i<7;i++){
+for(let i=0;i<14;i++){
   const bike=makeBicycle();scene.add(bike.g);
   const rig=makeHuman({bag:Math.random()<.4,backpack:Math.random()<.25});
   rig.group.position.set(0,.04,-.16);bike.g.add(rig.group);rig.setDetail(false,true);
-  const vertical=i<5,road=choice(vertical?[-360,-270,-180,-90,0,90,180]:[-270,-180,-90,0,90,180]),dir=Math.random()<.5?1:-1;
+  const vertical=i<9,road=choice(vertical?[-360,-270,-180,-90,0,90,180]:[-270,-180,-90,0,90,180]),dir=Math.random()<.5?1:-1;
   cyclists.push({bike,rig,vertical,road,dir,pos:rand(-400,400),speed:rand(4.0,5.8),phase:rand(10),bellCd:rand(4,14),lateral:0});
 }
 function updateCyclists(dt,now){
@@ -6566,7 +6647,7 @@ function updateEnvironment(dt,now){
   const bot=ENV_C.tmpBot.copy(ENV_C.nightBot).lerp(ENV_C.dayBot,day).lerp(ENV_C.duskBot,dusk*.35);
   skyUniforms.top.value.copy(top);skyUniforms.mid.value.copy(mid);skyUniforms.bot.value.copy(bot);
   scene.background.copy(mid);scene.fog.color.copy(mid);
-  const rainFog=worldState.rainAmount;scene.fog.near=lerp(90,185,day)*(1-cloud*.28)*(1-rainFog*.34);scene.fog.far=Math.min(lerp(380,620,day)*(1-cloud*.32)*(1-rainFog*.42),[620,540,450,380][qualityLevel]);
+  const rainFog=worldState.rainAmount;scene.fog.near=lerp(90,185,day)*(1-cloud*.28)*(1-rainFog*.34);scene.fog.far=Math.min(lerp(380,620,day)*(1-cloud*.32)*(1-rainFog*.42),[600,500,420,350][qualityLevel]);
   hemi.intensity=lerp(.42,1.58,day)*(1-cloud*.24);
   renderer.toneMappingExposure=lerp(.98,1.04,day)*(1-cloud*.06);
   sun.intensity=lerp(.08,3.25,day)*(1-cloud*.62);
@@ -6663,9 +6744,9 @@ function placeName(){
   const ward=districtAt(player.pos.x,player.pos.z).name;
   if(player.mode==='train'&&player.train)return `${ward}・${player.train.line.name}・次は${player.train.nextStation.name}`;
   if(player.station)return `${ward}・${player.station.line.name} ${player.station.name}駅`;
-  if(player.insideHome)return `きたにし区・川沿い住宅街・${home.name} ${home.unit}`;
+  if(player.insideHome)return `此花区・川沿い住宅街・${home.name} ${home.unit}`;
   if(player.insideShop>=0)return `${ward}・${shops[player.insideShop].name}`;
-  if(player.pos.distanceTo(home.entrance)<42)return `きたにし区・川沿い住宅街・${home.name}付近`;
+  if(player.pos.distanceTo(home.entrance)<42)return `此花区・川沿い住宅街・${home.name}付近`;
   const {x,z}=player.pos;
   if(player.elevated){const info=expresswayInfo(x,z);return `${ward}・${info.inner.dist<info.outer.dist?'都心環状高速':'外環状高速'}`;}
   let nearestStation=null,stationDist=95;
@@ -6765,16 +6846,11 @@ function drawFullMap(){
   const min=-500,max=500,scale=S/(max-min)*fullMapView.zoom,px=v=>S/2+(v-fullMapView.cx)*scale,pz=v=>S/2+(v-fullMapView.cz)*scale;
   x.fillStyle='#2c4636';x.fillRect(0,0,S,S);
   // districts
-  const regions=[
-    [DISTRICTS[7],-500,-500,1000,200],[DISTRICTS[8],-500,300,1000,200],
-    [DISTRICTS[5],-500,-300,260,600],[DISTRICTS[6],240,-300,260,600],
-    [DISTRICTS[1],-240,-300,160,220],[DISTRICTS[2],80,-300,160,220],
-    [DISTRICTS[3],-240,80,160,220],[DISTRICTS[4],80,80,160,220],
-    [DISTRICTS[0],-80,-80,160,160]];
-  for(const [d,rx,rz,rw,rh] of regions){x.fillStyle=d.accent+'33';x.fillRect(px(rx),pz(rz),rw*scale,rh*scale);
-    x.strokeStyle='rgba(255,255,255,.28)';x.lineWidth=2;x.strokeRect(px(rx),pz(rz),rw*scale,rh*scale);
-    x.fillStyle='rgba(255,255,255,.92)';x.font='900 25px sans-serif';x.textAlign='center';
-    x.fillText(d.name,px(rx+rw/2),pz(rz+34));}
+  const regions=DISTRICTS.map(d=>[d,...d.rect]);
+  for(const [d,rx,rz,rw,rh] of regions){x.fillStyle=d.accent+'2e';x.fillRect(px(rx),pz(rz),rw*scale,rh*scale);
+    x.strokeStyle='rgba(255,255,255,.22)';x.lineWidth=1.6;x.strokeRect(px(rx),pz(rz),rw*scale,rh*scale);
+    if(rw*scale>64&&rh*scale>34){x.fillStyle='rgba(255,255,255,.92)';x.font='900 21px sans-serif';x.textAlign='center';
+    x.fillText(d.name,px(rx+rw/2),pz(rz+28));}}
   // water
   x.fillStyle='rgba(62,145,205,.95)';
   x.fillRect(0,0,px(GEO.bayX),S);x.fillRect(0,pz(GEO.yodo.min),S,(GEO.yodo.max-GEO.yodo.min)*scale);
@@ -6886,19 +6962,28 @@ function updateCompass(){
   marker.style.opacity=Math.abs(rel)>2.4?.35:1;
 }
 const clock=new THREE.Clock();let qualityTimer=0,qualityFrames=0,cullTimer=0;
+const _errSeen=new Set();
+function safe(name,fn){try{fn();}catch(err){if(!_errSeen.has(name)){_errSeen.add(name);console.warn('[safe]',name,err);}}}
 function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),.05),now=performance.now()/1000;
+  if(![player.pos.x,player.pos.y,player.pos.z].every(Number.isFinite)){player.pos.copy(home.entrance);player.vel.set(0,0,0);}
   if(started&&!player.dead){
-    updateTrains(dt,now);updatePlayer(dt,now);updateTraffic(dt);updatePolice(dt,now);updateHeli(dt,now);updatePeds(dt);
+    safe('trains',()=>updateTrains(dt,now));safe('player',()=>updatePlayer(dt,now));
+    safe('traffic',()=>updateTraffic(dt));safe('police',()=>updatePolice(dt,now));
+    safe('heli',()=>updateHeli(dt,now));safe('peds',()=>updatePeds(dt));
     ambientTick++;const adt=dt*2;
-    if(ambientTick%2===0){updateCats(adt,now);updateDogs(adt,now);updatePigeons(adt,now);updateBoats(adt,now);}
-    else{updateFishermen(adt,now);updateCyclists(adt,now);updateFoodStalls(adt,now);}
-    updateVictims(dt,now);updateBreakables(dt);updateCarCollisions(dt);updateMission(dt);
+    if(ambientTick%2===0){safe('cats',()=>updateCats(adt,now));safe('dogs',()=>updateDogs(adt,now));safe('pigeons',()=>updatePigeons(adt,now));safe('boats',()=>updateBoats(adt,now));}
+    else{safe('fishermen',()=>updateFishermen(adt,now));safe('cyclists',()=>updateCyclists(adt,now));safe('stalls',()=>updateFoodStalls(adt,now));}
+    safe('victims',()=>updateVictims(dt,now));safe('breakables',()=>updateBreakables(dt));
+    safe('carCollisions',()=>updateCarCollisions(dt));safe('mission',()=>updateMission(dt));
   }else{
-    // Slow menu orbit
     const t=now*.045;camera.position.set(Math.sin(t)*95,42,Math.cos(t)*95+35);camera.lookAt(0,18,0);gun.visible=false;playerAvatar.visible=false;
-    updateTrains(dt,now);updateTraffic(dt);updateHeli(dt,now);updatePeds(dt);updateCats(dt,now);updateDogs(dt,now);updatePigeons(dt,now);updateBoats(dt,now);updateFishermen(dt,now);updateCyclists(dt,now);updateFoodStalls(dt,now);updateVictims(dt,now);updateBreakables(dt);
+    safe('trains',()=>updateTrains(dt,now));safe('traffic',()=>updateTraffic(dt));safe('heli',()=>updateHeli(dt,now));
+    safe('peds',()=>updatePeds(dt));safe('cats',()=>updateCats(dt,now));safe('dogs',()=>updateDogs(dt,now));
+    safe('pigeons',()=>updatePigeons(dt,now));safe('boats',()=>updateBoats(dt,now));
+    safe('fishermen',()=>updateFishermen(dt,now));safe('cyclists',()=>updateCyclists(dt,now));
+    safe('stalls',()=>updateFoodStalls(dt,now));safe('victims',()=>updateVictims(dt,now));safe('breakables',()=>updateBreakables(dt));
   }
   if(messageTimer>0){messageTimer-=dt;if(messageTimer<=0)$('message').style.opacity=0;}
   for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.life-=dt;
@@ -6907,23 +6992,24 @@ function animate(){
     if(e.baseScale){const k=e.baseScale*clamp(e.life/e.maxLife,0,1);e.obj.scale.set(k,k,k);}
     else if(e.obj.material&&e.obj.material.transparent)e.obj.material.opacity=e.baseOpacity!==undefined?e.baseOpacity*clamp(e.life/e.maxLife,0,1):Math.max(0,e.life*1.6);
     if(e.life<=0){e.obj.parent?.remove(e.obj);if(e.disposeGeo)e.obj.geometry.dispose();if(e.disposeMat)e.obj.material.dispose();effects.splice(i,1);}}
-  updateProjectiles(dt);updateFirePatches(dt);
-  ferris.rotation.z+=dt*.12;updateSignals(dt,now);updateEnvironment(dt,now);updateShopDoors(dt,now);updateHomeDoors(dt);
+  safe('projectiles',()=>updateProjectiles(dt));safe('fire',()=>updateFirePatches(dt));
+  if(ferris)ferris.rotation.z+=dt*.12;safe('signals',()=>updateSignals(dt,now));safe('env',()=>updateEnvironment(dt,now));safe('shopDoors',()=>updateShopDoors(dt,now));safe('homeDoors',()=>updateHomeDoors(dt));
   if(player.insideShop>=0&&shops[player.insideShop].clerkRig){const cv=shops[player.insideShop].clerkVictim;
     if(cv&&cv.dead)poseHuman(shops[player.insideShop].clerkRig,{phase:0,speed:0,moving:0,fall:cv.fall,idle:0});
     else poseHuman(shops[player.insideShop].clerkRig,{phase:0,speed:0,moving:0,idle:now,aim:.07,crouch:cv&&cv.crouch>0?.72:0,handsUp:cv&&cv.panic>0?1:0,stumble:cv&&cv.stumble>0?clamp(cv.stumble,0,1):0});}
   qualityTimer+=dt;qualityFrames++;
-  if(started&&Math.random()<dt*.2)saveProgress();
-  if(qualityTimer>1.4){
+  if(started&&Math.random()<dt*.2)safe('save',saveProgress);
+  if(qualityTimer>1.1){
     const fps=qualityFrames/qualityTimer;qualityTimer=0;qualityFrames=0;
-    if(fps<50&&qualityLevel<3){qualityLevel++;pixelRatioCap=Math.max(.62,pixelRatioCap-(fps<34?.18:.10));renderer.setPixelRatio(pixelRatioCap);
-      camera.far=qualityLevel>=2?520:600;camera.updateProjectionMatrix();
-      if(qualityLevel>=2)sun.castShadow=false;
-      rainGeo.setDrawRange(0,Math.floor(rainCount*[1,.72,.48,.30][qualityLevel]));}
-    else if(fps>59&&qualityLevel>(innerWidth<900?1:0)){qualityLevel--;pixelRatioCap=Math.min(pixelRatioMax,pixelRatioCap+.05);renderer.setPixelRatio(pixelRatioCap);
-      camera.far=qualityLevel>=2?520:qualityLevel===1?600:680;camera.updateProjectionMatrix();
+    if(fps<52&&qualityLevel<3){qualityLevel++;pixelRatioCap=Math.max(.5,pixelRatioCap-(fps<30?.22:fps<42?.15:.09));renderer.setPixelRatio(pixelRatioCap);
+      camera.far=[680,560,460,380][qualityLevel];camera.updateProjectionMatrix();
       sun.castShadow=qualityLevel<2;
-      rainGeo.setDrawRange(0,Math.floor(rainCount*[1,.72,.48,.30][qualityLevel]));}
+      if(qualityLevel>=1){sun.shadow.camera.left=-44;sun.shadow.camera.right=44;sun.shadow.camera.top=44;sun.shadow.camera.bottom=-44;sun.shadow.camera.updateProjectionMatrix();}
+      rainGeo.setDrawRange(0,Math.floor(rainCount*[1,.65,.4,.22][qualityLevel]));}
+    else if(fps>59&&qualityLevel>(innerWidth<900?1:0)){qualityLevel--;pixelRatioCap=Math.min(pixelRatioMax,pixelRatioCap+.04);renderer.setPixelRatio(pixelRatioCap);
+      camera.far=[680,560,460,380][qualityLevel];camera.updateProjectionMatrix();
+      sun.castShadow=qualityLevel<2;
+      rainGeo.setDrawRange(0,Math.floor(rainCount*[1,.65,.4,.22][qualityLevel]));}
   }
   cullTimer-=dt;
   if(cullTimer<=0){cullTimer=.8;const cullScale=[1,.72,.50,.36][qualityLevel];
@@ -6932,7 +7018,7 @@ function animate(){
     for(const pg of pigeons)pg.g.visible=pg.g.position.distanceToSquared(player.pos)<25600||pg.state==='fly';
     for(const pb of parkedBikes)pb.visible=pb===player.bike?.g||pb.position.distanceToSquared(player.pos)<12100;
     for(const dog of dogs)dog.g.visible=dog.g.position.distanceToSquared(player.pos)<32400*cullScale;
-    for(const cy of cyclists)cy.g.visible=cy.g.position.distanceToSquared(player.pos)<48400*cullScale;
+    for(const cy of cyclists)if(cy.bike?.g)cy.bike.g.visible=cy.bike.g.position.distanceToSquared(player.pos)<48400*cullScale;
     for(const f of fishermen)f.g.visible=f.g.position.distanceToSquared(player.pos)<48400*cullScale;
     for(const car of cars){
       const d2=car.group.position.distanceToSquared(player.pos);
@@ -6941,8 +7027,8 @@ function animate(){
     }
   }
   if(window.__water)window.__water.material.map.offset.y=(now*.012)%1;
-  updateHUD(dt);updateCompass();
-  renderer.render(scene,camera);
+  safe('hud',()=>updateHUD(dt));safe('compass',()=>updateCompass());
+  safe('render',()=>renderer.render(scene,camera));
 }
 if(!restoreSavedPosition()){
   player.insideHome=true;player.pos.copy(home.startPos);player.yaw=Math.PI/2;player.faceAngle=-Math.PI/2;player.pitch=-.06;
