@@ -69,18 +69,37 @@ function canvasTex(w,h,draw,rx=1,ry=1){
   t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
 }
 function noise(ctx,w,h,n,alpha){for(let i=0;i<n;i++){ctx.fillStyle=`rgba(${srand(255)|0},${srand(255)|0},${srand(255)|0},${alpha})`;ctx.fillRect(srand(w),srand(h),srand(1,3),srand(1,3));}}
-const asphaltTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#33373c';x.fillRect(0,0,w,h);noise(x,w,h,5200,.010);noise(x,w,h,2600,.006);
-  for(let i=0;i<26;i++){x.fillStyle=`rgba(${18+srand(35)|0},${20+srand(35)|0},${22+srand(35)|0},${srand(.05,.15)})`;x.beginPath();x.ellipse(srand(w),srand(h),srand(18,95),srand(8,42),srand(3),0,7);x.fill();}
-  x.strokeStyle='rgba(12,13,15,.10)';x.lineWidth=1.2;for(let i=0;i<6;i++){x.beginPath();let px=srand(w),py=srand(h);x.moveTo(px,py);for(let j=0;j<5;j++){px+=srand(-38,38);py+=srand(12,52);x.lineTo(px,py);}x.stroke();}
-  // No baked lane markings: repeated painted lines alias/shimmer and look like flowing.
-  for(let i=0;i<10;i++){x.fillStyle=`rgba(210,214,218,${srand(.002,.005)})`;x.fillRect(srand(w),srand(h),1.4,1.4);}},2,80);
-const groundTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#8f8b7e';x.fillRect(0,0,w,h);noise(x,w,h,560,.004);
-  for(let i=0;i<8;i++)for(let j=0;j<8;j++){x.fillStyle=`rgba(${115+srand(45)|0},${112+srand(42)|0},${98+srand(35)|0},.28)`;x.fillRect(i*64+2,j*64+2,60,60);}
-  x.strokeStyle='rgba(62,63,58,.34)';x.lineWidth=2;for(let i=0;i<=8;i++){x.beginPath();x.moveTo(i*64,0);x.lineTo(i*64,h);x.stroke();x.beginPath();x.moveTo(0,i*64);x.lineTo(w,i*64);x.stroke();}
-  for(let i=0;i<20;i++){x.fillStyle=`rgba(${96+srand(38)|0},${94+srand(34)|0},${82+srand(28)|0},.16)`;x.beginPath();x.ellipse(srand(w),srand(h),srand(34,120),srand(18,64),srand(3),0,7);x.fill();}
-  x.fillStyle='rgba(55,58,55,.28)';for(let i=0;i<20;i++)x.fillRect(srand(w),srand(h),srand(8,55),srand(2,7));},90,90);
-const concreteTex=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#a9aaa4';x.fillRect(0,0,w,h);noise(x,w,h,900,.018);
-  x.strokeStyle='rgba(80,82,80,.45)';x.strokeRect(2,2,w-4,h-4);},8,8);
+// v62: one shared 1024 asphalt (aggregate, tar seams, patches, oil) reused
+// by every road material; no baked lane markings (they alias/shimmer).
+const asphaltTex=canvasTex(1024,1024,(x,w,h)=>{x.fillStyle='#33373c';x.fillRect(0,0,w,h);
+  for(let i=0;i<34;i++){x.fillStyle=`rgba(${20+srand(38)|0},${22+srand(38)|0},${25+srand(38)|0},${srand(.05,.16)})`;x.beginPath();x.ellipse(srand(w),srand(h),srand(40,210),srand(18,95),srand(3),0,7);x.fill();}
+  for(let i=0;i<9;i++){x.fillStyle=`rgba(16,17,19,${srand(.10,.24)})`;x.beginPath();x.ellipse(srand(w),srand(h),srand(14,60),srand(8,34),srand(3),0,7);x.fill();} // oil / tyre polish
+  for(let i=0;i<26000;i++){const g=38+srand(95)|0;x.fillStyle=`rgba(${g},${g+3},${g+7},${srand(.25,.8)})`;x.fillRect(srand(w),srand(h),srand(1,2.6),srand(1,2.6));} // aggregate stones
+  for(let i=0;i<5200;i++){const g=95+srand(85)|0;x.fillStyle=`rgba(${g},${g+4},${g+8},${srand(.18,.5)})`;x.fillRect(srand(w),srand(h),1.3,1.3);} // pale grit catching light
+  x.strokeStyle='rgba(10,11,13,.34)';for(let i=0;i<7;i++){x.lineWidth=srand(2.5,5);x.beginPath();let px=srand(w),py=0;x.moveTo(px,py);while(py<h){py+=srand(60,150);px+=srand(-26,26);x.lineTo(px,py);}x.stroke();} // tar seams
+  x.strokeStyle='rgba(12,13,15,.20)';x.lineWidth=1.4;for(let i=0;i<12;i++){x.beginPath();let px=srand(w),py=srand(h);x.moveTo(px,py);for(let j=0;j<6;j++){px+=srand(-70,70);py+=srand(20,95);x.lineTo(px,py);}x.stroke();} // cracks
+  for(let i=0;i<5;i++){x.fillStyle=`rgba(24,26,29,${srand(.16,.30)})`;const px=srand(w*.8),py=srand(h*.8);x.fillRect(px,py,srand(90,260),srand(70,200));x.strokeStyle='rgba(8,9,10,.4)';x.strokeRect(px,py,90,70);} // repair patches
+  },2,80);
+const groundTex=canvasTex(1024,1024,(x,w,h)=>{x.fillStyle='#8f8b7e';x.fillRect(0,0,w,h);
+  for(let i=0;i<8;i++)for(let j=0;j<8;j++){const px=i*128,py=j*128;
+    x.fillStyle=`rgba(${112+srand(48)|0},${109+srand(45)|0},${95+srand(38)|0},.34)`;x.fillRect(px+3,py+3,122,122);
+    x.fillStyle='rgba(255,252,240,.20)';x.fillRect(px+3,py+3,122,4);x.fillRect(px+3,py+3,4,122); // bevel light
+    x.fillStyle='rgba(40,42,38,.26)';x.fillRect(px+3,py+121,122,4);x.fillRect(px+121,py+3,4,122);} // bevel shade
+  x.strokeStyle='rgba(56,57,52,.46)';x.lineWidth=3;for(let i=0;i<=8;i++){x.beginPath();x.moveTo(i*128,0);x.lineTo(i*128,h);x.stroke();x.beginPath();x.moveTo(0,i*128);x.lineTo(w,i*128);x.stroke();}
+  for(let i=0;i<9000;i++){const g=80+srand(90)|0;x.fillStyle=`rgba(${g},${g-2},${g-14},${srand(.15,.45)})`;x.fillRect(srand(w),srand(h),srand(1,2.4),srand(1,2.4));}
+  for(let i=0;i<30;i++){x.fillStyle=`rgba(${92+srand(40)|0},${90+srand(36)|0},${78+srand(30)|0},.15)`;x.beginPath();x.ellipse(srand(w),srand(h),srand(60,230),srand(30,120),srand(3),0,7);x.fill();}
+  for(let i=0;i<26;i++){x.fillStyle=`rgba(52,66,44,${srand(.10,.26)})`;x.beginPath();x.ellipse(srand(w),srand(h),srand(6,30),srand(4,16),srand(3),0,7);x.fill();} // moss in joints
+  x.fillStyle='rgba(55,58,55,.24)';for(let i=0;i<26;i++)x.fillRect(srand(w),srand(h),srand(12,95),srand(2,8));
+  x.strokeStyle='rgba(60,61,56,.30)';x.lineWidth=1.6;for(let i=0;i<9;i++){x.beginPath();let px=srand(w),py=srand(h);x.moveTo(px,py);for(let j=0;j<4;j++){px+=srand(-90,90);py+=srand(-40,90);x.lineTo(px,py);}x.stroke();}},90,90);
+const concreteTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#a9aaa4';x.fillRect(0,0,w,h);
+  for(let i=0;i<26;i++){x.fillStyle=`rgba(${130+srand(45)|0},${131+srand(42)|0},${122+srand(36)|0},.18)`;x.beginPath();x.ellipse(srand(w),srand(h),srand(40,170),srand(24,90),srand(3),0,7);x.fill();}
+  for(let i=0;i<12000;i++){const g=105+srand(95)|0;x.fillStyle=`rgba(${g},${g+1},${g-4},${srand(.15,.42)})`;x.fillRect(srand(w),srand(h),srand(1,2.2),srand(1,2.2));}
+  x.strokeStyle='rgba(78,80,78,.5)';x.lineWidth=3;x.strokeRect(3,3,w-6,h-6);
+  x.beginPath();x.moveTo(w/2,0);x.lineTo(w/2,h);x.moveTo(0,h/2);x.lineTo(w,h/2);x.stroke(); // formwork panel seams
+  for(const px of[w*.25,w*.75])for(const py of[h*.25,h*.75]){x.fillStyle='rgba(70,72,70,.55)';x.beginPath();x.arc(px,py,7,0,7);x.fill();x.fillStyle='rgba(255,255,255,.28)';x.beginPath();x.arc(px-2,py-2,3,0,7);x.fill();} // form-tie holes
+  for(let i=0;i<18;i++){const sx=srand(w),sg=x.createLinearGradient(sx,0,sx,h);sg.addColorStop(0,'rgba(66,68,64,0)');sg.addColorStop(1,`rgba(66,68,64,${srand(.10,.30)})`);x.fillStyle=sg;x.fillRect(sx,srand(h*.3),srand(3,12),h);} // rain streaks
+  for(let i=0;i<7;i++){x.fillStyle=`rgba(122,84,58,${srand(.10,.24)})`;x.beginPath();x.ellipse(srand(w),srand(h),srand(5,22),srand(10,44),0,0,7);x.fill();} // rust weep
+  },8,8);
 const waterTex=canvasTex(256,256,(x,w,h)=>{const g=x.createLinearGradient(0,0,w,h);g.addColorStop(0,'#245d6e');g.addColorStop(.5,'#356f7d');g.addColorStop(1,'#1d4f63');x.fillStyle=g;x.fillRect(0,0,w,h);
   x.strokeStyle='rgba(255,255,255,.28)';for(let i=0;i<55;i++){x.beginPath();const y=srand(h);x.moveTo(srand(w),y);x.lineTo(srand(w),y+srand(-4,4));x.stroke();}},3,40);
 function buildingTex(base,windowColor,style='mansion'){
@@ -105,10 +124,14 @@ function buildingTex(base,windowColor,style='mansion'){
       x.strokeStyle='rgba(225,232,235,.5)';x.strokeRect(fx,fy,52,48);x.beginPath();x.moveTo(fx+26,fy);x.lineTo(fx+26,fy+48);x.stroke();
       if(srand()<.42){x.fillStyle='rgba(52,56,60,.82)';x.fillRect(fx-7,fy+52,66,9);x.strokeStyle='rgba(20,22,25,.65)';for(let bx=fx-4;bx<fx+58;bx+=9){x.beginPath();x.moveTo(bx,fy+52);x.lineTo(bx,fy+66);x.stroke();}}
       if(srand()<.3){x.fillStyle='#c8cbc8';x.fillRect(fx+34,fy+54,22,18);x.strokeStyle='#777';x.strokeRect(fx+34,fy+54,22,18);}
+      if(srand()<.34){const sg=x.createLinearGradient(fx,fy+48,fx,fy+96);sg.addColorStop(0,`rgba(105,74,52,${srand(.14,.30)})`);sg.addColorStop(1,'rgba(105,74,52,0)');x.fillStyle=sg;x.fillRect(fx+srand(4,40),fy+48,srand(3,8),48);} // rust / rain streak under sill
+      x.fillStyle='rgba(30,32,34,.30)';x.fillRect(fx-5,fy+48,62,4); // sill shadow
     }}
     // ground-floor glass, shutters and grime
     x.fillStyle='rgba(24,38,50,.92)';x.fillRect(18,h-132,w-36,104);
-    for(let fx=30;fx<w-70;fx+=82){const g=x.createLinearGradient(fx,h-132,fx+66,h-28);g.addColorStop(0,'rgba(190,225,242,.72)');g.addColorStop(.35,'rgba(45,78,99,.9)');g.addColorStop(1,'rgba(12,24,34,.96)');x.fillStyle=g;x.fillRect(fx,h-124,66,88);x.strokeStyle='rgba(230,235,238,.55)';x.strokeRect(fx,h-124,66,88);}
+    for(let fx=30;fx<w-70;fx+=82){const g=x.createLinearGradient(fx,h-132,fx+66,h-28);g.addColorStop(0,'rgba(190,225,242,.72)');g.addColorStop(.35,'rgba(45,78,99,.9)');g.addColorStop(1,'rgba(12,24,34,.96)');x.fillStyle=g;x.fillRect(fx,h-124,66,88);x.strokeStyle='rgba(230,235,238,.55)';x.strokeRect(fx,h-124,66,88);
+      if(srand()<.4){x.fillStyle='rgba(150,154,156,.85)';x.fillRect(fx+3,h-121,60,82);x.strokeStyle='rgba(90,94,96,.6)';for(let sy=h-114;sy<h-42;sy+=7){x.beginPath();x.moveTo(fx+3,sy);x.lineTo(fx+63,sy);x.stroke();}} // closed shutter slats
+      else{x.fillStyle=`rgba(255,244,214,${srand(.10,.30)})`;x.fillRect(fx+4,h-120,58,26);x.fillStyle='rgba(20,30,40,.35)';for(let px=fx+8;px<fx+58;px+=11)x.fillRect(px,h-86,8,srand(18,42));}} // lit interior + goods silhouettes
     for(let i=0;i<26;i++){const sx=srand(w);const sg=x.createLinearGradient(sx,0,sx,h);sg.addColorStop(0,'rgba(45,48,45,0)');sg.addColorStop(1,`rgba(45,48,45,${srand(.08,.28)})`);x.fillStyle=sg;x.fillRect(sx,srand(h*.35),srand(3,13),h);}
     x.fillStyle='rgba(255,255,255,.16)';x.fillRect(0,0,w,10);x.fillStyle='rgba(0,0,0,.24)';x.fillRect(0,h-14,w,14);
     const grime=x.createLinearGradient(0,h-180,0,h);grime.addColorStop(0,'rgba(0,0,0,0)');grime.addColorStop(1,'rgba(0,0,0,.42)');x.fillStyle=grime;x.fillRect(0,h-180,w,180);
@@ -131,7 +154,7 @@ function buildingFaceMat(index,width,height){
   const key=`${index}:${rx}:${ry}`;
   if(buildingFaceCache.has(key))return buildingFaceCache.get(key);
   const base=buildingMats[index],tex=base.map.clone();
-  tex.repeat.set(rx,ry);tex.needsUpdate=true;
+  tex.repeat.set(rx,ry);tex.offset.set(((index*37+rx*13+ry*7)%10)/10*.6,0);tex.needsUpdate=true; // v62: shift facade phase per size class
   const mat=base.clone();mat.map=tex;mat.bumpMap=tex;mat.emissiveMap=tex;mat.bumpScale=.003;
   buildingFaceCache.set(key,mat);buildingMats.push(mat);return mat;
 }
@@ -154,7 +177,7 @@ const darkMat=new THREE.MeshStandardMaterial({color:0x20242a,roughness:.65,metal
 const glassMat=new THREE.MeshPhysicalMaterial({color:0x141b20,roughness:.09,metalness:.05,clearcoat:.6,clearcoatRoughness:.16,transparent:true,opacity:.90,envMapIntensity:.72});
 const whiteMat=new THREE.MeshStandardMaterial({color:0xf4f4ef,roughness:.55});
 
-const WORLD=480, EXP_H=15.4, // v61: expressway deck well above rail platforms (~8.5m) and bus shelters
+const WORLD=560, EXP_H=15.4, // v62: wider outer belt; deck well above rail platforms (~8.5m) and bus shelters
  ROADS=[-360,-270,-180,-90,0,90,180,270,360];
 // Simplified Osaka geography traced from OpenStreetMap (© OpenStreetMap
 // contributors, ODbL): 24 wards, suji (N-S) / toori (E-W) avenues, rivers,
@@ -362,6 +385,9 @@ function footprintClear(x,z,w,d,pad=0){
     if(maxX>r-11.5&&minX<r+11.5)return false;
     if(maxZ>r-11.5&&minZ<r+11.5)return false;
   }
+  if(maxX>450-11.5&&minX<450+11.5&&maxZ>-462&&minZ<462)return false; // v62 outer ring road (east)
+  if(maxZ>-450-11.5&&minZ<-450+11.5&&maxX>-372&&minX<462)return false; // outer ring road (north)
+  if(maxZ>450-11.5&&minZ<450+11.5&&maxX>-372&&minX<462)return false; // outer ring road (south)
   if(minX<GEO.bayX)return false; // Osaka Bay
   if(maxZ>GEO.yodo.min&&minZ<GEO.yodo.max)return false; // Yodo River
   if(maxZ>GEO.yamato.min&&minZ<GEO.yamato.max)return false; // Yamato River
@@ -452,7 +478,7 @@ function segmentRail(a,b,offset,y,mat=steelMat,parent=scene){
   return segmentStrip([a[0]+nx*offset,a[1]+nz*offset],[b[0]+nx*offset,b[1]+nz*offset],.32,y,mat,parent,.55);
 }
 {
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(1260,1260),groundMat);
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(1560,1560),groundMat);
   ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);markShootable(ground,'ground');
   const waterMat=new THREE.MeshPhysicalMaterial({map:waterTex,roughness:.14,metalness:.08,clearcoat:.65,clearcoatRoughness:.18,transparent:true,opacity:.96,envMapIntensity:1.15});
   window.__waterMat=waterMat;
@@ -461,20 +487,20 @@ function segmentRail(a,b,offset,y,mat=steelMat,parent=scene){
     m.rotation.x=-Math.PI/2;m.position.set(x,-.42,z);m.receiveShadow=true;scene.add(m);markShootable(m,'water');return m;
   };
   // Osaka Bay (west), Yodo River (north), Yamato River (south), eastern canal.
-  window.__water=addWater(300,1180,GEO.bayX-150,0);
-  addWater(1180,GEO.yodo.max-GEO.yodo.min,0,GEO.yodo.center);
-  addWater(1180,GEO.yamato.max-GEO.yamato.min,0,GEO.yamato.center);
-  addWater(GEO.canal.max-GEO.canal.min,1180,GEO.canal.center,0);
+  window.__water=addWater(340,1420,GEO.bayX-170,0);
+  addWater(1420,GEO.yodo.max-GEO.yodo.min,0,GEO.yodo.center);
+  addWater(1420,GEO.yamato.max-GEO.yamato.min,0,GEO.yamato.center);
+  addWater(GEO.canal.max-GEO.canal.min,1420,GEO.canal.center,0);
   addWater(GEO.doton.maxX-GEO.doton.minX,GEO.doton.maxZ-GEO.doton.minZ,0,GEO.doton.center);
   // Levees / banks / quay
   const leveeMat=new THREE.MeshStandardMaterial({color:0x7d9a62,roughness:1});
-  box(1180,.75,7,leveeMat,0,.18,GEO.yodo.min-3,scene,false);
-  box(1180,.75,7,leveeMat,0,.18,GEO.yodo.max+3,scene,false);
-  box(1180,.75,7,leveeMat,0,.18,GEO.yamato.min-3,scene,false);
-  box(1180,.75,7,leveeMat,0,.18,GEO.yamato.max+3,scene,false);
-  box(3,1.15,1180,concreteMat,GEO.canal.min-1.5,.22,0,scene,false);
-  box(3,1.15,1180,concreteMat,GEO.canal.max+1.5,.22,0,scene,false);
-  box(16,1.0,1180,concreteMat,GEO.bayX+7,.22,0,scene,false);
+  box(1420,.75,7,leveeMat,0,.18,GEO.yodo.min-3,scene,false);
+  box(1420,.75,7,leveeMat,0,.18,GEO.yodo.max+3,scene,false);
+  box(1420,.75,7,leveeMat,0,.18,GEO.yamato.min-3,scene,false);
+  box(1420,.75,7,leveeMat,0,.18,GEO.yamato.max+3,scene,false);
+  box(3,1.15,1420,concreteMat,GEO.canal.min-1.5,.22,0,scene,false);
+  box(3,1.15,1420,concreteMat,GEO.canal.max+1.5,.22,0,scene,false);
+  box(16,1.0,1420,concreteMat,GEO.bayX+7,.22,0,scene,false);
   // Port piers, warehouses and cranes on the bay side
   const warehouseMat=new THREE.MeshStandardMaterial({color:0x8b98a0,roughness:.82,metalness:.18});
   for(const pz of[-270,-90,90,270]){
@@ -495,13 +521,13 @@ function segmentRail(a,b,offset,y,mat=steelMat,parent=scene){
   }
   // Grid roads. North-south roads become bridges over the two rivers.
   for(const r of ROADS){
-    const v=new THREE.Mesh(new THREE.PlaneGeometry(23,990),roadMat);v.rotation.x=-Math.PI/2;v.position.set(r,.06,0);v.receiveShadow=true;scene.add(v);markShootable(v,'road');
-    const hz=new THREE.Mesh(new THREE.PlaneGeometry(990,23),roadMat);hz.rotation.x=-Math.PI/2;hz.rotation.z=Math.PI/2;hz.position.set(0,.065,r);hz.receiveShadow=true;scene.add(hz);markShootable(hz,'road');
+    const v=new THREE.Mesh(new THREE.PlaneGeometry(23,1210),roadMat);v.rotation.x=-Math.PI/2;v.position.set(r,.06,0);v.receiveShadow=true;scene.add(v);markShootable(v,'road');
+    const hz=new THREE.Mesh(new THREE.PlaneGeometry(1210,23),roadMat);hz.rotation.x=-Math.PI/2;hz.rotation.z=Math.PI/2;hz.position.set(0,.065,r);hz.receiveShadow=true;scene.add(hz);markShootable(hz,'road');
   }
   { // Static lane dashes + edge lines (instanced, world-anchored: no texture flow)
     const dashT=[],edgeT=[];
     for(const r of ROADS){
-      for(let p=-456;p<=456;p+=12){
+      for(let p=-546;p<=546;p+=12){
         if(ROADS.some(c=>Math.abs(p-c)<15))continue; // keep intersections clear
         dashT.push([r,p,0]);dashT.push([p,r,1]);dashT.push([r-5.6,p+6,0]);dashT.push([r+5.6,p+6,0]);dashT.push([p+6,r-5.6,1]);dashT.push([p+6,r+5.6,1]);
       }
@@ -509,7 +535,7 @@ function segmentRail(a,b,offset,y,mat=steelMat,parent=scene){
     }
     const dashMat=new THREE.MeshBasicMaterial({color:0xf2f3ec,transparent:true,opacity:.72,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
     const dashes=new THREE.InstancedMesh(new THREE.PlaneGeometry(.34,4.6),dashMat,dashT.length);
-    const edges=new THREE.InstancedMesh(new THREE.PlaneGeometry(.28,990),dashMat,edgeT.length);
+    const edges=new THREE.InstancedMesh(new THREE.PlaneGeometry(.28,1210),dashMat,edgeT.length);
     const m4=new THREE.Matrix4(),v=new THREE.Vector3(),sc=new THREE.Vector3(1,1,1);
     dashT.forEach((t,i)=>{const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,t[2]?Math.PI/2:0));
       m4.compose(v.set(t[0],.105,t[1]),q,sc);dashes.setMatrixAt(i,m4);});
@@ -522,6 +548,11 @@ function segmentRail(a,b,offset,y,mat=steelMat,parent=scene){
     segmentStrip(road[0],road[1],17,.075,segmentRoadMat,scene,.07);
     segmentRail(road[0],road[1],-8.2,.42);segmentRail(road[0],road[1],8.2,.42);
   }
+  // v62 outer ring roads: east / north / south belt roads at +-450, giving
+  // the widened map real streets to drive (west stays Osaka Bay).
+  segmentStrip([450,-450],[450,450],23,.06,segmentRoadMat,scene,.07);
+  segmentStrip([-360,-450],[450,-450],23,.065,segmentRoadMat,scene,.07);
+  segmentStrip([-360,450],[450,450],23,.065,segmentRoadMat,scene,.07);
   // Bridge decks, parapets and piers
   const bridgeGlow=nightGlowMat(0x38c8ff,.08,2.1),bridgeGlow2=nightGlowMat(0xff5aa8,.06,1.8);
   const bridge=(x,z,w,d)=>{
@@ -792,6 +823,40 @@ function addBuilding(x,z,w,d,h,style=null,lite=false){
     }else{
       addBuilding(cx-17,cz,srand(24,30),srand(38,52),hh(srand(16,58)),district,true);
       addBuilding(cx+17,cz,srand(24,30),srand(38,52),hh(srand(16,58)),district,true);
+    }
+  }
+}
+
+// v62 outer belt: new blocks beyond the old edge (centres +-405) so the
+// widened map is lived-in, not empty. Same guards as the core city:
+// water / rail corridor / radial / expressway / landmark plots are skipped,
+// footprintClear keeps buildings off every road including the ring roads.
+{
+  const outer=[-405,405],core=[];for(let i=0;i<ROADS.length-1;i++)core.push((ROADS[i]+ROADS[i+1])/2);
+  const spots=[];
+  for(const cx of outer)for(const cz of[...core,...outer])spots.push([cx,cz]);
+  for(const cz of outer)for(const cx of core)spots.push([cx,cz]);
+  for(const [cx,cz] of spots){
+    if(isWaterAt(cx,cz)||cx<GEO.bayX+24)continue;
+    if(nearRailCorridor(cx,cz,31))continue;
+    if(RADIAL_ROADS.some(r=>nearestOnPolyline(r,cx,cz).dist<37))continue;
+    if(expresswayInfo(cx,cz).deckDist<31)continue;
+    if(nearLandmark(cx,cz,6))continue;
+    const district=districtAt(cx,cz);
+    const roll=srand();
+    if(roll<.30){ // park with trees (instanced later via parkTreeSpots)
+      box(66,.36,66,new THREE.MeshStandardMaterial({color:0x7da05e,roughness:1}),cx,.18,cz,scene,false);
+      box(66,.40,5,concreteMat,cx,.20,cz,scene,false);box(5,.40,66,concreteMat,cx,.20,cz,scene,false);
+      for(const ox of[-24,-12,12,24])for(const oz of[-24,-12,12,24])if(srand()<.72)parkTreeSpots.push([cx+ox+srand(-3,3),cz+oz+srand(-3,3),'park']);
+    }else if(roll<.45){ // parking
+      box(66,.36,66,new THREE.MeshStandardMaterial({color:0x3d4248,roughness:.97}),cx,.18,cz,scene,false);
+      for(let i=-3;i<=3;i++){parkingLineTransforms.push([cx+i*9,cz-18,0]);parkingLineTransforms.push([cx+i*9,cz+18,0]);}
+    }else{
+      box(66,.36,66,profileGroundMat(district),cx,.18,cz,scene,false);
+      for(const ox of[-17,17])for(const oz of[-17,17]){
+        if(srand()<.18)continue; // breathing room: outer belt stays airier
+        addBuilding(cx+ox,cz+oz,srand(22,28),srand(22,28),Math.max(7,srand(9,30)*district.height),district,true);
+      }
     }
   }
 }
@@ -1496,10 +1561,12 @@ function buildTrackInstances(list,mat,geometry=new THREE.BoxGeometry(1,1,1),shad
   });
   mesh.castShadow=shadow;mesh.receiveShadow=true;mesh.frustumCulled=false;scene.add(mesh);return mesh;
 }
-const ballastTex=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#5b564e';x.fillRect(0,0,w,h);
-  for(let i=0;i<2600;i++){const g=70+srand(70)|0;x.fillStyle=`rgb(${g},${g-4},${g-12})`;
-    x.beginPath();x.ellipse(srand(w),srand(h),srand(2,6),srand(1.5,4),srand(3),0,7);x.fill();}
-  noise(x,w,h,900,.05);},6,6);
+const ballastTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#4e4a43';x.fillRect(0,0,w,h);
+  for(let i=0;i<7200;i++){const g=58+srand(92)|0,px=srand(w),py=srand(h),r=srand(3,10);
+    x.fillStyle=`rgb(${g},${g-4},${g-13})`;x.beginPath();x.ellipse(px,py,r,r*srand(.55,.85),srand(3),0,7);x.fill();
+    x.fillStyle='rgba(255,250,238,.20)';x.beginPath();x.ellipse(px-r*.3,py-r*.3,r*.42,r*.26,srand(3),0,7);x.fill();} // angular stones + top light
+  for(let i=0;i<26;i++){x.fillStyle=`rgba(38,36,32,${srand(.14,.30)})`;x.beginPath();x.ellipse(srand(w),srand(h),srand(24,90),srand(10,36),srand(3),0,7);x.fill();} // oil / grime between tracks
+  noise(x,w,h,2600,.05);},6,6);
 const ballastMat=new THREE.MeshStandardMaterial({map:ballastTex,bumpMap:ballastTex,bumpScale:.02,roughness:1});
 buildTrackInstances(trackInst.deck,ballastMat);
 buildTrackInstances(trackInst.rail,new THREE.MeshStandardMaterial({color:0xd4dbe1,roughness:.16,metalness:.92,envMapIntensity:1.35}));
@@ -2176,8 +2243,10 @@ function setIndicators(car,turn,hazards,now){
   car.indicatorMats.R.color.setHex(on&&(hazards||turn<0)?0xffc21f:0x8a5510);
 }
 function spawnTraffic(){
-  for(let i=0;i<52;i++){
-    const vertical=Math.random()<.5,road=choice(ROADS),dir=Math.random()<.5?1:-1;
+  // v62: 76 moving cars (was 52), weighted to centre arterials; far cars
+  // update every 4th frame and detail meshes hide beyond 45m.
+  for(let i=0;i<76;i++){
+    const vertical=Math.random()<.5,road=i<48?choice(ROADS.filter(r=>Math.abs(r)<=270)):choice(ROADS),dir=Math.random()<.5?1:-1;
     const lane=dir>0?5.2:-5.2;
     let p=rand(-420,420);
     // Keep traffic out of the bay/rivers except on bridge roads.
@@ -2197,7 +2266,10 @@ function spawnTraffic(){
   makeCar(97,-58,0,{ai:false,color:0x7b1fa2,type:'muscle'});makeCar(-97,132,Math.PI,{ai:false,color:0x37474f,type:'pickup'});
   makeCar(187,132,0,{ai:false,color:0xd81b60,type:'convertible'});makeCar(-187,42,Math.PI,{ai:false,color:0x111111,type:'limousine'});
   makeCar(-187,-58,Math.PI,{ai:false,color:0x2e9e5b,type:'bus'});
-  for(const [x,z,a,t] of [[-176,-196,Math.PI/2,'hatch'],[-164,-196,Math.PI/2,'suv'],[16,58,0,'van'],[-16,76,Math.PI,'taxi'],[106,-76,0,'sedan'],[-106,96,Math.PI,'hatch'],[196,58,0,'sports'],[-196,-96,Math.PI,'van']])
+  for(const [x,z,a,t] of [[-176,-196,Math.PI/2,'hatch'],[-164,-196,Math.PI/2,'suv'],[16,58,0,'van'],[-16,76,Math.PI,'taxi'],[106,-76,0,'sedan'],[-106,96,Math.PI,'hatch'],[196,58,0,'sports'],[-196,-96,Math.PI,'van'],
+    [7,-58,0,'taxi'],[-7,132,Math.PI,'sedan'],[97,222,0,'hatch'],[-97,-222,Math.PI,'van'],[187,222,0,'suv'],[-187,222,Math.PI,'sedan'],
+    [277,42,0,'truck'],[-277,132,Math.PI,'hatch'],[42,277,Math.PI/2,'sedan'],[-42,277,-Math.PI/2,'taxi'],[132,-277,Math.PI/2,'van'],
+    [-132,-277,-Math.PI/2,'suv'],[222,97,Math.PI/2,'sports'],[-222,7,-Math.PI/2,'sedan']]) // v62: more parked cars
     makeCar(x,z,a,{ai:false,type:t});
 }
 spawnTraffic();
@@ -3164,14 +3236,17 @@ function randomSidewalkPoint(){
   }
   return [14.5,34];
 }
-// 128 pedestrians: busier centre / landmark / shopping streets, still cheap
-// because only near people get detail meshes, shadows and full posing.
-for(let i=0;i<128;i++){
+// v62: 200 pedestrians (was 128), weighted to the centre, shopping streets,
+// station fronts and landmarks; residential streets stay quieter. Cheap
+// because only near people get detail meshes, shadows and full posing,
+// far people are hidden beyond ~190m and posed every 6th frame.
+for(let i=0;i<200;i++){
   let x,z;
-  if(i<48){const road=choice(ROADS.filter(r=>Math.abs(r)<=180)),side=Math.random()<.5?-14.5:14.5,p=rand(-240,240);
-    if(Math.random()<.5){x=road+side;z=p;}else{x=p;z=road+side;}}
-  else if(i<74){const lm=choice(LANDMARKS),a=rand(Math.PI*2),r=rand(lm.r*.55,lm.r+26);x=lm.x+Math.cos(a)*r;z=lm.z+Math.sin(a)*r;}
-  else if(i<90){x=rand(-235,-165);z=rand(-260,-165);} // home / west residential streets
+  if(i<88){const road=choice(ROADS.filter(r=>Math.abs(r)<=180)),side=Math.random()<.5?-14.5:14.5,p=rand(-260,260);
+    if(Math.random()<.5){x=road+side;z=p;}else{x=p;z=road+side;}} // centre / arterials
+  else if(i<132){const lm=choice(LANDMARKS),a=rand(Math.PI*2),r=rand(lm.r*.5,lm.r+28);x=lm.x+Math.cos(a)*r;z=lm.z+Math.sin(a)*r;} // landmarks
+  else if(i<152){const st=choice(railStations.filter(st2=>Math.hypot(st2.x,st2.z)<260));x=st.x+rand(-26,26);z=st.z+rand(-26,26);} // station fronts
+  else if(i<168){x=rand(-235,-165);z=rand(-260,-165);} // home / west residential streets (sparser)
   else{[x,z]=randomSidewalkPoint();}
   if(isWaterAt(x,z)||x<GEO.bayX+18){[x,z]=randomSidewalkPoint();}
   makePed(x,z);
@@ -4941,6 +5016,9 @@ function shopFloorY(shop,pos,currentY){
       const shade=x.createLinearGradient(0,0,w,0);shade.addColorStop(0,'rgba(20,30,40,.34)');shade.addColorStop(.18,'rgba(20,30,40,0)');
       shade.addColorStop(.82,'rgba(20,30,40,0)');shade.addColorStop(1,'rgba(20,30,40,.34)');x.fillStyle=shade;x.fillRect(0,0,w,h);
       x.fillStyle='rgba(255,255,255,.20)';x.beginPath();x.moveTo(60,h);x.lineTo(210,0);x.lineTo(270,0);x.lineTo(120,h);x.fill();
+      x.fillStyle='rgba(255,255,255,.10)';x.beginPath();x.moveTo(330,h);x.lineTo(440,0);x.lineTo(478,0);x.lineTo(368,h);x.fill();
+      for(let i=0;i<7;i++){x.fillStyle=`rgba(255,252,240,${srand(.5,.9)})`;x.fillRect(srand(w-44),srand(56,196),srand(22,44),srand(15,30));} // posters / price cards
+      x.fillStyle='rgba(30,34,38,.55)';x.fillRect(0,h-16,w,16); // kick plate / shadow at glass foot
     });
     const shopInMat=new THREE.MeshStandardMaterial({map:shopInTex,emissive:0xffdfae,emissiveMap:shopInTex,emissiveIntensity:.34,roughness:.35,envMapIntensity:.5});
     buildInstanced(lists.glass,shopInMat,planeGeo);
@@ -5538,7 +5616,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:62,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,
@@ -5564,7 +5642,7 @@ function restoreSavedPosition(){
   player.insideShop=Number.isFinite(saved.insideShop)&&saved.insideShop>=0&&saved.insideShop<shops.length?Math.floor(saved.insideShop):-1;
   if(player.insideHome)player.insideShop=-1;
   if(player.insideHome||player.insideShop>=0)player.pos.set(saved.pos.x,saved.pos.y,saved.pos.z);
-  else player.pos.set(clamp(saved.pos.x,-520,520),saved.pos.y,clamp(saved.pos.z,-520,520));
+  else player.pos.set(clamp(saved.pos.x,-WORLD,WORLD),saved.pos.y,clamp(saved.pos.z,-WORLD,WORLD)); // v62: core coords unchanged, old saves migrate as-is; clamp only to the wider world
   if(player.insideHome){
     const c=home.interior;
     player.pos.x=clamp(player.pos.x,c.x-11.0,c.x+8.7);player.pos.z=clamp(player.pos.z,c.z-6.7,c.z+6.7);player.pos.y=c.y;
@@ -6965,7 +7043,8 @@ function updateRouteBuses(dt,now){
       setIndicators(car,1,true,now);
       if(player.queuedBusStop===car.dwellStop&&player.mode==='walk'){
         const d=Math.hypot(player.pos.x-car.group.position.x,player.pos.z-car.group.position.z);
-        if(d<12)boardBus(car,car.dwellStop);
+        const atShelter=Math.hypot(player.pos.x-car.dwellStop.shelterX,player.pos.z-car.dwellStop.shelterZ)<9;
+        if(d<12&&atShelter)boardBus(car,car.dwellStop); // v62: walked away = no auto-board
       }
       if(car.dwell<=0){
         car.dwellStop=null;car.stopRequest=false;car.turnSignal=-1;
@@ -7021,16 +7100,50 @@ function updateRouteBuses(dt,now){
   }
 }
 function nearestCar(maxDist=5.2){
+  // v62: route buses live in `cars` too, but they are never a "car" target:
+  // trying to get into a car must not steal/board a passing bus.
   let best=null,bd=maxDist;
-  for(const car of cars){if(car.dead)continue;const d=car.group.position.distanceTo(player.pos);if(d<bd){bd=d;best=car;}}
+  for(const car of cars){if(car.dead||car.routeBus||car.type==='bus')continue;const d=car.group.position.distanceTo(player.pos);if(d<bd){bd=d;best=car;}}
   return best;
+}
+function facingDot(x,z){
+  const dx=x-player.pos.x,dz=z-player.pos.z,d=Math.hypot(dx,dz)||1;
+  return (dx*Math.sin(player.faceAngle)+dz*Math.cos(player.faceAngle))/d;
+}
+// v62: one explicit ride target. Nearest + facing wins; the button shows
+// exactly what will happen. A bus can only be stolen while it is dwelling
+// at its stop (clear intent) and carries a score penalty, so a car/bike
+// beside the player always beats a bus. Passenger boarding stays on the
+// interact button at the bus stop.
+function rideTarget(){
+  if(player.mode!=='walk'||player.insideShop>=0||player.insideHome||player.station)return null;
+  const cand=[];
+  const car=nearestCar(6.4);
+  if(car){const d=car.group.position.distanceTo(player.pos);
+    cand.push({kind:'car',obj:car,dist:d,score:d-facingDot(car.group.position.x,car.group.position.z)*2.4-(car.own?1.6:0),
+      label:car.own?'自分の車に乗る':car.police?'パトカーを奪う':car.occupied?'車を奪う':'車に乗る'});}
+  const bike=nearestParkedBike(4.4);
+  if(bike){const d=bike.g.position.distanceTo(player.pos);
+    cand.push({kind:'bike',obj:bike,dist:d,score:d-facingDot(bike.g.position.x,bike.g.position.z)*1.4,label:'自転車に乗る'});}
+  const boat=nearestRideableBoat(9);
+  if(boat){const d=boat.group.position.distanceTo(player.pos);
+    cand.push({kind:'boat',obj:boat,dist:d,score:d-facingDot(boat.group.position.x,boat.group.position.z)*2.0,label:'ボートに乗る'});}
+  const air=nearestAircraft(8.5);
+  if(air){const d=air.group.position.distanceTo(player.pos);
+    cand.push({kind:'air',obj:air,dist:d,score:d-facingDot(air.group.position.x,air.group.position.z)*2.0,
+      label:air.kind==='plane'?'飛行機に乗る':'ヘリに乗る'});}
+  const bb=boardableBus();
+  if(bb){const d=bb.car.group.position.distanceTo(player.pos);
+    cand.push({kind:'busSteal',obj:bb.car,dist:d,score:d-facingDot(bb.car.group.position.x,bb.car.group.position.z)*1.6+3.2,label:'バスを奪う'});}
+  cand.sort((a,b)=>a.score-b.score);
+  return cand[0]||null;
 }
 function nearestParkedBike(maxDist=3.4){
   let best=null,bd=maxDist;
   for(const g of parkedBikes){if(!g.userData.bike)continue;const d=g.position.distanceTo(player.pos);if(d<bd){bd=d;best=g.userData.bike;}}
   return best;
 }
-function toggleBike(){
+function toggleBike(targetBike=null){
   if(player.dead)return;
   if(player.mode==='bike'&&player.bike){
     const bike=player.bike,side=new THREE.Vector3(Math.cos(player.bikeAngle),0,-Math.sin(player.bikeAngle));
@@ -7041,7 +7154,7 @@ function toggleBike(){
     document.body.classList.remove('cycling');$('btnEnter').textContent='乗る';$('btnRun').textContent='走る';$('btnGas').textContent='アクセル';$('btnBrake').textContent='ブレーキ';$('btnHorn').textContent='クラクション';
     message(rolling?'自転車から飛び降りた':'自転車を停めた');beep(330,.07,'sine',.045);return;
   }
-  const bike=nearestParkedBike();if(!bike){message('近くに乗れる自転車がない');return;}
+  const bike=targetBike||nearestParkedBike();if(!bike){message('近くに乗れる自転車がない');return;}
   player.mode='bike';player.bike=bike;player.bikeSpeed=0;player.bikeAngle=bike.g.rotation.y;player.bikePhase=0;player.bikeLean=0;
   bike.g.rotation.z=0;bike.g.visible=true;player.pos.copy(bike.g.position);player.faceAngle=player.bikeAngle;
   player.yaw=player.bikeAngle+Math.PI;player.pitch=-.04;player.vel.set(0,0,0);player.elevated=false;
@@ -7107,7 +7220,7 @@ function updateCarjack(dt,now){
   }
   return true;
 }
-function toggleCar(){
+function toggleCar(targetCar=null){
   if(player.dead||player.carjack)return;
   if(player.mode==='drive'&&player.car){
     const car=player.car,moving=Math.abs(car.speed)>4;
@@ -7122,19 +7235,16 @@ function toggleCar(){
     $('btnEnter').textContent='乗る';message(moving?'車から飛び降りた':car.type==='bus'?'バスを降りた':'車から降りた');beep(220,.08,'square',.05);noiseBurst(.07,.07,460);
     saveProgress();return;
   }
-  let car=nearestCar();
-  if(!car){
-    for(const rb of routeBuses){
-      if(rb.group.position.distanceTo(player.pos)<8.5){car=rb;break;}
-    }
-  }
-  if(!car){message('近くに乗れる車がない');return;}
+  // v62: only the explicit ride target (or nearest non-bus car). A bus is
+  // entered here only when rideTarget chose 'バスを奪う' at its stop.
+  const car=targetCar||nearestCar(6.4);
+  if(!car){message('近くに乗れる車がない。バスはバス停で停車中に「バスを奪う」／「調べる」で乗車');return;}
   if(Math.abs(car.speed)>7){message('速すぎて奪えない。止まっている車へ');return;}
   if(car.occupied){startCarjack(car);return;}
   if(car.police&&!car.stolen){addCombo('パトカーを奪う！',1000);witnessCrime(car.group.position,{key:'carjack',stars:2,cap:5,sound:34,label:'パトカー強奪'});panicAround(car.group.position,36,'carjack');}
   finishEnterCar(car);
 }
-function toggleAircraft(){
+function toggleAircraft(targetAir=null){
   if(player.dead||player.carjack)return;
   if(player.mode==='fly'&&player.aircraft){
     const air=player.aircraft,alt=air.group.position.y;
@@ -7148,7 +7258,7 @@ function toggleAircraft(){
     $('btnEnter').textContent='乗る';$('btnGas').textContent='アクセル';$('btnBrake').innerHTML='ブレーキ<small>バック</small>';
     message(alt>5?'パラシュートで降下中':'機体から降りた',2.4);beep(300,.09,'sine',.05);saveProgress();return;
   }
-  const air=nearestAircraft();if(!air){message('近くに乗れる飛行機・ヘリがない');return;}
+  const air=targetAir||nearestAircraft();if(!air){message('近くに乗れる飛行機・ヘリがない');return;}
   player.mode='fly';player.aircraft=air;player.car=null;player.vel.set(0,0,0);
   player.pos.copy(air.group.position);player.yaw=air.angle+Math.PI;player.pitch=-.03;player.faceAngle=air.angle;
   document.body.classList.add('flying');document.body.classList.remove('driving');
@@ -7163,7 +7273,7 @@ function nearestRideableBoat(maxDist=9){
   for(const b of rideableBoats){const d=b.group.position.distanceTo(player.pos);if(d<bd){bd=d;best=b;}}
   return best;
 }
-function toggleBoat(){
+function toggleBoat(targetBoat=null){
   if(player.dead||player.carjack)return;
   if(player.mode==='boat'&&player.boat){
     const boat=player.boat,side=new THREE.Vector3(Math.cos(boat.angle),0,-Math.sin(boat.angle));
@@ -7177,7 +7287,7 @@ function toggleBoat(){
     message(onPier?'桟橋に降りた':'船から降りた（泳いで岸へ）',2.4);beep(300,.09,'sine',.05);noiseBurst(.12,.08,520);
     saveProgress();return;
   }
-  const boat=nearestRideableBoat();if(!boat){message('近くに乗れるボートがない。桟橋へ');return;}
+  const boat=targetBoat||nearestRideableBoat();if(!boat){message('近くに乗れるボートがない。桟橋へ');return;}
   player.mode='boat';player.boat=boat;player.car=null;player.aircraft=null;player.vel.set(0,0,0);
   boat.speed=0;player.pos.copy(boat.group.position);player.pos.y=.55;
   player.yaw=boat.angle+Math.PI;player.pitch=-.04;player.faceAngle=boat.angle;player.elevated=false;
@@ -7274,25 +7384,25 @@ function toggleEnter(){
     if(info){player.queuedBoard=info.train;message(`乗車予約した。次の電車まで${trainEtaText(player.station)}、来たら自動で乗る`,3);beep(784,.1,'sine',.05);return;}
     message(`電車を待っている。次の電車まで${trainEtaText(player.station)}。「電車に乗る」を押せば来たら自動で乗る`,3);return;
   }
-  // Stopped train nearby even if not in station mode (tracks / entrance / street):
+  // v62: a vehicle beside the player beats station/train proximity, so
+  // pressing enter next to your car never boards a train or bus instead.
+  const target=rideTarget();
+  if(target){
+    if(target.kind==='car'||target.kind==='busSteal')toggleCar(target.obj);
+    else if(target.kind==='bike')toggleBike(target.obj);
+    else if(target.kind==='boat')toggleBoat(target.obj);
+    else if(target.kind==='air')toggleAircraft(target.obj);
+    return;
+  }
+  // Stopped train nearby even if not in station mode (tracks / entrance):
   if(player.mode==='walk'&&player.insideShop<0&&!player.insideHome){
     for(const st of railStations){
       const t=stoppedTrainAt(st);
-      if(t&&Math.hypot(player.pos.x-st.x,player.pos.z-st.z)<48){player.station=st;boardTrain(t);return;}
+      if(t&&Math.hypot(player.pos.x-st.x,player.pos.z-st.z)<26){player.station=st;boardTrain(t);return;}
     }
   }
   const stationNear=player.mode==='walk'&&player.insideShop<0&&!player.insideHome?nearestStationEntrance():null;
   if(stationNear){enterStation(stationNear);return;}
-  const air=player.mode==='walk'&&player.insideShop<0&&!player.insideHome?nearestAircraft():null;
-  const bike=player.mode==='walk'&&player.insideShop<0?nearestParkedBike():null;
-  const car=player.mode==='walk'?nearestCar():null;
-  const boatNear=player.mode==='walk'&&player.insideShop<0&&!player.insideHome?nearestRideableBoat():null;
-  const candidates=[
-    boatNear&&{d:boatNear.group.position.distanceTo(player.pos),fn:toggleBoat},
-    air&&{d:air.group.position.distanceTo(player.pos),fn:toggleAircraft},
-    bike&&{d:bike.g.position.distanceTo(player.pos),fn:toggleBike},
-    car&&{d:car.group.position.distanceTo(player.pos),fn:toggleCar}].filter(Boolean).sort((a,b)=>a.d-b.d);
-  if(candidates.length){candidates[0].fn();return;}
   message('近くに乗れる車・自転車・飛行機・ヘリ・ボートがない。駅入口では「乗る」でホームへ、バス停では「調べる」でバスに乗る');
 }
 function reload(){
@@ -7793,6 +7903,8 @@ function interact(){
     airBrakeSound(car.group.position);beep(opening?880:660,.1,'sine',.04);return;
   }
   if(player.mode==='walk'&&player.insideShop<0&&!player.insideHome&&!player.station){
+    const rt=rideTarget();
+    if(rt&&(rt.kind==='car'||rt.kind==='bike')&&rt.dist<4.6){toggleEnter();return;} // v62: vehicle at hand first
     const bb=boardableBus();
     if(bb){boardBus(bb.car,bb.stop);return;}
     const stop=nearestBusStop(7.5);
@@ -7990,6 +8102,7 @@ function interactLabel(){
     if(player.pos.distanceTo(shop.counterPos)<4.4)return currentMission().kind==='robbery'?'武器を見せて奪う':`買う ¥${(shop.item?.price||500).toLocaleString('ja-JP')}`;
     return shop.landmark?shop.name:'調べる';
   }
+  {const rt=rideTarget();if(rt&&(rt.kind==='car'||rt.kind==='bike')&&rt.dist<4.6)return rt.label;}
   if(boardableBus())return 'バスに乗る';
   const busStopNear=nearestBusStop(7.5);if(busStopNear)return player.queuedBusStop===busStopNear?'バス待ち中':busStopNear.name+'バス停';
   const boatNear=nearestRideableBoat();if(boatNear)return 'ボートに乗る';
@@ -8935,13 +9048,33 @@ function updateTraffic(dt){
     if(car===player.car||car.police||car.dead||car.routeBus)continue;
     if(!car.ai){car.speed=lerp(car.speed,0,dt*2);continue;}
 let targetSpeed=(car.cruise||(car.cruise=rand(8.6,12.4)))*(worldState.rainAmount>.35?.78:worldState.wetness>.55?.90:1)*(worldState.hour<6||worldState.hour>18?.9:1);
+    // v62 congestion: centre arterials crawl at peak hours, easing off-peak.
+    {const hr=worldState.hour,peak=(hr>7.4&&hr<9.6)||(hr>16.8&&hr<19.6);
+     if(Math.abs(car.group.position.x)<280&&Math.abs(car.group.position.z)<280)targetSpeed*=peak?.66:.88;}
     if(car.moveAngle===undefined)car.moveAngle=car.angle;
     const aheadDist=6+Math.abs(car.speed)*.55,ahead={x:car.group.position.x+Math.sin(car.moveAngle)*aheadDist,z:car.group.position.z+Math.cos(car.moveAngle)*aheadDist,distanceToSquared(v){const dx=v.x-this.x,dz=v.z-this.z;return dx*dx+dz*dz;}};
     if(car.group.position.distanceToSquared(player.pos)<14400){
       const gapSpeed=d2=>d2<10?0:d2<20?1.6:d2<42?3.4:99;
       for(const ped of peds)if(!ped.dead)targetSpeed=Math.min(targetSpeed,gapSpeed(ped.group.position.distanceToSquared(ahead)));
       if(player.mode==='walk'||player.mode==='bike')targetSpeed=Math.min(targetSpeed,gapSpeed(player.pos.distanceToSquared(ahead)));
-      for(const other of cars)if(other!==car&&other.group.position.distanceToSquared(ahead)<42)targetSpeed=Math.min(targetSpeed,Math.max(0,Math.abs(other.speed)-.8));
+      // v62 car-following: queue behind the leader in the same lane, brake
+      // lights on, creep forward as the gap opens. Near-player cars only,
+      // so the pair checks stay cheap; far queues use the 4-frame update.
+      {const fx=Math.sin(car.moveAngle),fz=Math.cos(car.moveAngle);let leaderGap=1e9,leaderSpeed=0;
+       for(const other of cars){
+         if(other===car||other.dead)continue;
+         const dx=other.group.position.x-car.group.position.x,dz=other.group.position.z-car.group.position.z;
+         const fwd=dx*fx+dz*fz;if(fwd<2||fwd>24)continue;
+         if(Math.abs(dx*fz-dz*fx)>2.3)continue; // different lane
+         const gap=fwd-4.8;if(gap<leaderGap){leaderGap=gap;leaderSpeed=Math.abs(other.speed||0);}
+       }
+       if(leaderGap<20){
+         let follow=clamp((leaderGap-2.1)*.55,0,leaderSpeed+(leaderGap>9?2.6:.4));
+         if(follow<.7&&leaderGap>5.2)follow=.7; // creep: queues never fully deadlock
+         targetSpeed=Math.min(targetSpeed,follow);
+         car.queued=targetSpeed<1.2;
+         if(car.queued&&car.group.position.distanceTo(player.pos)<46&&Math.random()<dt*.05)hornSound(car.group.position,.06,.26); // impatient horn
+       }else car.queued=false;}
     }
     const phase=signalPhase();
     const axisSignal=car.axis==='z'?phase.ns:phase.ew;
@@ -9212,6 +9345,7 @@ function updatePeds(dt){
     const g=ped.group;
     const distSq=g.position.distanceToSquared(player.pos);
     const lod=distSq<2025?2:distSq<8100?1:0; // detail <45m, medium <90m, silhouette beyond
+    g.visible=distSq<36100||ped.dead; // v62: hidden beyond ~190m (fog covers the pop)
     if(lod!==ped.detail){ped.detail=lod;ped.rig.setDetail(lod===2,lod>=1);}
     const wantShadow=distSq<4900; // real cast shadows within ~70m; contact blob beyond
     if(wantShadow!==ped.shadowCast){ped.shadowCast=wantShadow;ped.rig.setCastShadow(wantShadow);}
@@ -10513,7 +10647,7 @@ function drawNaviRoute(x,px,pz,width){
 }
 
 function drawMinimap(){
-  const c=$('minimap'),x=c.getContext('2d'),S=c.width,range=520,scale=S/range;
+  const c=$('minimap'),x=c.getContext('2d'),S=c.width,range=640,scale=S/range;
   x.clearRect(0,0,S,S);
   const grad=x.createRadialGradient(S/2,S/2,10,S/2,S/2,S/2);grad.addColorStop(0,'rgba(54,82,62,.96)');grad.addColorStop(1,'rgba(22,38,34,.96)');
   x.fillStyle=grad;x.fillRect(0,0,S,S);
@@ -10593,10 +10727,10 @@ function drawMinimap(){
   x.fillStyle='#fff';x.strokeStyle='#111';x.lineWidth=1.5;x.beginPath();x.moveTo(0,-9);x.lineTo(6,7);x.lineTo(0,3.5);x.lineTo(-6,7);x.closePath();x.fill();x.stroke();x.restore();
 }
 const fullMapView={zoom:1,cx:0,cz:0};
-function clampFullMapView(){fullMapView.zoom=clamp(fullMapView.zoom,1,5);const lim=500*(1-1/fullMapView.zoom);fullMapView.cx=clamp(fullMapView.cx,-lim,lim);fullMapView.cz=clamp(fullMapView.cz,-lim,lim);}
+function clampFullMapView(){fullMapView.zoom=clamp(fullMapView.zoom,1,5);const lim=580*(1-1/fullMapView.zoom);fullMapView.cx=clamp(fullMapView.cx,-lim,lim);fullMapView.cz=clamp(fullMapView.cz,-lim,lim);}
 function drawFullMap(){
   const c=$('fullMap');if(!c)return;const x=c.getContext('2d'),S=c.width;clampFullMapView();
-  const min=-500,max=500,scale=S/(max-min)*fullMapView.zoom,px=v=>S/2+(v-fullMapView.cx)*scale,pz=v=>S/2+(v-fullMapView.cz)*scale;
+  const min=-580,max=580,scale=S/(max-min)*fullMapView.zoom,px=v=>S/2+(v-fullMapView.cx)*scale,pz=v=>S/2+(v-fullMapView.cz)*scale;
   x.fillStyle='#2c4636';x.fillRect(0,0,S,S);
   // districts
   const regions=DISTRICTS.map(d=>[d,...d.rect]);
@@ -10709,6 +10843,7 @@ function updateHUD(dt){
   if(player.mode==='walk'&&player.station){const bt=stoppedTrainAt(player.station);
     $('btnEnter').textContent=player.queuedBoard&&!bt?'乗車予約中':'電車に乗る';
     $('btnEnter').classList.toggle('actionable',!!bt);}
+  else if(player.mode==='walk'&&rideTarget()){const rt=rideTarget();$('btnEnter').textContent=rt.label;$('btnEnter').classList.add('actionable');}
   else if(player.mode==='walk'&&nearestStationEntrance())$('btnEnter').textContent='駅に入る';
   else if(player.mode==='bus'&&player.bus){$('btnEnter').textContent=player.bus.dwell>0?'バスを降りる':player.bus.stopRequest?'降車ボタン済':'降車ボタン';$('btnEnter').classList.toggle('actionable',player.bus.dwell>0);}
   else if(player.mode==='walk'){$('btnEnter').textContent='乗る';$('btnEnter').classList.remove('actionable');}$('btnInteract').classList.toggle('actionable',interactText!=='調べる'&&(player.mode==='walk'||player.mode==='train'||player.mode==='bus'));
