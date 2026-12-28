@@ -345,3 +345,75 @@ body.driving #objective,body.flying #objective{max-width:min(300px,48vw)}
 #subtitle{position:absolute;left:50%;bottom:17%;transform:translateX(-50%);max-width:min(92vw,620px);padding:7px 14px;border-radius:10px;background:rgba(0,0,0,.62);color:#fff;font-size:15px;font-weight:700;line-height:1.4;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;text-shadow:0 1px 3px #000}
 @media(max-width:560px){#subtitle{bottom:21%;font-size:13.5px}}
 @media(max-height:500px){#subtitle{bottom:12%;font-size:13px}}
+
+
+/* v43: compact non-overlapping HUD; aquarium-style right-hand driving layout */
+#status{left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));padding:6px 8px;border-radius:11px;max-width:38vw}
+#stars{font-size:15px;letter-spacing:1px}
+.bar{width:92px;height:7px;margin-top:4px}.bar.armor{height:5px}.bar.stamina{height:4px}
+#money{display:inline-block;margin-top:3px;font-size:14px}#clock{display:inline-block;margin-left:6px;font-size:10.5px}
+#objective{left:max(8px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 82px);max-width:min(230px,46vw);padding:6px 8px;border-left-width:3px;border-radius:9px;font-size:11.5px}
+#objective b{font-size:10px}#objective span{line-height:1.25}#objective small{font-size:10.5px;line-height:1.3}
+#minimap{right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));width:88px;height:88px;border-width:2px}
+#info{right:max(8px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 94px);max-width:44vw;padding:5px 7px;border-radius:9px}
+#place{font-size:11px;line-height:1.25}#weapon{font-size:10px}#ammo{font-size:15px}#speed{font-size:12px;min-height:15px;color:#ffe58a}
+#compass{top:max(8px,env(safe-area-inset-top));width:min(176px,34vw);height:21px}
+#compassStrip span{top:3px;font-size:10.5px}#compassStrip i{top:14px}
+#stick{left:max(14px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));width:108px;height:108px}
+#knob{left:31px;top:31px;width:46px;height:46px}
+#sideButtons{left:max(10px,env(safe-area-inset-left));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 116px);gap:5px;max-width:min(46vw,220px)}
+#sideButtons button{min-width:52px;min-height:38px;padding:8px 8px;font-size:12px;border-width:1.5px}
+#buttons{right:max(10px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:216px;height:218px}
+#btnFire{right:0;bottom:0;width:78px;height:78px;font-size:17px}
+#btnPunch{right:86px;bottom:4px;width:64px;height:64px;font-size:15px}
+#btnEnter{right:158px;bottom:4px;width:64px;height:64px;font-size:14px}
+#btnRun{right:6px;bottom:88px;width:70px;height:70px;font-size:16px;background:rgba(25,105,65,.62)}
+#btnJump{right:86px;bottom:78px;width:62px;height:62px}
+#btnReload{right:156px;bottom:78px;width:58px;height:58px;font-size:12px}
+#message{bottom:31%;font-size:13px;padding:7px 12px}
+#subtitle{bottom:24%}
+/* Driving / flying / boating: pedals left (gas green above brake red), wheel right */
+body.driving #wheelControl,body.flying #wheelControl,body.boating #wheelControl{display:block;left:auto;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:122px;height:122px}
+#wheelControl span{display:none}
+#wheelRim{border-width:14px}
+body.driving #driveButtons,body.flying #driveButtons,body.boating #driveButtons{display:flex;left:max(12px,env(safe-area-inset-left));right:auto;bottom:max(18px,env(safe-area-inset-bottom));align-items:flex-start;gap:7px}
+#pedals{flex-direction:column-reverse;align-items:stretch;gap:8px}
+#pedals button,#pedals #btnGas{width:96px;height:58px;border-radius:17px;font-size:16px}
+#pedals #btnGas{background:rgba(22,145,72,.88);border-color:#d9ffe5}
+#pedals #btnBrake{background:rgba(190,35,42,.88);border-color:#ffe0e0}
+#pedals #btnBrake small{display:inline;margin-left:4px;font-size:10px}
+#driveSub{flex-wrap:wrap;max-width:202px;gap:5px}
+#driveSub button{min-width:52px;height:38px;padding:5px 7px;font-size:11px}
+#driveSub #btnExitVehicle{min-width:92px;background:rgba(255,225,130,.96);font-size:13px}
+body.boating #btnBoost,body.boating #btnHand{display:none}
+body.driving #sideButtons,body.flying #sideButtons,body.boating #sideButtons{left:auto;right:max(10px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 132px);max-width:196px;justify-content:flex-end}
+body.driving #sideButtons button,body.flying #sideButtons button,body.boating #sideButtons button{display:none;min-width:56px;min-height:38px}
+body.driving #sideButtons #btnView,body.driving #sideButtons #btnMenu,body.driving #sideButtons #btnArea,
+body.flying #sideButtons #btnView,body.flying #sideButtons #btnMenu,body.flying #sideButtons #btnArea,
+body.boating #sideButtons #btnView,body.boating #sideButtons #btnMenu,body.boating #sideButtons #btnArea{display:block}
+body.driving #info,body.flying #info,body.boating #info{top:calc(max(8px,env(safe-area-inset-top)) + 94px);max-width:42vw}
+body.driving #place,body.flying #place,body.boating #place{font-size:10.5px}
+body.driving #speed,body.flying #speed,body.boating #speed{font-size:14px;min-height:17px}
+body.boating #stick,body.boating #buttons,body.boating #steerButtons{display:none}
+body.boating.first #crosshair{display:none}
+@media(max-width:560px){
+  #status{max-width:40vw}.bar{width:82px}#objective{max-width:45vw}
+  #minimap{width:82px;height:82px}#info{top:calc(max(8px,env(safe-area-inset-top)) + 88px)}
+  #compass{width:32vw}
+  #buttons{width:208px;height:210px}
+  #btnEnter{right:152px}#btnReload{right:150px}
+  body.driving #wheelControl,body.flying #wheelControl,body.boating #wheelControl{width:116px;height:116px}
+  #pedals button,#pedals #btnGas{width:92px;height:56px}
+}
+@media(max-height:500px){
+  #objective{display:block;top:calc(max(6px,env(safe-area-inset-top)) + 76px);max-width:34vw}
+  #status{transform:none}#info{transform:none;top:calc(max(6px,env(safe-area-inset-top)) + 86px)}
+  #minimap{width:78px;height:78px}
+  #stick{width:94px;height:94px;bottom:max(12px,env(safe-area-inset-bottom))}#knob{left:26px;top:26px;width:42px;height:42px}
+  #sideButtons{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 102px);max-width:44vw}
+  #buttons{transform:scale(.86);transform-origin:bottom right;bottom:max(10px,env(safe-area-inset-bottom))}
+  body.driving #wheelControl,body.flying #wheelControl,body.boating #wheelControl{width:102px;height:102px;bottom:max(12px,env(safe-area-inset-bottom))}
+  body.driving #sideButtons,body.flying #sideButtons,body.boating #sideButtons{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 112px)}
+  #pedals button,#pedals #btnGas{height:50px}
+  #driveButtons{bottom:max(12px,env(safe-area-inset-bottom))}
+}
