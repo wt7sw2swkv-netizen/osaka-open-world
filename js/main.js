@@ -273,6 +273,18 @@ const skyUniforms={top:{value:new THREE.Color(0x4f8fc7)},mid:{value:new THREE.Co
 
 const sunSprite=new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTex(128,128,(x,w,h)=>{const g=x.createRadialGradient(64,64,2,64,64,64);g.addColorStop(0,'rgba(255,255,240,1)');g.addColorStop(.18,'rgba(255,236,170,.95)');g.addColorStop(.45,'rgba(255,205,110,.32)');g.addColorStop(1,'rgba(255,190,90,0)');x.fillStyle=g;x.fillRect(0,0,w,h);}),transparent:true,depthWrite:false,fog:false}));
 sunSprite.scale.set(190,190,1);scene.add(sunSprite);
+// Rainbow that appears opposite the sun while the ground is still wet.
+const rainbow=new THREE.Group();const rainbowMats=[];
+{
+  const cols=[0xff5a4e,0xff9a3d,0xffd23f,0x5fc95e,0x4e9be0,0x7a5fd0];
+  cols.forEach((c,i)=>{
+    const mat=new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:0,depthWrite:false,fog:false,side:THREE.DoubleSide});
+    rainbowMats.push(mat);
+    const arc=new THREE.Mesh(new THREE.TorusGeometry(300-i*9,4.4,6,72,Math.PI),mat);
+    rainbow.add(arc);
+  });
+  rainbow.visible=false;scene.add(rainbow);
+}
 const starMat=new THREE.PointsMaterial({color:0xffffff,size:1.7,sizeAttenuation:false,transparent:true,opacity:0,fog:false,depthWrite:false});
 {const n=700,pos=new Float32Array(n*3);for(let i=0;i<n;i++){const a=srand(Math.PI*2),e=srand(.08,1.35),r=900;pos[i*3]=Math.cos(a)*Math.cos(e)*r;pos[i*3+1]=Math.sin(e)*r;pos[i*3+2]=Math.sin(a)*Math.cos(e)*r;}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));const stars=new THREE.Points(g,starMat);stars.frustumCulled=false;scene.add(stars);}
@@ -1132,6 +1144,19 @@ function makeCar(x,z,angle,opts={}){
     const headrest=roundedBoxPart(.34,.24,.14,carSeatMat,side*.45,dims.h-.18,-.38,bodyGroup,true);detail.push(headrest);
     for(const px of[-.11,.11]){
       const pedal=box(.11,.20,.035,darkMat,-.45+px,.48,.72,bodyGroup,false);pedal.rotation.x=-.5;detail.push(pedal);
+    }
+  }
+  if(opts.ai!==false||police){ // driver: head, torso and arms to the wheel (detail LOD)
+    const skin=new THREE.MeshStandardMaterial({color:choice([0xe8b48f,0xd99e73,0xc98a5e,0xf0c8a4]),roughness:.72});
+    const shirt=new THREE.MeshStandardMaterial({color:choice([0x33506e,0x6e3333,0x3d5a3a,0x555a60,0x8a6d3b]),roughness:.94});
+    const torsoD=roundedBoxPart(.46,.62,.30,shirt,-.45,1.08,-.10,bodyGroup,true);detail.push(torsoD);
+    const headD=new THREE.Mesh(cachedGeo('driverHead',()=>new THREE.SphereGeometry(.135,14,11)),skin);
+    headD.position.set(-.45,dims.h-.30,-.08);headD.scale.set(.92,1.08,.98);bodyGroup.add(headD);detail.push(headD);
+    const hairD=new THREE.Mesh(cachedGeo('driverHair',()=>new THREE.SphereGeometry(.142,14,10)),new THREE.MeshStandardMaterial({color:choice([0x1c1712,0x2e2118,0x4a3626,0x777777]),roughness:.9}));
+    hairD.position.set(-.45,dims.h-.26,-.115);hairD.scale.set(.95,.82,1);bodyGroup.add(hairD);detail.push(hairD);
+    for(const side of[-1,1]){
+      const armD=box(.11,.11,.62,shirt,-.45+side*.24,1.10,.34,bodyGroup,false);
+      armD.rotation.x=.18;armD.rotation.y=-side*.28;detail.push(armD);
     }
   }
   const bench=roundedBoxPart(W*.76,.20,.58,carSeatMat,0,.76,-1.18,bodyGroup,true);detail.push(bench);
@@ -2069,6 +2094,9 @@ const missionDefs=[
   {kind:'delivery',title:'東の商店街へ荷物を届ける',target:new THREE.Vector3(270,0,90),reward:8200},
   {kind:'collect',title:'港と商店街の配達バッグを集める',targets:[new THREE.Vector3(-360,0,270),new THREE.Vector3(-90,0,-180),new THREE.Vector3(180,0,0)],reward:11500},
   {kind:'race',title:'大和川の橋を渡って南へ急げ（車で）',target:new THREE.Vector3(90,0,405),reward:15200,needCar:true,timeLimit:90},
+  {kind:'delivery',title:'北の商店街へ荷物を届ける',target:new THREE.Vector3(0,0,-270),reward:8300},
+  {kind:'collect',title:'駅と港の配達バッグを集める',targets:[new THREE.Vector3(-118,0,-24),new THREE.Vector3(-360,0,90),new THREE.Vector3(90,0,-90)],reward:11600},
+  {kind:'photo',title:'環状線と高速が見える場所で立つ',target:new THREE.Vector3(158,0,118),reward:7100,hold:3},
 ];
 let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWanted=false;
 // Persist cash / mission progress / condition on this device only.
@@ -3171,6 +3199,101 @@ function updateCats(dt,now){
     }
   }
 }
+// Pigeons pecking around the sidewalks; they burst into flight if rushed.
+const pigeons=[];
+{
+  const bodyMats=[0x8d9299,0x6f757d,0xa8adb3,0x5d646e].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.92}));
+  const neckMat=new THREE.MeshStandardMaterial({color:0x2e7d6b,roughness:.55,metalness:.25});
+  const darkP=new THREE.MeshStandardMaterial({color:0x22242a,roughness:.6});
+  const legMat=new THREE.MeshStandardMaterial({color:0xb04a4a,roughness:.7});
+  for(let i=0;i<16;i++){
+    const mat=bodyMats[i%bodyMats.length];
+    const g=new THREE.Group();
+    const body=new THREE.Group();body.position.y=.17;g.add(body);
+    const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.062,.11,5,10),mat);
+    torso.rotation.x=Math.PI/2-.35;torso.castShadow=true;body.add(torso);
+    const tail=new THREE.Mesh(new THREE.BoxGeometry(.085,.016,.13),darkP);
+    tail.position.set(0,.035,-.14);tail.rotation.x=.38;body.add(tail);
+    const headG=new THREE.Group();headG.position.set(0,.075,.10);body.add(headG);
+    const neck=new THREE.Mesh(new THREE.CapsuleGeometry(.032,.045,4,8),neckMat);neck.position.y=.01;headG.add(neck);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.040,11,9),mat);head.position.set(0,.055,.018);headG.add(head);
+    const beak=new THREE.Mesh(new THREE.ConeGeometry(.011,.04,7),darkP);
+    beak.position.set(0,.048,.062);beak.rotation.x=Math.PI/2;headG.add(beak);
+    for(const side of[-1,1]){
+      const eye=new THREE.Mesh(new THREE.SphereGeometry(.007,7,6),new THREE.MeshBasicMaterial({color:0xd84a2a}));
+      eye.position.set(side*.030,.066,.038);headG.add(eye);
+    }
+    const wings=[];
+    for(const side of[-1,1]){
+      const wing=new THREE.Group();wing.position.set(side*.045,.045,-.01);body.add(wing);
+      const wm=new THREE.Mesh(new THREE.BoxGeometry(.17,.012,.13),mat);
+      wm.position.set(side*.085,0,-.015);wm.castShadow=true;wing.add(wm);wings.push(wing);
+      const leg=new THREE.Mesh(new THREE.CylinderGeometry(.006,.006,.15,5),legMat);
+      leg.position.set(side*.028,-.10,.01);body.add(leg);
+    }
+    const [x,z]=randomSidewalkPoint();g.position.set(x,0,z);scene.add(g);
+    pigeons.push({g,body,headG,wings,angle:rand(Math.PI*2),phase:rand(10),state:'peck',timer:rand(1,5),
+      tx:x,tz:z,vy:0,flyT:0,homeX:x,homeZ:z});
+  }
+}
+function updatePigeons(dt,now){
+  for(const pg of pigeons){
+    if(!pg.g.visible)continue;
+    const p=pg.g.position;
+    const dxp=p.x-player.pos.x,dzp=p.z-player.pos.z,distP=Math.hypot(dxp,dzp);
+    pg.timer-=dt;
+    const rushed=started&&pg.state!=='fly'&&distP<5.5&&(player.mode==='drive'||player.runAmount>.4||now-lastShot<1.4||distP<1.6);
+    if(rushed){
+      pg.state='fly';pg.flyT=rand(2.6,4.2);pg.vy=rand(2.6,3.6);
+      pg.angle=Math.atan2(dxp,dzp)+rand(-.7,.7);
+      if(Math.random()<.6)beep(rand(900,1250),.09,'sine',.018,-320); // wing flutter chirp
+    }
+    if(pg.state==='fly'){
+      pg.flyT-=dt;
+      const speed=7.5;
+      p.x+=Math.sin(pg.angle)*speed*dt;p.z+=Math.cos(pg.angle)*speed*dt;
+      pg.vy=lerp(pg.vy,pg.flyT>1.1?.4:-1.5,dt*1.6);
+      p.y=Math.max(0,p.y+pg.vy*dt);
+      const flap=Math.sin(now*26+pg.phase)*.95;
+      pg.wings[0].rotation.z=flap;pg.wings[1].rotation.z=-flap;
+      pg.body.rotation.x=-.18;
+      if(pg.flyT<=0&&p.y<=.02){
+        p.y=0;pg.state='peck';pg.timer=rand(2,6);
+        pg.homeX=p.x;pg.homeZ=p.z;
+        if(isWaterAt(p.x,p.z)||p.x<GEO.bayX+18){const [x,z]=randomSidewalkPoint();p.x=x;p.z=z;pg.homeX=x;pg.homeZ=z;}
+      }
+    }else{
+      pg.wings[0].rotation.z=lerp(pg.wings[0].rotation.z,.12,dt*8);
+      pg.wings[1].rotation.z=lerp(pg.wings[1].rotation.z,-.12,dt*8);
+      pg.body.rotation.x=lerp(pg.body.rotation.x,0,dt*8);
+      if(pg.timer<=0){
+        if(pg.state==='peck'){pg.state='walk';pg.timer=rand(1.5,4);
+          const a=rand(Math.PI*2),d=rand(1.5,5);
+          pg.tx=clamp(pg.homeX+Math.cos(a)*d,-430,430);pg.tz=clamp(pg.homeZ+Math.sin(a)*d,-430,430);
+          if(isWaterAt(pg.tx,pg.tz)){pg.tx=pg.homeX;pg.tz=pg.homeZ;}
+        }else{pg.state='peck';pg.timer=rand(1.5,5);}
+      }
+      if(pg.state==='walk'){
+        const dx=pg.tx-p.x,dz=pg.tz-p.z,dist=Math.hypot(dx,dz);
+        if(dist<.25){pg.state='peck';pg.timer=rand(1.5,5);}
+        else{
+          const want=Math.atan2(dx,dz);
+          let diff=want-pg.angle;while(diff>Math.PI)diff-=Math.PI*2;while(diff<-Math.PI)diff+=Math.PI*2;
+          pg.angle+=clamp(diff,-dt*5,dt*5);
+          const sp=.55;
+          p.x+=Math.sin(pg.angle)*sp*dt;p.z+=Math.cos(pg.angle)*sp*dt;
+        }
+      }
+      // Head bob while walking, pecking dips while feeding.
+      const bob=pg.state==='walk'?Math.sin(now*11+pg.phase)*.35:0;
+      const peck=pg.state==='peck'?Math.max(0,Math.sin(now*2.6+pg.phase))**6*.85:0;
+      pg.headG.position.z=.10+bob*.028;
+      pg.headG.rotation.x=peck+bob*.12;
+      pg.body.position.y=.17+Math.abs(Math.sin(now*11+pg.phase))*.008*(pg.state==='walk'?1:0);
+    }
+    pg.g.rotation.y=pg.angle;
+  }
+}
 const ENV_C={nightTop:new THREE.Color(0x071426),dayTop:new THREE.Color(0x4f8fc7),cloudTop:new THREE.Color(0x71879a),nightMid:new THREE.Color(0x16263e),dayMid:new THREE.Color(0xa9cfe8),duskMid:new THREE.Color(0xf2a56b),nightBot:new THREE.Color(0x1b2433),dayBot:new THREE.Color(0xe8e2cf),duskBot:new THREE.Color(0xffc38a),sunWarm:new THREE.Color(0xffb36b),sunDay:new THREE.Color(0xfff2d5),tmpTop:new THREE.Color(),tmpMid:new THREE.Color(),tmpBot:new THREE.Color()};
 function updateEnvironment(dt,now){
   worldState.hour=(worldState.hour+dt/45)%24;
@@ -3205,6 +3328,16 @@ function updateEnvironment(dt,now){
   sunSprite.position.set(player.pos.x+Math.cos(sunAngle)*760,Math.max(35,Math.sin(sunAngle)*620),player.pos.z+330);
   sunSprite.material.opacity=clamp(day+.25,0,1)*(1-cloud*.82);
   starMat.opacity=clamp(.75-day,0,.8)*(1-cloud*.85);
+  { // rainbow: strongest just after rain, sun low-ish, sky clearing
+    const strength=clamp(worldState.wetness*1.15,0,1)*clamp(day*1.25,0,1)*(1-cloud*.72)*(worldState.weather==='rain'?.25:1);
+    rainbow.visible=strength>.03;
+    if(rainbow.visible){
+      const az=Math.atan2(Math.cos(sunAngle),.43); // away from the sun sprite azimuth
+      rainbow.position.set(player.pos.x-Math.cos(sunAngle)*430,0,player.pos.z-185);
+      rainbow.rotation.y=Math.atan2(Math.cos(sunAngle),.43)+Math.PI/2;
+      rainbowMats.forEach((m,i)=>m.opacity=strength*(.34-i*.028));
+    }
+  }
   if(window.__cloudMat)window.__cloudMat.opacity=lerp(.88,.45,cloud);
   if(window.__puddleMat)window.__puddleMat.opacity=wet*.44;
   updateBirds(dt,now,day);
@@ -3398,11 +3531,11 @@ function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),.05),now=performance.now()/1000;
   if(started&&!player.dead){
-    updateTrains(dt,now);updatePlayer(dt,now);updateTraffic(dt);updatePolice(dt,now);updatePeds(dt);updateCats(dt,now);updateCarCollisions(dt);updateMission(dt);
+    updateTrains(dt,now);updatePlayer(dt,now);updateTraffic(dt);updatePolice(dt,now);updatePeds(dt);updateCats(dt,now);updatePigeons(dt,now);updateCarCollisions(dt);updateMission(dt);
   }else{
     // Slow menu orbit
     const t=now*.045;camera.position.set(Math.sin(t)*95,42,Math.cos(t)*95+35);camera.lookAt(0,18,0);gun.visible=false;playerAvatar.visible=false;
-    updateTrains(dt,now);updateTraffic(dt);updatePeds(dt);updateCats(dt,now);
+    updateTrains(dt,now);updateTraffic(dt);updatePeds(dt);updateCats(dt,now);updatePigeons(dt,now);
   }
   if(messageTimer>0){messageTimer-=dt;if(messageTimer<=0)$('message').style.opacity=0;}
   for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.life-=dt;
@@ -3424,6 +3557,7 @@ function animate(){
   if(cullTimer<=0){cullTimer=.45;
     for(const ped of peds)ped.group.visible=ped.group.position.distanceToSquared(player.pos)<48400;
     for(const cat of cats)cat.g.visible=cat.g.position.distanceToSquared(player.pos)<32400;
+    for(const pg of pigeons)pg.g.visible=pg.g.position.distanceToSquared(player.pos)<25600||pg.state==='fly';
     for(const car of cars){
       const d2=car.group.position.distanceToSquared(player.pos);
       car.group.visible=car===player.car||car.police||d2<78400;
