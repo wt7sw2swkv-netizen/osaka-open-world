@@ -2,10 +2,10 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#87b5d6">
 <title>なにわオープンワールド</title>
-<link rel="stylesheet" href="css/style.css?v=32">
+<link rel="stylesheet" href="css/style.css?v=33">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
 </script>
@@ -40,7 +40,7 @@
   <div id="stick"><div id="knob"></div></div>
   <div id="sideButtons">
     <button id="btnView">視点</button>
-    <button id="btnInteract">調べる</button><button id="btnTime">夜にする</button>
+    <button id="btnInteract">調べる</button><button id="btnWeapon">武器</button><button id="btnArea">区移動</button><button id="btnTime">夜にする</button>
   </div>
   <div id="buttons">
     <button id="btnFire" class="round big">撃つ</button><button id="btnPunch" class="round">殴る</button>
@@ -61,24 +61,34 @@
     <button id="btnGas">アクセル</button>
   </div>
 </div>
+<div id="weaponWheel" class="hidden" aria-label="武器切替">
+  <div class="weaponWheelTitle">武器を選ぶ</div>
+  <div id="weaponGrid"></div>
+  <button id="weaponClose">閉じる</button>
+</div>
+<div id="areaPanel" class="hidden" aria-label="区エリア選択">
+  <div class="weaponWheelTitle">区を選んで移動</div>
+  <div id="areaGrid"></div>
+  <button id="areaClose">閉じる</button>
+</div>
 
 <div id="start">
   <div class="panel">
-    <div class="eyebrow">OSAKA-LIKE OPEN WORLD v32</div>
+    <div class="eyebrow">OSAKA-LIKE OPEN WORLD v33</div>
     <h1>なにわ<br>オープンワールド</h1>
     <p>淀川・大和川・大阪湾に囲まれた大阪型の街。歩く、運転する、電車に乗る、店に入る、多彩なミッションで稼げるオープンワールドです。</p>
     <div class="controls">
       <span>左スティック：歩行／運転は左右ボタン</span><span>画面ドラッグ：視点</span>
       <span>視点：一人称／三人称</span><span>調べる：店・屋台・駅・ミッション</span>
-      <span>乗る：車を奪う・電車・自転車</span><span>撃つ／殴る：店・電車内でもOK</span><span>昼夜：ボタンで切替・夜はライトアップ</span><span>壊せる箱・ドラム缶でコンボ報酬</span>
+      <span>乗る：車を奪う・電車・自転車</span><span>武器：拳・バット・ナイフ・銃・ロケット・手榴弾</span><span>撃つ／殴る：店・電車内でもOK、着弾点に傷・血・火花</span><span>昼夜：ボタンで切替・夜はライトアップ</span><span>壊せる箱・ドラム缶でコンボ報酬</span>
     </div>
     <button id="startBtn">街へ出る</button>
-    <small>PC: WASD / マウス / V視点 / E調べる / F乗降・車を奪う / Q殴る / T昼夜 / Shift走る・ブースト / Hクラクション</small>
+    <small>PC: WASD / マウス / V視点 / E調べる / F乗降・車を奪う / Q殴る / Tab・1〜0武器切替／M区移動 / T昼夜 / Shift走る・ブースト / Hクラクション</small>
   </div>
 </div>
 <div id="end" class="hidden">
   <div class="panel"><h1 id="endTitle">逮捕された</h1><p id="endText"></p><button id="restartBtn">もう一度</button></div>
 </div>
-<script type="module" src="js/main.js?v=32"></script>
+<script type="module" src="js/main.js?v=33"></script>
 </body>
 </html>
