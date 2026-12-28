@@ -2097,6 +2097,9 @@ const missionDefs=[
   {kind:'delivery',title:'北の商店街へ荷物を届ける',target:new THREE.Vector3(0,0,-270),reward:8300},
   {kind:'collect',title:'駅と港の配達バッグを集める',targets:[new THREE.Vector3(-118,0,-24),new THREE.Vector3(-360,0,90),new THREE.Vector3(90,0,-90)],reward:11600},
   {kind:'photo',title:'環状線と高速が見える場所で立つ',target:new THREE.Vector3(158,0,118),reward:7100,hold:3},
+  {kind:'delivery',title:'運河沿いの店へ荷物を届ける',target:new THREE.Vector3(270,0,-180),reward:8400},
+  {kind:'collect',title:'川沿いと港の配達バッグを集める',targets:[new THREE.Vector3(-180,0,-338),new THREE.Vector3(360,0,180),new THREE.Vector3(-360,0,270)],reward:11700},
+  {kind:'photo',title:'淀川の釣り人が見える場所で立つ',target:new THREE.Vector3(-45,0,-338),reward:7200,hold:3},
 ];
 let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWanted=false;
 // Persist cash / mission progress / condition on this device only.
@@ -2470,10 +2473,26 @@ function interactLabel(){
   return nearestShopEntrance()>=0?'店に入る':'調べる';
 }
 
+// Car horn: startles nearby pedestrians (and street animals) out of the way.
+let lastHorn=-99,hornReadyAt=0;
+function honk(){
+  if(!started||player.mode!=='drive'||!player.car)return;
+  const now=performance.now()/1000;if(now<hornReadyAt)return;hornReadyAt=now+.45;lastHorn=now;
+  beep(370,.34,'square',.055);beep(466,.34,'square',.045);
+  const cp=player.car.group.position,fwd={x:Math.sin(player.car.angle),z:Math.cos(player.car.angle)};
+  for(const ped of peds){
+    if(ped.dead)continue;
+    const dx=ped.group.position.x-cp.x,dz=ped.group.position.z-cp.z,d=Math.hypot(dx,dz);
+    if(d<17&&d>.5&&(dx*fwd.x+dz*fwd.z)/d>.25){
+      ped.flee=Math.max(ped.flee,1.3);ped.panic=Math.max(ped.panic,.9);
+      ped.fleeAngle=Math.atan2(dx,dz)+choice([-1,1])*rand(.55,1.1);ped.angle=ped.fleeAngle;
+    }
+  }
+}
 // Input
 addEventListener('keydown',e=>{keys[e.code]=true;
   if(e.code==='KeyF')toggleEnter();if(e.code==='KeyR')reload();
-  if(e.code==='KeyV')toggleView();if(e.code==='KeyE')interact();
+  if(e.code==='KeyV')toggleView();if(e.code==='KeyE')interact();if(e.code==='KeyH')honk();
   if(e.code==='Space'){e.preventDefault();jump();}
 });
 addEventListener('keyup',e=>keys[e.code]=false);
@@ -2526,6 +2545,7 @@ holdButton('btnInteract',()=>interact());
 holdButton('btnRun',()=>runHeld=true,()=>runHeld=false);
 holdButton('btnHand',()=>handbrake=true,()=>handbrake=false);
 holdButton('btnGas',()=>gas=true,()=>gas=false);
+holdButton('btnHorn',()=>honk());
 holdButton('btnBrake',()=>brake=true,()=>brake=false);
 $('startBtn').addEventListener('click',()=>{started=true;initAudio();audioCtx?.resume();$('start').style.display='none';message('大阪型の街へようこそ。駅の色付き入口から電車にも乗れる',3.5);});
 $('restartBtn').addEventListener('click',()=>location.reload());
@@ -3144,7 +3164,7 @@ function updateCats(dt,now){
     if(!cat.g.visible)continue;
     const p=cat.g.position;
     const dxp=p.x-player.pos.x,dzp=p.z-player.pos.z,distP=Math.hypot(dxp,dzp);
-    const threat=started&&distP<7&&(player.mode==='drive'||player.runAmount>.45||now-lastShot<1.2);
+    const threat=started&&((distP<7&&(player.mode==='drive'||player.runAmount>.45||now-lastShot<1.2))||(distP<13&&now-lastHorn<1.0));
     cat.timer-=dt;cat.meowCd-=dt;
     let targetSpeed=0;
     if(threat){cat.state='flee';cat.timer=Math.max(cat.timer,.9);
@@ -3242,7 +3262,7 @@ function updatePigeons(dt,now){
     const p=pg.g.position;
     const dxp=p.x-player.pos.x,dzp=p.z-player.pos.z,distP=Math.hypot(dxp,dzp);
     pg.timer-=dt;
-    const rushed=started&&pg.state!=='fly'&&distP<5.5&&(player.mode==='drive'||player.runAmount>.4||now-lastShot<1.4||distP<1.6);
+    const rushed=started&&pg.state!=='fly'&&((distP<5.5&&(player.mode==='drive'||player.runAmount>.4||now-lastShot<1.4||distP<1.6))||(distP<12&&now-lastHorn<1.0));
     if(rushed){
       pg.state='fly';pg.flyT=rand(2.6,4.2);pg.vy=rand(2.6,3.6);
       pg.angle=Math.atan2(dxp,dzp)+rand(-.7,.7);
@@ -3292,6 +3312,180 @@ function updatePigeons(dt,now){
       pg.body.position.y=.17+Math.abs(Math.sin(now*11+pg.phase))*.008*(pg.state==='walk'?1:0);
     }
     pg.g.rotation.y=pg.angle;
+  }
+}
+
+// Police helicopter: arrives at wanted level 3+, circles with a searchlight.
+// The light sweeps on/off the player, so breaking line of sight still works.
+const heli={amount:0,angle:rand(Math.PI*2),announced:false,soundCd:0,spotTarget:new THREE.Vector3()};
+{
+  const g=new THREE.Group();g.position.set(-520,95,-520);g.visible=false;scene.add(g);
+  const bodyMat=new THREE.MeshStandardMaterial({color:0xf2f4f6,roughness:.38,metalness:.22,envMapIntensity:.7});
+  const blueMat=new THREE.MeshStandardMaterial({color:0x14457e,roughness:.42,metalness:.2});
+  const body=new THREE.Mesh(new THREE.CapsuleGeometry(1.55,3.6,6,14),bodyMat);
+  body.rotation.x=Math.PI/2;body.scale.set(.92,1,1.02);body.castShadow=true;g.add(body);
+  const cockpit=new THREE.Mesh(new THREE.SphereGeometry(1.28,16,12),glassMat);
+  cockpit.position.set(0,.28,2.35);cockpit.scale.set(.95,.82,1.05);g.add(cockpit);
+  box(2.95,.62,4.6,blueMat,0,-.42,-.2,g,false); // police stripe band
+  const boom=cyl(.30,.16,6.4,bodyMat,0,.42,-5.6,g,10);boom.rotation.x=Math.PI/2-.06;
+  box(.14,1.7,1.15,blueMat,0,.95,-8.55,g,false); // tail fin
+  box(2.3,.12,.8,blueMat,0,.55,-8.2,g,false); // tailplane
+  for(const side of[-1,1]){
+    const skid=cyl(.07,.07,4.6,darkMat,side*1.15,-1.85,.2,g,8);skid.rotation.x=Math.PI/2;
+    for(const zz of[-1.3,1.5]){const leg=cyl(.055,.055,1.05,darkMat,side*1.05,-1.32,zz,g,6);leg.rotation.z=side*.22;}
+  }
+  cyl(.16,.22,.85,darkMat,0,1.75,0,g,10); // rotor mast
+  const rotor=new THREE.Group();rotor.position.y=2.22;g.add(rotor);
+  box(15.5,.06,.55,darkMat,0,0,0,rotor,false);
+  box(.55,.06,15.5,darkMat,0,0,0,rotor,false);
+  const disc=new THREE.Mesh(new THREE.CircleGeometry(7.8,36),
+    new THREE.MeshBasicMaterial({color:0x22262c,transparent:true,opacity:.15,side:THREE.DoubleSide,depthWrite:false}));
+  disc.rotation.x=-Math.PI/2;rotor.add(disc);
+  const tailRotor=new THREE.Group();tailRotor.position.set(.34,.95,-8.55);g.add(tailRotor);
+  box(.07,2.3,.30,darkMat,0,0,0,tailRotor,false);
+  box(.07,.30,2.3,darkMat,0,0,0,tailRotor,false);
+  const beaconMats=[new THREE.MeshBasicMaterial({color:0x661111}),new THREE.MeshBasicMaterial({color:0x112266})];
+  const b1=new THREE.Mesh(new THREE.SphereGeometry(.17,8,8),beaconMats[0]);b1.position.set(-1.35,-.9,1.2);g.add(b1);
+  const b2=new THREE.Mesh(new THREE.SphereGeometry(.17,8,8),beaconMats[1]);b2.position.set(1.35,-.9,1.2);g.add(b2);
+  const spot=new THREE.SpotLight(0xfff6d8,0,190,.30,.55,1.15);
+  scene.add(spot,spot.target);
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(10.5,46,24,1,true),
+    new THREE.MeshBasicMaterial({color:0xfff2c0,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+  cone.visible=false;scene.add(cone);
+  Object.assign(heli,{g,rotor,tailRotor,beaconMats,spot,cone});
+}
+function updateHeli(dt,now){
+  const active=started&&!player.dead&&player.wanted>=3;
+  heli.amount=lerp(heli.amount,active?1:0,1-Math.exp(-dt*.45));
+  heli.g.visible=heli.amount>.02;
+  if(player.wanted<3)heli.announced=false;
+  if(!heli.g.visible){heli.spot.intensity=0;heli.cone.visible=false;return;}
+  if(active&&heli.amount>.45&&!heli.announced){heli.announced=true;message('警察ヘリが上空に来た',2.6);}
+  heli.angle+=dt*.21;
+  const desired=active
+    ?new THREE.Vector3(player.pos.x+Math.cos(heli.angle)*40,44+Math.sin(now*.7)*2.6,player.pos.z+Math.sin(heli.angle)*40)
+    :new THREE.Vector3(player.pos.x-260,98,player.pos.z-260);
+  const prev=heli.g.position.clone();
+  heli.g.position.lerp(desired,1-Math.exp(-dt*(active?.55:.32)));
+  const vx=heli.g.position.x-prev.x,vz=heli.g.position.z-prev.z;
+  if(Math.hypot(vx,vz)>.01)heli.g.rotation.y=angleLerp(heli.g.rotation.y,Math.atan2(vx,vz),1-Math.exp(-dt*2.2));
+  heli.g.rotation.z=lerp(heli.g.rotation.z,active?.17:0,dt*2);
+  heli.g.rotation.x=lerp(heli.g.rotation.x,active?.10:-.04,dt*2);
+  heli.rotor.rotation.y+=dt*(5+27*heli.amount);
+  heli.tailRotor.rotation.x+=dt*38*heli.amount;
+  const red=Math.sin(now*9)>0;
+  heli.beaconMats[0].color.setHex(red?0xff3333:0x661111);
+  heli.beaconMats[1].color.setHex(red?0x112266:0x3377ff);
+  // Searchlight sweeps around the player; only sometimes centred on them.
+  const sweepR=19+11*Math.sin(now*.23),sweepA=now*.5;
+  const target=new THREE.Vector3(player.pos.x+Math.cos(sweepA)*sweepR,player.pos.y,player.pos.z+Math.sin(sweepA)*sweepR);
+  heli.spotTarget.lerp(target,1-Math.exp(-dt*2.4));
+  const hour=worldState.hour;
+  const darkness=(hour<6.5||hour>17.5)?1:(hour<8||hour>16)?.45:.08;
+  heli.spot.position.copy(heli.g.position);
+  heli.spot.target.position.copy(heli.spotTarget);
+  heli.spot.intensity=heli.amount*darkness*1500;
+  heli.cone.visible=darkness>.12&&heli.amount>.25;
+  if(heli.cone.visible){
+    heli.cone.position.lerpVectors(heli.g.position,heli.spotTarget,.5);
+    heli.cone.rotation.set(-(heli.spotTarget.z-heli.g.position.z)/46,0,(heli.spotTarget.x-heli.g.position.x)/46);
+    heli.cone.material.opacity=.10*darkness*heli.amount;
+  }
+  if(active&&heli.amount>.6&&player.insideShop<0&&!player.station&&player.mode!=='train'&&
+     heli.spotTarget.distanceTo(player.pos)<15)player.seenByPolice=true;
+  heli.soundCd-=dt;
+  const dist=heli.g.position.distanceTo(player.pos);
+  if(started&&heli.amount>.5&&dist<135&&heli.soundCd<=0){
+    heli.soundCd=.14;noiseBurst(.075,clamp(1-dist/135,0,1)*.05,235);
+  }
+}
+// Boats working the bay and rivers, with wakes and a gentle roll.
+const boats=[];
+function makeBoat(route){
+  const g=new THREE.Group();scene.add(g);
+  const hullMat=new THREE.MeshStandardMaterial({color:route.color,roughness:.55,metalness:.18});
+  const hull=box(4.6,1.7,13,hullMat,0,.42,0,g);
+  const bow=new THREE.Mesh(new THREE.ConeGeometry(2.3,4.6,4),hullMat);
+  bow.rotation.x=Math.PI/2;bow.rotation.y=Math.PI/4;bow.position.set(0,.42,8.6);bow.scale.set(1,1,.62);bow.castShadow=true;g.add(bow);
+  box(4.2,.28,12.6,whiteMat,0,1.36,0,g,false); // deck
+  box(3.4,2.0,4.6,whiteMat,0,2.45,-1.2,g); // cabin
+  box(3.5,.75,4.7,glassMat,0,2.95,-1.2,g,false); // cabin windows band
+  if(route.cargo){
+    const cols=[0xc0392b,0x2471a3,0x229954,0xd4ac0d];
+    for(let i=0;i<2;i++)box(3.6,1.7,2.6,new THREE.MeshStandardMaterial({color:cols[i],roughness:.7}),0,2.3,3.0+i*2.9,g); // containers fwd
+    box(3.6,1.7,2.6,new THREE.MeshStandardMaterial({color:cols[2],roughness:.7}),0,4.0,3.0,g);
+    cyl(.42,.5,2.6,darkMat,0,4.6,-3.6,g,10); // funnel
+  }else{
+    cyl(.06,.08,5.6,steelMat,0,4.2,2.6,g,8); // mast
+    box(1.7,.09,.09,steelMat,0,5.6,2.6,g,false);
+  }
+  const wakeMat=new THREE.MeshBasicMaterial({color:0xeaf6ff,transparent:true,opacity:.15,depthWrite:false});
+  const wake=new THREE.Mesh(new THREE.PlaneGeometry(6.5,20),wakeMat);
+  wake.rotation.x=-Math.PI/2;wake.position.set(0,-.30,-16);g.add(wake);
+  const foam=new THREE.Mesh(new THREE.PlaneGeometry(5.4,5),wakeMat.clone());
+  foam.rotation.x=-Math.PI/2;foam.position.set(0,-.29,7.5);foam.material.opacity=.20;g.add(foam);
+  g.scale.setScalar(route.scale||1);
+  const boat={g,wake,wakeMat,...route,pos:route.start,angle:0,phase:rand(10)};
+  boats.push(boat);return boat;
+}
+makeBoat({axis:'z',fixed:-428,min:-420,max:420,start:-260,dir:1,speed:6.2,color:0x37474f,scale:1.65,cargo:true});
+makeBoat({axis:'x',fixed:GEO.yodo.center,min:-430,max:430,start:180,dir:-1,speed:4.6,color:0x1565c0,scale:.92});
+makeBoat({axis:'x',fixed:GEO.yamato.center,min:-430,max:430,start:-140,dir:1,speed:4.2,color:0x2e7d6b,scale:.92});
+makeBoat({axis:'z',fixed:GEO.canal.center,min:-420,max:420,start:240,dir:-1,speed:3.8,color:0xb7791f,scale:.78});
+function updateBoats(dt,now){
+  for(const b of boats){
+    b.pos+=b.dir*b.speed*dt;
+    if(b.pos>b.max){b.pos=b.max;b.dir=-1;}
+    if(b.pos<b.min){b.pos=b.min;b.dir=1;}
+    const x=b.axis==='x'?b.pos:b.fixed,z=b.axis==='x'?b.fixed:b.pos;
+    const targetAngle=b.axis==='x'?(b.dir>0?Math.PI/2:-Math.PI/2):(b.dir>0?0:Math.PI);
+    b.angle=angleLerp(b.angle,targetAngle,1-Math.exp(-dt*.55));
+    b.g.position.set(x,-.18+Math.sin(now*.8+b.phase)*.10,z);
+    b.g.rotation.set(Math.sin(now*.62+b.phase)*.016,b.angle,Math.sin(now*.74+b.phase*1.7)*.022);
+    b.wakeMat.opacity=.10+.07*clamp(b.speed/6,0,1);
+    b.wake.scale.y=1+Math.sin(now*1.3+b.phase)*.06;
+  }
+}
+// Fishermen on the river and canal banks, rods out over the water.
+const fishermen=[];
+{
+  const spots=[
+    [-225,GEO.yodo.max+8,Math.PI],[-45,GEO.yodo.max+8,Math.PI],[135,GEO.yodo.max+8,Math.PI],
+    [-135,GEO.yamato.min-7,0],[45,GEO.yamato.min-7,0],[225,GEO.yamato.min-7,0],
+    [GEO.canal.min-7,-135,Math.PI/2],[GEO.canal.min-7,135,Math.PI/2]
+  ];
+  const rodMat=new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:.45,metalness:.4});
+  const lineMat=new THREE.LineBasicMaterial({color:0xe8f2f8,transparent:true,opacity:.65});
+  for(const [x,z,angle] of spots){
+    const rig=makeHuman({bag:false});
+    const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=angle;scene.add(g);
+    g.add(rig.group);rig.setDetail(false,true);rig.setCastShadow(false);
+    const rod=new THREE.Group();rod.position.set(.12,1.02,.34);rod.rotation.x=1.32;g.add(rod);
+    const pole=cyl(.012,.02,3.3,rodMat,0,1.65,0,rod,6);pole.castShadow=false;
+    const lineGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,1.78,3.42),new THREE.Vector3(0,-.34,4.65)]);
+    g.add(new THREE.Line(lineGeo,lineMat));
+    const bobber=new THREE.Mesh(new THREE.SphereGeometry(.055,8,8),new THREE.MeshBasicMaterial({color:0xff5533}));
+    bobber.position.set(0,-.32,4.65);g.add(bobber);
+    cyl(.20,.16,.42,new THREE.MeshStandardMaterial({color:0x2f7fd0,roughness:.6}),.55,.21,-.15,g,10); // bucket
+    box(.62,.42,.40,whiteMat,-.62,.21,-.1,g,false); // cooler
+    fishermen.push({g,rig,rod,bobber,phase:rand(10),castCd:rand(4,14),castT:0});
+  }
+}
+function updateFishermen(dt,now){
+  for(const f of fishermen){
+    const near=f.g.position.distanceToSquared(player.pos)<36100;
+    f.g.visible=near;if(!near)continue;
+    poseHuman(f.rig,{phase:f.phase,speed:0,moving:0,idle:now+f.phase,lookPitch:.16,lookYaw:Math.sin(now*.3+f.phase)*.18});
+    // Both hands forward holding the rod.
+    f.rig.shoulderR.rotation.set(-.72,.08,.18);f.rig.elbowR.rotation.set(-.55,0,0);
+    f.rig.shoulderL.rotation.set(-.62,-.08,-.22);f.rig.elbowL.rotation.set(-.75,0,0);
+    f.castCd-=dt;f.castT=Math.max(0,f.castT-dt);
+    if(f.castCd<=0){f.castCd=rand(8,18);f.castT=1.1;}
+    const swing=f.castT>0?Math.sin((1.1-f.castT)/1.1*Math.PI):0;
+    f.rod.rotation.x=1.32-swing*.55+Math.sin(now*1.1+f.phase)*.012;
+    f.bobber.visible=f.castT<.55;
+    f.bobber.position.y=-.32+Math.sin(now*2.1+f.phase)*.05;
+    f.bobber.position.z=4.65-swing*1.3;
   }
 }
 const ENV_C={nightTop:new THREE.Color(0x071426),dayTop:new THREE.Color(0x4f8fc7),cloudTop:new THREE.Color(0x71879a),nightMid:new THREE.Color(0x16263e),dayMid:new THREE.Color(0xa9cfe8),duskMid:new THREE.Color(0xf2a56b),nightBot:new THREE.Color(0x1b2433),dayBot:new THREE.Color(0xe8e2cf),duskBot:new THREE.Color(0xffc38a),sunWarm:new THREE.Color(0xffb36b),sunDay:new THREE.Color(0xfff2d5),tmpTop:new THREE.Color(),tmpMid:new THREE.Color(),tmpBot:new THREE.Color()};
@@ -3469,6 +3663,7 @@ function drawMinimap(){
   }
   for(const shop of shops)blip(shop.returnPos.x,shop.returnPos.z,'#55e58a',4);
   for(const car of cars){if(car.dead)continue;if(car.police)blip(car.group.position.x,car.group.position.z,Math.sin(performance.now()/180)>0?'#ff3333':'#3377ff',4.5);}
+  if(heli.g.visible)blip(heli.g.position.x,heli.g.position.z,Math.sin(performance.now()/150)>0?'#ff3333':'#ffffff',5.5);
   const mt=missionTarget();
   if(currentMission().kind!=='escape'){
     x.strokeStyle='rgba(255,210,63,.85)';x.lineWidth=2.4;x.setLineDash([6,5]);
@@ -3531,11 +3726,11 @@ function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),.05),now=performance.now()/1000;
   if(started&&!player.dead){
-    updateTrains(dt,now);updatePlayer(dt,now);updateTraffic(dt);updatePolice(dt,now);updatePeds(dt);updateCats(dt,now);updatePigeons(dt,now);updateCarCollisions(dt);updateMission(dt);
+    updateTrains(dt,now);updatePlayer(dt,now);updateTraffic(dt);updatePolice(dt,now);updateHeli(dt,now);updatePeds(dt);updateCats(dt,now);updatePigeons(dt,now);updateBoats(dt,now);updateFishermen(dt,now);updateCarCollisions(dt);updateMission(dt);
   }else{
     // Slow menu orbit
     const t=now*.045;camera.position.set(Math.sin(t)*95,42,Math.cos(t)*95+35);camera.lookAt(0,18,0);gun.visible=false;playerAvatar.visible=false;
-    updateTrains(dt,now);updateTraffic(dt);updatePeds(dt);updateCats(dt,now);updatePigeons(dt,now);
+    updateTrains(dt,now);updateTraffic(dt);updateHeli(dt,now);updatePeds(dt);updateCats(dt,now);updatePigeons(dt,now);updateBoats(dt,now);updateFishermen(dt,now);
   }
   if(messageTimer>0){messageTimer-=dt;if(messageTimer<=0)$('message').style.opacity=0;}
   for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.life-=dt;
