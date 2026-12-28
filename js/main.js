@@ -1108,13 +1108,14 @@ function makeCar(x,z,angle,opts={}){
   const exhaust=cyl(.055,.055,.24,chromeMat,W*.34,.28,-L/2-.08,bodyGroup,12);exhaust.rotation.x=Math.PI/2;detail.push(exhaust);
   const lightMat=new THREE.MeshBasicMaterial({color:0xfff6c9});
   const tailMat=new THREE.MeshBasicMaterial({color:0x8f1218});
-  const indicatorMat=new THREE.MeshBasicMaterial({color:0xff9f1a});
+  const indicatorMats={L:new THREE.MeshBasicMaterial({color:0x8a5510}),R:new THREE.MeshBasicMaterial({color:0x8a5510})};
   const reverseMat=new THREE.MeshBasicMaterial({color:0xf4fbff});
   for(const side of[-1,1]){
     const housing=roundedBoxPart(.56,.24,.12,darkMat,side*(W*.34),.74,L/2+.015,bodyGroup,true);detail.push(housing);
     const lens=roundedBoxPart(.50,.17,.07,lightMat,side*(W*.34),.74,L/2+.075,bodyGroup,true);detail.push(lens);
     const drl=box(.46,.035,.035,new THREE.MeshBasicMaterial({color:0xeaf7ff}),side*(W*.34),.84,L/2+.105,bodyGroup,false);detail.push(drl);
-    const indicator=box(.16,.07,.04,indicatorMat,side*(W*.455),.68,L/2+.09,bodyGroup,false);detail.push(indicator);
+    const indicator=box(.16,.07,.04,side>0?indicatorMats.L:indicatorMats.R,side*(W*.455),.68,L/2+.09,bodyGroup,false);detail.push(indicator);
+    const rearIndicator=box(.16,.07,.04,side>0?indicatorMats.L:indicatorMats.R,side*(W*.455),.68,-L/2-.09,bodyGroup,false);detail.push(rearIndicator);
     const tailHousing=roundedBoxPart(.58,.22,.11,darkMat,side*(W*.34),.78,-L/2-.015,bodyGroup,true);detail.push(tailHousing);
     const tail=roundedBoxPart(.52,.15,.07,tailMat,side*(W*.34),.78,-L/2-.075,bodyGroup,true);detail.push(tail);
     const reverse=box(.18,.07,.04,reverseMat,side*(W*.20),.70,-L/2-.09,bodyGroup,false);detail.push(reverse);
@@ -1178,11 +1179,18 @@ function makeCar(x,z,angle,opts={}){
   }
   const car={group:g,bodyGroup,detail,type,angle,speed:0,ai:opts.ai!==false,police,wheels,frontWheelGroups,wheelRadius,beacon,beaconMats,steering,
     health:100,axis:opts.axis||'z',dir:opts.dir||1,elevated:false,dead:false,smoke:0,slip:0,bounce:rand(10),
-    tailMat,lightMat,indicatorMat,reverseMat,steerInput:0,steerVisual:0,suspension:0,suspensionVel:0,
+    tailMat,lightMat,indicatorMats,reverseMat,steerInput:0,steerVisual:0,suspension:0,suspensionVel:0,
     targetAngle:angle,stuck:0,reverseT:0,lastPos:new THREE.Vector3(x,0,z)};
   body.userData.car=car;cabin.userData.car=car;shootables.push(body,cabin);cars.push(car);return car;
 }
 function setCarDetail(car,visible){for(const d of car.detail)d.visible=visible;}
+// turn: +1 left, -1 right, 0 off; hazards blink both sides.
+function setIndicators(car,turn,hazards,now){
+  if(!car.indicatorMats)return;
+  const on=Math.sin(now*7.5)>0;
+  car.indicatorMats.L.color.setHex(on&&(hazards||turn>0)?0xffc21f:0x8a5510);
+  car.indicatorMats.R.color.setHex(on&&(hazards||turn<0)?0xffc21f:0x8a5510);
+}
 function spawnTraffic(){
   for(let i=0;i<34;i++){
     const vertical=Math.random()<.5,road=choice(ROADS),dir=Math.random()<.5?1:-1;
@@ -1880,7 +1888,9 @@ for(const station of railStations.filter(st=>Math.hypot(st.x,st.z)<190).slice(0,
   rig.group.position.copy(station.platform).add(new THREE.Vector3(station.tx*rand(-15,15),0,station.tz*rand(-15,15)));
   rig.group.rotation.y=station.angle+(station.side>0?Math.PI:0);
   scene.add(rig.group);rig.setDetail(false,true);rig.setCastShadow(false);
-  stationPeople.push({rig,station,phase:rand(10)});
+  let phone=null;
+  if(Math.random()<.5){phone=box(.075,.15,.014,new THREE.MeshStandardMaterial({color:0x14181f,roughness:.35,metalness:.25}),0,-.05,.035,rig.wristL,false);phone.rotation.x=-.5;}
+  stationPeople.push({rig,station,phase:rand(10),phone});
 }
 
 // Player / game state
@@ -2053,6 +2063,9 @@ const missionDefs=[
   {kind:'delivery',title:'北西の商店街へ荷物を届ける',target:new THREE.Vector3(-270,0,-90),reward:8000},
   {kind:'collect',title:'駅と川沿いの配達バッグを集める',targets:[new THREE.Vector3(0,0,-118),new THREE.Vector3(-180,0,360),new THREE.Vector3(118,0,90)],reward:11200},
   {kind:'race',title:'運河沿いを北へ急げ（車で）',target:new THREE.Vector3(360,0,-270),reward:15000,needCar:true,timeLimit:90},
+  {kind:'delivery',title:'南の商店街へ荷物を届ける',target:new THREE.Vector3(0,0,270),reward:8100},
+  {kind:'collect',title:'橋と駅の配達バッグを集める',targets:[new THREE.Vector3(90,0,-338),new THREE.Vector3(-118,0,0),new THREE.Vector3(180,0,360)],reward:11400},
+  {kind:'photo',title:'外環状高速が見える場所で立つ',target:new THREE.Vector3(360,0,90),reward:7000,hold:3},
 ];
 let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWanted=false;
 // Persist cash / mission progress / condition on this device only.
@@ -2711,7 +2724,7 @@ function updatePlayer(dt,now){
     for(const fg of car.frontWheelGroups||[])fg.rotation.y=car.steerVisual*.48;
     for(const w of car.wheels)w.rotation.x+=car.speed*dt/(car.wheelRadius||.39);
     if(car.reverseMat)car.reverseMat.color.setHex(car.speed<-0.4?0xffffff:0x9fb4bd);
-    if(car.indicatorMat)car.indicatorMat.color.setHex(Math.abs(steer)>.45&&Math.sin(now*7)>0?0xffc21f:0x8a5510);
+    setIndicators(car,Math.abs(steer)>.45?Math.sign(steer):0,hand&&Math.abs(car.speed)<1,now);
     if(car.steering)car.steering.rotation.z=lerp(car.steering.rotation.z,-steer*1.9,dt*10);
     player.pos.copy(car.group.position);player.elevated=car.elevated;
     playerAvatar.visible=false;gun.visible=false;
@@ -2794,9 +2807,11 @@ let targetSpeed=(car.cruise||(car.cruise=rand(8.6,12.4)))*(worldState.rainAmount
     if(car.turnCd<=0){
       const cross=car.axis==='z'?ROADS.find(r=>Math.abs(p.z-r)<1.4):ROADS.find(r=>Math.abs(p.x-r)<1.4);
       if(cross!==undefined&&Math.random()<.34){
-        const oldAxis=car.axis;car.axis=oldAxis==='z'?'x':'z';car.dir=Math.random()<.5?1:-1;car.turnCd=3.4;car.speed=Math.min(car.speed,5.2);
+        const oldAxis=car.axis,oldAngle=car.angle;car.axis=oldAxis==='z'?'x':'z';car.dir=Math.random()<.5?1:-1;car.turnCd=3.4;car.speed=Math.min(car.speed,5.2);
         if(car.axis==='z')car.angle=car.dir>0?0:Math.PI;
         else car.angle=car.dir>0?Math.PI/2:-Math.PI/2;
+        let turnDiff=car.angle-oldAngle;while(turnDiff>Math.PI)turnDiff-=Math.PI*2;while(turnDiff<-Math.PI)turnDiff+=Math.PI*2;
+        car.turnSignal=Math.sign(turnDiff);
       }
     }
     if(Math.abs(p.x)>445||Math.abs(p.z)>445){car.dir*=-1;car.angle+=Math.PI;car.axis=car.axis;p.x=clamp(p.x,-440,440);p.z=clamp(p.z,-440,440);}
@@ -2809,7 +2824,7 @@ let targetSpeed=(car.cruise||(car.cruise=rand(8.6,12.4)))*(worldState.rainAmount
       car.bodyGroup.rotation.z=lerp(car.bodyGroup.rotation.z,clamp(((car.angle-car.moveAngle+Math.PI*3)%(Math.PI*2))-Math.PI,-.6,.6)*clamp(Math.abs(car.speed)/16,0,1)*.045,dt*4);
     }
     for(const fg of car.frontWheelGroups||[])fg.rotation.y=lerp(fg.rotation.y,clamp(((car.angle-car.moveAngle+Math.PI*3)%(Math.PI*2))-Math.PI,-.55,.55),dt*6);
-    if(car.indicatorMat)car.indicatorMat.color.setHex((car.turnCd>2.2||(targetSpeed===0&&car.speed<.3))&&Math.sin(performance.now()/160)>0?0xffc21f:0x8a5510); // turn signal, or hazards while held at a light/queue
+    setIndicators(car,car.turnCd>2.2?(car.turnSignal||0):0,targetSpeed===0&&car.speed<.3,performance.now()/1000); // correct-side turn signal; hazards while held at a light/queue
     for(const w of car.wheels)w.rotation.x+=car.speed*dt/(car.wheelRadius||.39);
   }
 }
@@ -2877,7 +2892,13 @@ function updatePeds(dt){
   for(const person of stationPeople){
     const near=person.rig.group.position.distanceToSquared(player.pos)<14400||player.station===person.station;
     person.rig.group.visible=near;
-    if(near)poseHuman(person.rig,{phase:person.phase,speed:0,moving:0,idle:nowSec});
+    if(near){
+      // Waiting passengers glance down the platform for the train, or at a phone.
+      const trainNear=trains.some(t=>t.line===person.station.line&&t.cars[0].group.position.distanceToSquared(person.rig.group.position)<19600);
+      poseHuman(person.rig,{phase:person.phase,speed:0,moving:0,idle:nowSec+person.phase,lookYaw:trainNear?Math.sin(nowSec*.9+person.phase)*.45:Math.sin(nowSec*.45+person.phase)*.22,lookPitch:person.phone&&!trainNear?.28:0});
+      if(person.phone){person.phone.visible=!trainNear;
+        if(!trainNear){person.rig.shoulderL.rotation.set(-.48,.10,-.16);person.rig.elbowL.rotation.set(-1.18,0,-.06);person.rig.wristL.rotation.set(-.25,0,0);}}
+    }
   }
   for(const ped of peds){
     const g=ped.group;
