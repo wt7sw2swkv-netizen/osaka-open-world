@@ -5,10 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1d252d">
 <title>なにわオープンワールド</title>
-<link rel="stylesheet" href="css/style.css?v=58">
-<script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
-</script>
+<link rel="stylesheet" href="css/style.css?v=59">
 </head>
 <body>
 <div id="game"></div>
@@ -131,25 +128,21 @@
   <div class="panel">
     <h1>なにわオープンワールド</h1>
     <button id="startBtn">スタート</button>
-    <div id="versionBadge">v58</div>
+    <div id="versionBadge">v59</div>
   </div>
 </div>
 <div id="end" class="hidden">
   <div class="panel"><h1 id="endTitle">逮捕された</h1><p id="endText"></p><button id="restartBtn">もう一度</button></div>
 </div>
 <script>
-// v58 start bootstrap: the game module + world generation can take a
-// long while on iPhone (especially in low-power mode), and the start
-// screen is visible before it finishes. Queue an early tap instead of
-// losing it and show 読み込み中… while loading. Only a real load
-// failure may flip the button to 再読み込み: v57 also flipped it on
-// ANY window error and after a flat 25s, so a slow-but-healthy load
-// turned into 再読み込み and every tap restarted the long load from
-// zero, never reaching スタート.
+// v59: three.js is vendored locally (js/three.module.js) - no CDN,
+// no importmap. Load via dynamic import so graph failures are caught
+// (a static module graph failure does not reliably fire onerror,
+// which left the button stuck on 再読み込み). Retry once cache-busted.
 (function(){
   var btn=document.getElementById('startBtn');if(!btn)return;
   window.__gameReady=false;window.__startQueued=false;window.__loadFailed=false;window.__moduleStarted=false;
-  btn.textContent='読み込み中…';
+  btn.textContent='スタート';
   function queue(e){
     if(window.__gameReady)return;
     if(e&&e.preventDefault)e.preventDefault();
@@ -159,31 +152,15 @@
   btn.addEventListener('pointerdown',queue);
   btn.addEventListener('touchstart',queue,{passive:false});
   btn.addEventListener('click',queue);
-  function fail(){
-    if(window.__gameReady)return;
-    window.__loadFailed=true;btn.textContent='再読み込み';
+  function load(n){
+    import('./js/main.js?v=59'+(n?'&r='+Date.now():'')).catch(function(err){
+      console.warn('[load]',err);
+      if(n<1){setTimeout(function(){load(n+1);},800);return;}
+      if(!window.__gameReady){window.__loadFailed=true;btn.textContent='再読み込み';}
+    });
   }
-  window.__startLoadFail=fail;
-  window.addEventListener('error',function(e){
-    if(window.__gameReady)return;
-    // Resource errors (favicon, css, images) bubble through capture
-    // with a non-window target and say nothing about the game module.
-    if(e&&e.target&&e.target!==window)return;
-    // A runtime error before the module even started is not the game
-    // dying either; the module script's own onerror covers CDN/load
-    // failure, and the watchdog below covers a hung fetch.
-    if(!window.__moduleStarted)return;
-    setTimeout(fail,3000); // module died during generation: offer reload
-  },true);
-  // Watchdog only for a hung module fetch (CDN unreachable): if the
-  // module has started, world generation is under way however long it
-  // takes, so never declare failure just for being slow.
-  setTimeout(function(){
-    if(window.__gameReady||window.__moduleStarted)return;
-    fail();
-  },90000);
+  load(0);
 })();
 </script>
-<script type="module" src="js/main.js?v=58" onerror="if(window.__startLoadFail)window.__startLoadFail()"></script>
 </body>
 </html>
