@@ -1923,7 +1923,7 @@ const player={
   pos:new THREE.Vector3(0,0,34),yaw:0,pitch:-.08,vy:0,onGround:true,elevated:false,
   health:100,armor:35,wanted:0,money:3000,mode:'walk',car:null,ammo:12,reloading:0,lastCrime:-99,busted:0,dead:false,
   view:'third',faceAngle:Math.PI,moveAmount:0,runAmount:0,stepSide:1,insideShop:-1,escapeTimer:0,seenByPolice:false,vel:new THREE.Vector3(),landDip:0,stamina:100,
-  train:null,station:null,trainOffset:0,trainLateral:0,turnLean:0,prevFaceAngle:Math.PI
+  train:null,station:null,trainOffset:0,trainLateral:0,turnLean:0,prevFaceAngle:Math.PI,bike:null,bikeSpeed:0,bikeAngle:0,bikePhase:0,bikeLean:0
 };
 let started=false,lastShot=0,recoil=0,bob=0,shake=0,stepPhase=0,cameraPos=new THREE.Vector3(0,4,46),lookVel={x:0,y:0};
 const keys={};let joy={x:0,y:0,active:false};let gas=false,brake=false,runHeld=false,handbrake=false;
@@ -2103,6 +2103,9 @@ const missionDefs=[
   {kind:'delivery',title:'駅前の駐輪場へ荷物を届ける',target:new THREE.Vector3(24,0,-104),reward:8500},
   {kind:'collect',title:'商店街と運河の配達バッグを集める',targets:[new THREE.Vector3(-90,0,180),new THREE.Vector3(270,0,-90),new THREE.Vector3(90,0,90)],reward:11800},
   {kind:'photo',title:'自転車が行き交う通りで写真スポットに立つ',target:new THREE.Vector3(98,0,45),reward:7300,hold:3},
+  {kind:'delivery',title:'自転車で駅前から商店街へ配達する',target:new THREE.Vector3(-90,0,-45),reward:6800,needBike:true},
+  {kind:'collect',title:'駐輪場と店先の配達バッグを集める',targets:[new THREE.Vector3(24,0,-104),new THREE.Vector3(-24,0,104),new THREE.Vector3(104,0,-24)],reward:11900},
+  {kind:'photo',title:'駐輪した自転車の列が見える場所で立つ',target:new THREE.Vector3(14,0,-38),reward:7400,hold:3},
 ];
 let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWanted=false;
 // Persist cash / mission progress / condition on this device only.
@@ -2143,6 +2146,7 @@ function updateMission(dt){
   const dist=player.pos.distanceTo(target);
   if(dist<4.6){
     if(m.needCar&&player.mode!=='drive'){if(Math.random()<dt*.7)message('車で来て');return;}
+    if(m.needBike&&player.mode!=='bike'){if(Math.random()<dt*.7)message('駐輪した自転車で来て');return;}
     if(m.shop)return; // completes on purchase
     if(m.kind==='photo'){
       const speed=player.mode==='walk'?player.vel.length():99;
@@ -2289,6 +2293,28 @@ function nearestCar(maxDist=4.5){
   for(const car of cars){if(car.police)continue;const d=car.group.position.distanceTo(player.pos);if(d<bd){bd=d;best=car;}}
   return best;
 }
+function nearestParkedBike(maxDist=3.4){
+  let best=null,bd=maxDist;
+  for(const g of parkedBikes){if(!g.userData.bike)continue;const d=g.position.distanceTo(player.pos);if(d<bd){bd=d;best=g.userData.bike;}}
+  return best;
+}
+function toggleBike(){
+  if(player.dead)return;
+  if(player.mode==='bike'&&player.bike){
+    if(Math.abs(player.bikeSpeed)>3){message('止まってから降りて');return;}
+    const bike=player.bike,side=new THREE.Vector3(Math.cos(player.bikeAngle),0,-Math.sin(player.bikeAngle));
+    player.pos.copy(bike.g.position).addScaledVector(side,.85);player.pos.y=bike.g.position.y;
+    bike.g.rotation.z=.07;player.mode='walk';player.bike=null;player.bikeSpeed=0;player.vel.set(0,0,0);
+    document.body.classList.remove('cycling');$('btnEnter').textContent='乗る';$('btnRun').textContent='走る';
+    message('自転車を停めた');beep(330,.07,'sine',.045);return;
+  }
+  const bike=nearestParkedBike();if(!bike){message('近くに乗れる自転車がない');return;}
+  player.mode='bike';player.bike=bike;player.bikeSpeed=0;player.bikeAngle=bike.g.rotation.y;player.bikePhase=0;player.bikeLean=0;
+  bike.g.rotation.z=0;bike.g.visible=true;player.pos.copy(bike.g.position);player.faceAngle=player.bikeAngle;
+  player.yaw=player.bikeAngle+Math.PI;player.pitch=-.04;player.vel.set(0,0,0);player.elevated=false;
+  document.body.classList.add('cycling');$('btnEnter').textContent='降りる';$('btnRun').textContent='全力';
+  message('自転車：スティック上／Wで漕ぐ、全力で加速、調べるでベル',3.2);beep(2093,.13,'sine',.04);
+}
 function toggleCar(){
   if(player.dead)return;
   if(player.mode==='drive'&&player.car){
@@ -2346,12 +2372,16 @@ function alightTrain(){
 function toggleEnter(){
   if(player.dead)return;
   if(player.mode==='train'){alightTrain();return;}
+  if(player.mode==='bike'){toggleBike();return;}
   if(player.mode==='walk'&&player.station){
     const train=stoppedTrainAt(player.station);
     if(train){boardTrain(train);return;}
     const info=nextTrainInfo(player.station);
     message(`電車を待っている。次の電車まで約${info?Math.max(5,Math.round(info.dist/16)):30}秒`,2.6);return;
   }
+  const bike=player.mode==='walk'&&player.insideShop<0?nearestParkedBike():null;
+  const car=player.mode==='walk'?nearestCar():null;
+  if(bike&&(!car||bike.g.position.distanceTo(player.pos)<=car.group.position.distanceTo(player.pos))){toggleBike();return;}
   toggleCar();
 }
 function reload(){
@@ -2420,6 +2450,7 @@ function nearestShopEntrance(){
 }
 function interact(){
   if(!started||player.dead)return;
+  if(player.mode==='bike'){honk();return;}
   if(player.mode==='train'){alightTrain();return;}
   if(player.mode==='walk'&&player.station){
     const station=player.station,train=stoppedTrainAt(station);
@@ -2455,11 +2486,13 @@ function interact(){
     const shop=shops[idx];player.insideShop=idx;player.vel.set(0,0,0);player.pos.copy(shop.entrancePos);player.yaw=0;player.elevated=false;
     message(`${shop.name}：${shop.item.label} ¥${shop.item.price.toLocaleString('ja-JP')}`,3);beep(660,.1,'sine',.06);noiseBurst(.06,.05,900);return;
   }
-  const car=nearestCar(6);
-  if(car&&player.mode==='walk')message('「乗る」で運転できる');
+  const bike=nearestParkedBike(4.2);
+  if(bike&&player.mode==='walk')message('「乗る」で自転車に乗れる');
+  else if(nearestCar(6)&&player.mode==='walk')message('「乗る」で運転できる');
   else message('黄色いマーカーが次の目的地');
 }
 function interactLabel(){
+  if(player.mode==='bike')return 'ベル';
   if(player.mode==='train')return player.train.station?'降りる':'次は'+player.train.nextStation.name;
   if(player.mode==='walk'&&player.station){
     if(stoppedTrainAt(player.station))return '電車に乗る';
@@ -2473,16 +2506,19 @@ function interactLabel(){
     return '調べる';
   }
   const station=nearestStationEntrance();if(station)return station.name+'駅';
-  return nearestShopEntrance()>=0?'店に入る':'調べる';
+  if(nearestShopEntrance()>=0)return '店に入る';
+  return nearestParkedBike(4.2)?'自転車に乗る':'調べる';
 }
 
 // Car horn: startles nearby pedestrians (and street animals) out of the way.
 let lastHorn=-99,hornReadyAt=0;
 function honk(){
-  if(!started||player.mode!=='drive'||!player.car)return;
+  if(!started||(player.mode!=='drive'&&player.mode!=='bike'))return;
   const now=performance.now()/1000;if(now<hornReadyAt)return;hornReadyAt=now+.45;lastHorn=now;
-  beep(370,.34,'square',.055);beep(466,.34,'square',.045);
-  const cp=player.car.group.position,fwd={x:Math.sin(player.car.angle),z:Math.cos(player.car.angle)};
+  if(player.mode==='bike'){beep(2093,.16,'sine',.05);setTimeout(()=>beep(2093,.14,'sine',.045),170);}
+  else{beep(370,.34,'square',.055);beep(466,.34,'square',.045);}
+  const cp=player.mode==='bike'?player.pos:player.car.group.position;
+  const heading=player.mode==='bike'?player.bikeAngle:player.car.angle,fwd={x:Math.sin(heading),z:Math.cos(heading)};
   for(const ped of peds){
     if(ped.dead)continue;
     const dx=ped.group.position.x-cp.x,dz=ped.group.position.z-cp.z,d=Math.hypot(dx,dz);
@@ -2734,6 +2770,87 @@ function updatePlayer(dt,now){
     }
     if(engineGain)engineGain.gain.value=0;
     if(skidGain)skidGain.gain.value=0;
+  }else if(player.mode==='bike'&&player.bike){
+    const bike=player.bike;
+    const pedal=clamp((gas||keys.KeyW?1:0)-(brake||keys.KeyS?1:0)-joy.y,-1,1);
+    const sprint=(keys.ShiftLeft||keys.ShiftRight||runHeld)&&player.stamina>2&&pedal>0;
+    player.stamina=clamp(player.stamina+(sprint&&Math.abs(player.bikeSpeed)>3?-7*dt:8*dt),0,100);
+    const wet=worldState.rainAmount>.35||worldState.wetness>.55;
+    const maxSpeed=(sprint?11.2:8.4)*(wet?.88:1);
+    if(pedal>0)player.bikeSpeed+=pedal*(sprint?4.6:3.4)*(1-Math.max(0,player.bikeSpeed)/(maxSpeed+2.5))*dt;
+    else if(pedal<0)player.bikeSpeed+=pedal*(player.bikeSpeed>.4?7.5:2.2)*dt;
+    player.bikeSpeed-=player.bikeSpeed*(handbrake?.9:.16)*dt;
+    if(Math.abs(player.bikeSpeed)<.035&&pedal===0)player.bikeSpeed=0;
+    player.bikeSpeed=clamp(player.bikeSpeed,-1.4,maxSpeed);
+    const steer=clamp(inputX,-1,1);
+    if(Math.abs(player.bikeSpeed)>.25)
+      player.bikeAngle+=steer*dt*clamp(Math.abs(player.bikeSpeed)/3.6,.25,1.55)*Math.sign(player.bikeSpeed)*(wet?.88:1);
+    player.bikeLean=lerp(player.bikeLean,-steer*clamp(Math.abs(player.bikeSpeed)/9,0,1)*.20+Math.sin(now*2.2)*.008*clamp(Math.abs(player.bikeSpeed)/5,0,1),1-Math.exp(-7*dt));
+    const forward=new THREE.Vector3(Math.sin(player.bikeAngle),0,Math.cos(player.bikeAngle));
+    const before=player.pos.clone();
+    player.pos.addScaledVector(forward,player.bikeSpeed*dt);
+    const gy=groundHeight(player.pos,player.pos.y,false);
+    player.pos.y=lerp(player.pos.y,gy,1-Math.pow(.001,dt));player.elevated=gy>4;player.onGround=true;
+    resolveCollisions(player.pos,.55,false);
+    if(before.distanceTo(player.pos)<Math.abs(player.bikeSpeed)*dt*.25&&Math.abs(player.bikeSpeed)>5){
+      damagePlayer(Math.abs(player.bikeSpeed)*.55,'自転車でぶつかった。');noiseBurst(.18,.2,620);shake=Math.min(1,shake+.35);player.bikeSpeed*=.25;
+    }
+    for(const car of cars){
+      const d=car.group.position.distanceTo(player.pos);
+      if(d<2.15&&Math.abs(car.group.position.y-player.pos.y)<2){
+        const away=player.pos.clone().sub(car.group.position);away.y=0;
+        if(away.lengthSq()<.01)away.set(1,0,0);away.normalize();
+        player.pos.addScaledVector(away,2.15-d);
+        if(Math.abs(player.bikeSpeed)>5){damagePlayer(4,'車にぶつかった。');noiseBurst(.16,.18,560);player.bikeSpeed*=.35;}
+      }
+    }
+    player.vel.copy(forward).multiplyScalar(player.bikeSpeed);
+    player.faceAngle=player.bikeAngle;
+    player.moveAmount=clamp(Math.abs(player.bikeSpeed)/8.4,0,1);
+    player.runAmount=lerp(player.runAmount,sprint?clamp(Math.abs(player.bikeSpeed)/11,0,1):0,1-Math.exp(-5*dt));
+    bike.g.position.copy(player.pos);bike.g.rotation.set(0,player.bikeAngle,player.bikeLean);bike.g.visible=true;
+    const prevPhase=player.bikePhase;
+    player.bikePhase+=dt*player.bikeSpeed*2.05;
+    for(const w of bike.wheels)w.rotation.x+=dt*player.bikeSpeed/.34;
+    bike.pedals.forEach((pedalMesh,i)=>{const a=player.bikePhase+i*Math.PI;pedalMesh.position.y=.30+Math.sin(a)*.17;pedalMesh.position.z=.02+Math.cos(a)*.17;});
+    if(Math.floor(prevPhase/Math.PI)!==Math.floor(player.bikePhase/Math.PI)&&Math.abs(player.bikeSpeed)>1.2)
+      noiseBurst(.025,.012+Math.abs(player.bikeSpeed)*.0015,1500);
+    if(wet&&Math.abs(player.bikeSpeed)>5&&Math.random()<dt*10)
+      puff(player.pos.clone().add(new THREE.Vector3(rand(-.2,.2),.08,rand(-.2,.2))),0xd7e8f2,1,.8);
+    // Seated pedalling avatar, matching the NPC cyclists.
+    playerAvatar.visible=player.view!=='first';
+    const seatOffset=new THREE.Vector3(0,.04,-.16).applyAxisAngle(new THREE.Vector3(0,1,0),player.bikeAngle);
+    playerAvatar.position.copy(player.pos).add(seatOffset);
+    playerAvatar.rotation.set(0,player.bikeAngle,player.bikeLean);
+    poseHuman(playerRig,{phase:player.bikePhase,speed:0,moving:0,run:0,dt,aim:0,idle:now,lookYaw:clamp(-steer*.18,-.25,.25)});
+    playerRig.hips.position.y=playerRig.baseHipY-.17+Math.abs(Math.sin(player.bikePhase))*.012;
+    playerRig.hips.position.z=-.05;
+    playerRig.spine.rotation.x+=.16;playerRig.chest.rotation.x+=.10;playerRig.neck.rotation.x-=.12;
+    for(const side of[-1,1]){
+      const key=side<0?'L':'R',a=player.bikePhase+(side<0?0:Math.PI);
+      playerRig['hip'+key].rotation.set(-.88-Math.sin(a)*.34,0,side*.07);
+      playerRig['knee'+key].rotation.x=.82+Math.max(0,-Math.cos(a))*.62;
+      playerRig['ankle'+key].rotation.x=.18+Math.sin(a+.6)*.22;
+      playerRig['shoulder'+key].rotation.set(-.78,side*.06,side*.16);
+      playerRig['elbow'+key].rotation.set(-.28,0,side*.05);
+    }
+    gun.visible=false;if(playerRig.handGun)playerRig.handGun.visible=false;
+    const behindYaw=player.bikeAngle+Math.PI;
+    if(!lookPointer&&Math.abs(player.bikeSpeed)>1.2)player.yaw=angleLerp(player.yaw,behindYaw,1-Math.pow(.01,dt));
+    if(player.view==='first'){
+      camera.position.copy(player.pos).addScaledVector(forward,.08);camera.position.y+=1.58+Math.sin(player.bikePhase*2)*.008*player.moveAmount;
+      cameraPos.copy(camera.position);
+      if(!lookPointer)player.yaw=angleLerp(player.yaw,behindYaw,1-Math.pow(.00001,dt));
+      player.pitch=lerp(player.pitch,-.03,dt*3);
+    }else{
+      const dist=player.view==='far'?9.5:6.1;
+      const target=player.pos.clone();target.y+=1.25;
+      const desired=target.clone().add(new THREE.Vector3(Math.sin(player.yaw)*Math.cos(player.pitch)*dist,1.35-Math.sin(player.pitch)*dist*.55,Math.cos(player.yaw)*Math.cos(player.pitch)*dist));
+      cameraCollide(desired,target);
+      cameraPos.lerp(desired,1-Math.exp(-9*dt));camera.position.copy(cameraPos);
+    }
+    if(engineGain)engineGain.gain.value=0;
+    if(skidGain)skidGain.gain.value=0;
   }else if(player.car){
     const car=player.car;
     const throttle=clamp((gas||keys.KeyW?1:0)-(brake||keys.KeyS?1:0)-joy.y*.9,-1,1);
@@ -2803,14 +2920,14 @@ function updatePlayer(dt,now){
     if(Math.abs(car.slip||0)>.2&&Math.abs(car.speed)>12&&Math.random()<dt*22)puff(car.group.position.clone().add(new THREE.Vector3(rand(-1,1),.25,rand(-1.6,1.6))),0xe8e8e8,1,1.1);
     if((worldState.rainAmount>.3||worldState.wetness>.5)&&Math.abs(car.speed)>11&&Math.random()<dt*16){const back=car.group.position.clone().addScaledVector(forward,-2.1);back.y+=.22;back.x+=rand(-.75,.75);back.z+=rand(-.75,.75);puff(back,0xd7e8f2,1,1.25);}
   }
-  const targetFov=72+(player.mode==='drive'&&player.car?clamp(Math.abs(player.car.speed)/46,0,1)*10:player.runAmount*2.4);
+  const targetFov=72+(player.mode==='drive'&&player.car?clamp(Math.abs(player.car.speed)/46,0,1)*10:player.mode==='bike'?clamp(Math.abs(player.bikeSpeed)/11,0,1)*4:player.runAmount*2.4);
   if(Math.abs(camera.fov-targetFov)>.05){camera.fov=lerp(camera.fov,targetFov,dt*4);camera.updateProjectionMatrix();}
   recoil=Math.max(0,recoil-dt*7);muzzle.intensity=Math.max(0,muzzle.intensity-dt*260);
   shake=Math.max(0,shake-dt*2.4);
   camera.rotation.order='YXZ';
   camera.rotation.y=player.yaw+rand(-shake,shake)*.025;
   camera.rotation.x=player.pitch+recoil*.035+rand(-shake,shake)*.02;
-  camera.rotation.z=rand(-shake,shake)*.012+(player.mode==='walk'&&player.view==='first'?Math.sin(bob)*lerp(.004,.011,player.runAmount)*clamp(player.vel.length()/2.4,0,1):0);
+  camera.rotation.z=rand(-shake,shake)*.012+(player.mode==='bike'?player.bikeLean*.35:0)+(player.mode==='walk'&&player.view==='first'?Math.sin(bob)*lerp(.004,.011,player.runAmount)*clamp(player.vel.length()/2.4,0,1):0);
   gun.position.set(.34,-.34+Math.sin(bob*.7)*.009,-.72+recoil*.09);
   gun.rotation.x=recoil*.16;
   player.health=clamp(player.health+dt*.45,0,100);
@@ -2836,7 +2953,7 @@ let targetSpeed=(car.cruise||(car.cruise=rand(8.6,12.4)))*(worldState.rainAmount
     if(car.group.position.distanceToSquared(player.pos)<67600){
       const gapSpeed=d2=>d2<10?0:d2<20?1.6:d2<42?3.4:99;
       for(const ped of peds)if(!ped.dead)targetSpeed=Math.min(targetSpeed,gapSpeed(ped.group.position.distanceToSquared(ahead)));
-      if(player.mode==='walk')targetSpeed=Math.min(targetSpeed,gapSpeed(player.pos.distanceToSquared(ahead)));
+      if(player.mode==='walk'||player.mode==='bike')targetSpeed=Math.min(targetSpeed,gapSpeed(player.pos.distanceToSquared(ahead)));
       for(const other of cars)if(other!==car&&other.group.position.distanceToSquared(ahead)<42)targetSpeed=Math.min(targetSpeed,Math.max(0,Math.abs(other.speed)-.8));
     }
     const phase=signalPhase();
@@ -2934,7 +3051,7 @@ function updatePolice(dt,now){
     }
   }
   player.seenByPolice=player.wanted>0&&nearest<88&&player.insideShop<0&&player.mode!=='train'&&!player.station;
-  const playerSpeed=player.mode==='drive'&&player.car?Math.abs(player.car.speed):player.mode==='train'&&player.train?player.train.speed:(joy.x||joy.y||keys.KeyW?5:0);
+  const playerSpeed=player.mode==='drive'&&player.car?Math.abs(player.car.speed):player.mode==='bike'?Math.abs(player.bikeSpeed):player.mode==='train'&&player.train?player.train.speed:(joy.x||joy.y||keys.KeyW?5:0);
   if(player.wanted>0&&nearest<9&&playerSpeed<2.5&&player.insideShop<0&&!player.station&&player.mode!=='train'){
     player.busted+=dt;message(`逃げて！逮捕まで ${(3-player.busted).toFixed(1)}秒`,.25);
     if(player.busted>3)endGame('逮捕された','警察に囲まれて逃げられなかった。');
@@ -3052,10 +3169,13 @@ function updatePeds(dt){
         ped.umbrella.rotation.z=-.10+Math.sin(ped.phase)*.035;ped.umbrella.rotation.x=.14*worldState.rainAmount+Math.sin(ped.phase*.7)*.02;
       }
     }
-    // Run over by player's car
+    // Run over by player's car / knocked down by player's bicycle
     if(player.mode==='drive'&&player.car&&Math.abs(player.car.speed)>4.5&&g.position.distanceTo(player.car.group.position)<1.85&&Math.abs(g.position.y-player.car.group.position.y)<2){
       puff(g.position.clone().add(new THREE.Vector3(0,.8,0)),0x9e2a2a,12,2.4);noiseBurst(.2,.24,520);shake=Math.min(1,shake+.35);
       killPed(ped,'car');player.car.speed*=.82;
+    }else if(player.mode==='bike'&&Math.abs(player.bikeSpeed)>5.5&&g.position.distanceTo(player.pos)<1.15&&Math.abs(g.position.y-player.pos.y)<2){
+      puff(g.position.clone().add(new THREE.Vector3(0,.8,0)),0x9e2a2a,8,1.8);noiseBurst(.16,.18,520);shake=Math.min(1,shake+.25);
+      killPed(ped,'bike');player.bikeSpeed*=.55;
     }
   }
 }
@@ -3167,7 +3287,7 @@ function updateCats(dt,now){
     if(!cat.g.visible)continue;
     const p=cat.g.position;
     const dxp=p.x-player.pos.x,dzp=p.z-player.pos.z,distP=Math.hypot(dxp,dzp);
-    const threat=started&&((distP<7&&(player.mode==='drive'||player.runAmount>.45||now-lastShot<1.2))||(distP<13&&now-lastHorn<1.0));
+    const threat=started&&((distP<7&&((player.mode==='drive'||(player.mode==='bike'&&Math.abs(player.bikeSpeed)>5))||player.runAmount>.45||now-lastShot<1.2))||(distP<13&&now-lastHorn<1.0));
     cat.timer-=dt;cat.meowCd-=dt;
     let targetSpeed=0;
     if(threat){cat.state='flee';cat.timer=Math.max(cat.timer,.9);
@@ -3265,7 +3385,7 @@ function updatePigeons(dt,now){
     const p=pg.g.position;
     const dxp=p.x-player.pos.x,dzp=p.z-player.pos.z,distP=Math.hypot(dxp,dzp);
     pg.timer-=dt;
-    const rushed=started&&pg.state!=='fly'&&((distP<5.5&&(player.mode==='drive'||player.runAmount>.4||now-lastShot<1.4||distP<1.6))||(distP<12&&now-lastHorn<1.0));
+    const rushed=started&&pg.state!=='fly'&&((distP<5.5&&((player.mode==='drive'||(player.mode==='bike'&&Math.abs(player.bikeSpeed)>5))||player.runAmount>.4||now-lastShot<1.4||distP<1.6))||(distP<12&&now-lastHorn<1.0));
     if(rushed){
       pg.state='fly';pg.flyT=rand(2.6,4.2);pg.vy=rand(2.6,3.6);
       pg.angle=Math.atan2(dxp,dzp)+rand(-.7,.7);
@@ -3532,7 +3652,7 @@ const parkedBikes=[];
   for(const [x,z,rot] of spots){
     if(isWaterAt(x,z))continue;
     const bike=makeBicycle();bike.g.position.set(x,0,z);bike.g.rotation.y=rot;bike.g.rotation.z=.07;
-    scene.add(bike.g);parkedBikes.push(bike.g);
+    bike.g.userData.bike=bike;scene.add(bike.g);parkedBikes.push(bike.g);
   }
 }
 const cyclists=[];
@@ -3551,7 +3671,7 @@ function updateCyclists(dt,now){
     const ahead=c.vertical?(player.pos.z-g.position.z)*c.dir:(player.pos.x-g.position.x)*c.dir;
     const side=c.vertical?Math.abs(player.pos.x-g.position.x):Math.abs(player.pos.z-g.position.z);
     let target=c.speed*(worldState.rainAmount>.35?.78:1);
-    if(ahead>0&&ahead<9&&side<2.4&&player.mode==='walk'){
+    if(ahead>0&&ahead<9&&side<2.4&&(player.mode==='walk'||player.mode==='bike')){
       target=Math.min(target,1.6);c.bellCd-=dt;
       if(c.bellCd<=0&&started){c.bellCd=rand(5,11);beep(2093,.16,'sine',.045);setTimeout(()=>beep(2093,.14,'sine',.04),170);}
       c.lateral=lerp(c.lateral,(c.vertical?Math.sign(g.position.x-player.pos.x||1):Math.sign(g.position.z-player.pos.z||1))*1.6,1-Math.exp(-3*dt));
@@ -3769,12 +3889,12 @@ function drawMinimap(){
   }
   x.fillStyle='#fff';x.font='900 13px sans-serif';x.textAlign='center';x.fillText('N',S/2,16);
   { // view cone toward camera facing
-    const viewHeading=player.mode==='drive'&&player.car?player.car.angle:player.yaw+Math.PI;
+    const viewHeading=player.mode==='drive'&&player.car?player.car.angle:player.mode==='bike'?player.bikeAngle:player.yaw+Math.PI;
     x.save();x.translate(S/2,S/2);x.rotate(Math.atan2(Math.sin(viewHeading),-Math.cos(viewHeading))+Math.PI);
     x.fillStyle='rgba(255,255,255,.16)';x.beginPath();x.moveTo(0,0);x.arc(0,0,34,-Math.PI/2-.42,-Math.PI/2+.42);x.closePath();x.fill();x.restore();
   }
   x.save();x.translate(S/2,S/2);
-  const heading=player.mode==='drive'&&player.car?player.car.angle:player.faceAngle;
+  const heading=player.mode==='drive'&&player.car?player.car.angle:player.mode==='bike'?player.bikeAngle:player.faceAngle;
   x.rotate(Math.atan2(Math.sin(heading),-Math.cos(heading))+Math.PI);
   x.fillStyle='#fff';x.strokeStyle='#111';x.lineWidth=1.5;x.beginPath();x.moveTo(0,-9);x.lineTo(6,7);x.lineTo(0,3.5);x.lineTo(-6,7);x.closePath();x.fill();x.stroke();x.restore();
 }
@@ -3792,13 +3912,13 @@ function updateHUD(dt){
   const mission=currentMission();
   $('objectiveText').textContent=mission.title;
   const timeLeft=missionTimeLeft();
-  $('objectiveDist').textContent=player.insideShop>=0?'店の中':mission.kind==='escape'?(player.wanted?'警察の視界を切ろう':'手配度が付いたら逃げ切ろう'):`目的地まで ${Math.round(player.pos.distanceTo(missionTarget()))}m${mission.needCar&&player.mode!=='drive'?'（車で）':mission.kind==='train'?'（駅入口へ）':''} ${(()=>{const t=missionTarget(),a=Math.atan2(-(t.x-player.pos.x),-(t.z-player.pos.z))-player.yaw;const n=((a+Math.PI*3)%(Math.PI*2))-Math.PI;return ['↑','↗','→','↘','↓','↙','←','↖'][Math.round(n/(Math.PI/4)+8)%8];})()}${timeLeft!==null?` ／ 残り${Math.ceil(timeLeft)}秒`:''}${mission.kind==='collect'?` ／ ${missionCheckpoint}/${mission.targets.length}`:''}${mission.reward?` ／ 報酬¥${mission.reward.toLocaleString('ja-JP')}`:''}`;
+  $('objectiveDist').textContent=player.insideShop>=0?'店の中':mission.kind==='escape'?(player.wanted?'警察の視界を切ろう':'手配度が付いたら逃げ切ろう'):`目的地まで ${Math.round(player.pos.distanceTo(missionTarget()))}m${mission.needCar&&player.mode!=='drive'?'（車で）':mission.needBike&&player.mode!=='bike'?'（自転車で）':mission.kind==='train'?'（駅入口へ）':''} ${(()=>{const t=missionTarget(),a=Math.atan2(-(t.x-player.pos.x),-(t.z-player.pos.z))-player.yaw;const n=((a+Math.PI*3)%(Math.PI*2))-Math.PI;return ['↑','↗','→','↘','↓','↙','←','↖'][Math.round(n/(Math.PI/4)+8)%8];})()}${timeLeft!==null?` ／ 残り${Math.ceil(timeLeft)}秒`:''}${mission.kind==='collect'?` ／ ${missionCheckpoint}/${mission.targets.length}`:''}${mission.reward?` ／ 報酬¥${mission.reward.toLocaleString('ja-JP')}`:''}`;
   $('btnInteract').textContent=interactLabel();
   $('money').textContent='¥'+player.money.toLocaleString('ja-JP');
   $('place').textContent=placeName();
-  $('weapon').textContent=player.mode==='train'&&player.train?player.train.line.name:player.station?player.station.line.name:'ピストル';
-  $('ammo').textContent=player.mode==='drive'?'運転中':player.mode==='train'&&player.train?`次は ${player.train.nextStation.name}`:`${player.ammo} / ∞`;
-  $('speed').textContent=player.mode==='drive'&&player.car?`${Math.round(Math.abs(player.car.speed)*3.6)} km/h`:player.mode==='train'&&player.train?`${Math.round(player.train.speed*3.6)} km/h`:(player.stamina<96?`スタミナ ${Math.round(player.stamina)}`:'');
+  $('weapon').textContent=player.mode==='bike'?'自転車':player.mode==='train'&&player.train?player.train.line.name:player.station?player.station.line.name:'ピストル';
+  $('ammo').textContent=player.mode==='bike'?'漕いで移動':player.mode==='drive'?'運転中':player.mode==='train'&&player.train?`次は ${player.train.nextStation.name}`:`${player.ammo} / ∞`;
+  $('speed').textContent=player.mode==='bike'?`${Math.round(Math.abs(player.bikeSpeed)*3.6)} km/h`:player.mode==='drive'&&player.car?`${Math.round(Math.abs(player.car.speed)*3.6)} km/h`:player.mode==='train'&&player.train?`${Math.round(player.train.speed*3.6)} km/h`:(player.stamina<96?`スタミナ ${Math.round(player.stamina)}`:'');
   if((minimapTick++&1)===0)drawMinimap();
 }
 // GTA-style compass strip: cardinal ticks scroll with heading, ◆ marks the mission bearing.
@@ -3850,7 +3970,7 @@ function animate(){
     for(const ped of peds)ped.group.visible=ped.group.position.distanceToSquared(player.pos)<48400;
     for(const cat of cats)cat.g.visible=cat.g.position.distanceToSquared(player.pos)<32400;
     for(const pg of pigeons)pg.g.visible=pg.g.position.distanceToSquared(player.pos)<25600||pg.state==='fly';
-    for(const pb of parkedBikes)pb.visible=pb.position.distanceToSquared(player.pos)<19600;
+    for(const pb of parkedBikes)pb.visible=pb===player.bike?.g||pb.position.distanceToSquared(player.pos)<19600;
     for(const car of cars){
       const d2=car.group.position.distanceToSquared(player.pos);
       car.group.visible=car===player.car||car.police||d2<78400;
