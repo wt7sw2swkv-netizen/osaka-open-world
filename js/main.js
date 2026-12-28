@@ -242,13 +242,13 @@ const INNER_EXPRESSWAY=roundedRectPoints(0,0,158,142,48,20);
 const OUTER_EXPRESSWAY=roundedRectPoints(0,10,398,348,62,24);
 const EXPRESSWAY_RAMPS=[
   {a:[115,142],b:[115,242],name:'環状高速・南入口'},
-  {a:[-126,-132],b:[-198,-198],name:'環状高速・北西入口'},
+  {a:[-158,-60],b:[-248,-120],name:'環状高速・北西入口'},
   {a:[0,-142],b:[0,-232],name:'環状高速・北入口'},
   {a:[158,0],b:[248,0],name:'環状高速・東入口'},
   {a:[-158,0],b:[-248,0],name:'環状高速・西入口'},
-  {a:[137,119],b:[210,186],name:'環状高速・南東入口'},
-  {a:[-137,119],b:[-210,186],name:'環状高速・南西入口'},
-  {a:[137,-119],b:[210,-186],name:'環状高速・北東入口'},
+  {a:[158,60],b:[248,120],name:'環状高速・南東入口'},
+  {a:[-158,60],b:[-248,120],name:'環状高速・南西入口'},
+  {a:[158,-60],b:[248,-120],name:'環状高速・北東入口'},
   {a:[214,358],b:[214,286],name:'近畿外環・南入口'},
   {a:[-398,126],b:[-326,126],name:'湾岸高速・港入口'},
   {a:[398,-126],b:[326,-126],name:'近畿外環・東入口'},
@@ -257,7 +257,11 @@ const EXPRESSWAY_RAMPS=[
   {a:[372,268],b:[292,202],name:'近畿外環・南東入口'},
   {a:[-372,268],b:[-292,202],name:'湾岸高速・南西入口'},
   {a:[-372,-248],b:[-292,-184],name:'湾岸高速・北西入口'}
-];
+].map(r=>{ // v56: ramps start at the deck edge, not the deck centreline,
+  // so the merge wedge does not pull loop traffic down to ramp height
+  const dx=r.b[0]-r.a[0],dz=r.b[1]-r.a[1],len=Math.hypot(dx,dz)||1;
+  return {...r,a:[r.a[0]+dx/len*8.5,r.a[1]+dz/len*8.5]};
+});
 function expresswayInfo(x,z){
   const inner=nearestOnPolyline(INNER_EXPRESSWAY,x,z,true);
   const outer=nearestOnPolyline(OUTER_EXPRESSWAY,x,z,true);
@@ -1216,46 +1220,140 @@ function updateSignals(dt,now){
 }
 
 // Expressways: inner city ring + outer ring (bay / Yodo left bank / east / Yamato side)
+// v56: one continuous ribbon per ring/ramp (no stepped boxes, no overlapping
+// segment tops flickering at corners, no 200m pillar gaps). The visual deck
+// width matches groundHeight()/resolveCollisions() so driving a full loop
+// never floats off the edge or dips at ramp junctions.
 const EXP=330, EXP_H=9; // EXP kept for legacy HUD/mission references
-function expresswaySegment(a,b){
-  segmentStrip(a,b,19,EXP_H-.35,concreteMat,scene,.75);
-  segmentStrip(a,b,17,EXP_H+.06,segmentRoadMat,scene,.10);
-  segmentRail(a,b,-9.2,EXP_H+.62);segmentRail(a,b,9.2,EXP_H+.62);
-  // lane dashes
-  const len=Math.hypot(b[0]-a[0],b[1]-a[1]),steps=Math.max(1,Math.floor(len/18));
-  for(let i=0;i<=steps;i++){
-    const t=i/steps,x=lerp(a[0],b[0],t),z=lerp(a[1],b[1],t);
-    const dash=box(5,.06,.42,whiteMat,x,EXP_H+.14,z,scene,false);
-    dash.rotation.y=-Math.atan2(b[1]-a[1],b[0]-a[0]);
+function subdividedLoop(points,maxSeg=26){
+  const out=[];
+  for(let i=0;i<points.length;i++){
+    const a=points[i],b=points[(i+1)%points.length];
+    const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    if(len<.01)continue; // roundedRectPoints repeats its first point
+    const n=Math.max(1,Math.ceil(len/maxSeg));
+    for(let j=0;j<n;j++)out.push([lerp(a[0],b[0],j/n),lerp(a[1],b[1],j/n)]);
   }
+  return out;
 }
+function ribbonMesh(samples,width,mat,{loop=false,skirt=0,uvScale=1/13,kind='structure'}={}){
+  // samples: [{x,z,y}] centreline. Builds top strip + optional side skirts.
+  const n=samples.length,pos=[],uv=[],idx=[];
+  let dist=0;
+  const frame=i=>{
+    const a=samples[loop?(i-1+n)%n:Math.max(0,i-1)],b=samples[loop?(i+1)%n:Math.min(n-1,i+1)];
+    const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1;
+    return {nx:-dz/len,nz:dx/len};
+  };
+  for(let i=0;i<n;i++){
+    const p=samples[i],{nx,nz}=frame(i);
+    if(i>0)dist+=Math.hypot(p.x-samples[i-1].x,p.z-samples[i-1].z);
+    pos.push(p.x+nx*width/2,p.y,p.z+nz*width/2, p.x-nx*width/2,p.y,p.z-nz*width/2);
+    uv.push(dist*uvScale,0, dist*uvScale,width*uvScale);
+    if(skirt>0){ // duplicated edge verts so skirt normals stay vertical
+      pos.push(p.x+nx*width/2,p.y,p.z+nz*width/2, p.x+nx*width/2,p.y-skirt,p.z+nz*width/2,
+               p.x-nx*width/2,p.y,p.z-nz*width/2, p.x-nx*width/2,p.y-skirt,p.z-nz*width/2);
+      uv.push(dist*uvScale,0,dist*uvScale,skirt*uvScale,dist*uvScale,0,dist*uvScale,skirt*uvScale);
+    }
+  }
+  const stride=skirt>0?6:2,segCount=loop?n:n-1;
+  for(let i=0;i<segCount;i++){
+    const a=i*stride,b=((i+1)%n)*stride;
+    idx.push(a,b,a+1, b,b+1,a+1); // top
+    if(skirt>0){
+      idx.push(a+2,b+2,a+3, b+2,b+3,a+3); // left skirt
+      idx.push(a+4,a+5,b+4, b+4,a+5,b+5); // right skirt
+    }
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3));
+  geo.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(uv),2));
+  geo.setIndex(idx);geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,mat);mesh.receiveShadow=true;scene.add(mesh);
+  markShootable(mesh,kind);return mesh;
+}
+const expDashTransforms=[],expEdgeTransforms=[],expPillarTransforms=[];
 function expresswayRing(points){
-  for(let i=0;i<points.length;i++)expresswaySegment(points[i],points[(i+1)%points.length]);
-  for(let i=0;i<points.length;i+=2){
-    const [x,z]=points[i];
-    cyl(1.45,1.9,EXP_H,concreteMat,x,EXP_H/2-.3,z,scene,12);
-    box(7,.8,2.2,concreteMat,x,EXP_H-1.15,z,scene,false).rotation.y=-Math.atan2(points[(i+1)%points.length][1]-z,points[(i+1)%points.length][0]-x);
+  const pts=subdividedLoop(points,26);
+  const samples=pts.map(([x,z])=>({x,z,y:EXP_H}));
+  ribbonMesh(samples.map(p=>({...p,y:EXP_H-.42})),19.4,concreteMat,{loop:true,skirt:.85});
+  const deck=ribbonMesh(samples,17,segmentRoadMat,{loop:true,kind:'road'});
+  deck.material=segmentRoadMaterial(13,17);
+  // guard rails as continuous ribbons at the deck edge
+  for(const side of[-1,1]){
+    const rail=samples.map((p,i)=>{
+      const a=samples[(i-1+samples.length)%samples.length],b=samples[(i+1)%samples.length];
+      const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1;
+      return {x:p.x+(-dz/len)*8.55*side,z:p.z+(dx/len)*8.55*side,y:EXP_H+.58};
+    });
+    ribbonMesh(rail,.42,steelMat,{loop:true,skirt:.62});
+  }
+  // centre dashes + edge lines + pillars, all instanced (3 draw calls total)
+  let acc=0;
+  for(let i=0;i<pts.length;i++){
+    const a=pts[i],b=pts[(i+1)%pts.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    const ang=-Math.atan2(b[1]-a[1],b[0]-a[0]);
+    expEdgeTransforms.push({x:(a[0]+b[0])/2,z:(a[1]+b[1])/2,ang,len,off:-7.7});
+    expEdgeTransforms.push({x:(a[0]+b[0])/2,z:(a[1]+b[1])/2,ang,len,off:7.7});
+    acc+=len;
+    if(acc>=36){acc=0;expPillarTransforms.push({x:a[0],z:a[1],ang});}
+    for(let d=4;d<len;d+=12){
+      const t=d/len;
+      expDashTransforms.push({x:lerp(a[0],b[0],t),z:lerp(a[1],b[1],t),ang});
+    }
   }
 }
 {
   expresswayRing(INNER_EXPRESSWAY);
   expresswayRing(OUTER_EXPRESSWAY);
   for(const ramp of EXPRESSWAY_RAMPS){
-    const steps=9;
-    for(let i=0;i<steps;i++){
-      const t0=i/steps,t1=(i+1)/steps;
-      const a=[lerp(ramp.a[0],ramp.b[0],t0),lerp(ramp.a[1],ramp.b[1],t0)];
-      const b=[lerp(ramp.a[0],ramp.b[0],t1),lerp(ramp.a[1],ramp.b[1],t1)];
-      const y=lerp(EXP_H,0,(t0+t1)/2);
-      segmentStrip(a,b,17,y-.3,concreteMat,scene,.7);
-      segmentStrip(a,b,15,y+.08,segmentRoadMat,scene,.09);
-      segmentRail(a,b,-8.2,y+.55);segmentRail(a,b,8.2,y+.55);
-      if(i%3===1&&y>1.4)cyl(1.2,1.6,y,concreteMat,(a[0]+b[0])/2,y/2-.2,(a[1]+b[1])/2,scene,10);
+    // smooth ramp ribbon: height eases from deck to street, matching
+    // expresswayInfo().ramp.height=(1-t)*9 closely enough that the car
+    // neither sinks into nor floats above the surface.
+    const len=Math.hypot(ramp.b[0]-ramp.a[0],ramp.b[1]-ramp.a[1]);
+    const steps=Math.max(10,Math.ceil(len/9)),samples=[];
+    for(let i=0;i<=steps;i++){
+      const t=i/steps;
+      samples.push({x:lerp(ramp.a[0],ramp.b[0],t),z:lerp(ramp.a[1],ramp.b[1],t),y:(1-t)*EXP_H});
+    }
+    ribbonMesh(samples.map(p=>({...p,y:p.y-.40})),17.4,concreteMat,{skirt:.8});
+    const deck=ribbonMesh(samples,15.4,segmentRoadMat,{kind:'road'});
+    deck.material=segmentRoadMaterial(13,15.4);
+    const dx=ramp.b[0]-ramp.a[0],dz=ramp.b[1]-ramp.a[1],dl=Math.hypot(dx,dz)||1;
+    for(const side of[-1,1]){
+      const rail=samples.map(p=>({x:p.x+(-dz/dl)*7.85*side,z:p.z+(dx/dl)*7.85*side,y:p.y+.55}));
+      ribbonMesh(rail,.4,steelMat,{skirt:.58});
+    }
+    for(let i=2;i<steps;i+=3){
+      const p=samples[i];
+      if(p.y>1.6)expPillarTransforms.push({x:p.x,z:p.z,ang:-Math.atan2(dz,dx),h:p.y});
     }
     const sign=new THREE.Mesh(new THREE.PlaneGeometry(24,6.5),new THREE.MeshBasicMaterial({map:signTexture(ramp.name,'#1565c0'),side:THREE.DoubleSide}));
     sign.position.set(ramp.b[0],7.2,ramp.b[1]);sign.rotation.y=Math.atan2(ramp.a[0]-ramp.b[0],ramp.a[1]-ramp.b[1]);scene.add(sign);
     cyl(.18,.22,7,steelMat,ramp.b[0]-7,3.5,ramp.b[1],scene,8);
     cyl(.18,.22,7,steelMat,ramp.b[0]+7,3.5,ramp.b[1],scene,8);
+  }
+  // instanced markings / pillars shared by both rings and all ramps
+  {
+    const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),sc=new THREE.Vector3();
+    const dashes=new THREE.InstancedMesh(new THREE.BoxGeometry(4.6,.05,.42),whiteMat,expDashTransforms.length);
+    expDashTransforms.forEach((t,i)=>{e.set(0,t.ang,0);q.setFromEuler(e);
+      m4.compose(v.set(t.x,EXP_H+.045,t.z),q,sc.set(1,1,1));dashes.setMatrixAt(i,m4);});
+    dashes.receiveShadow=true;scene.add(dashes);
+    const edges=new THREE.InstancedMesh(new THREE.BoxGeometry(1,.045,.34),whiteMat,expEdgeTransforms.length);
+    expEdgeTransforms.forEach((t,i)=>{e.set(0,t.ang,0);q.setFromEuler(e);
+      const nx=Math.sin(t.ang),nz=Math.cos(t.ang); // perpendicular of travel dir
+      m4.compose(v.set(t.x+nx*t.off,EXP_H+.04,t.z+nz*t.off),q,sc.set(t.len,1,1));edges.setMatrixAt(i,m4);});
+    edges.receiveShadow=true;scene.add(edges);
+    const pillars=new THREE.InstancedMesh(new THREE.CylinderGeometry(1.35,1.8,1,10),concreteMat,expPillarTransforms.length);
+    const beams=new THREE.InstancedMesh(new THREE.BoxGeometry(2.0,.85,15.5),concreteMat,expPillarTransforms.length);
+    expPillarTransforms.forEach((t,i)=>{
+      const h=t.h??EXP_H;
+      m4.compose(v.set(t.x,h/2-.35,t.z),q.identity(),sc.set(1,h,1));pillars.setMatrixAt(i,m4);
+      e.set(0,t.ang,0);q.setFromEuler(e);
+      m4.compose(v.set(t.x,h-1.05,t.z),q,sc.set(1,1,1));beams.setMatrixAt(i,m4);
+    });
+    pillars.castShadow=true;scene.add(pillars,beams);
   }
   // Fictional geography labels at the main crossings / shore
   const geoSigns=[
@@ -1268,9 +1366,9 @@ function expresswayRing(points){
     cyl(.16,.2,6.4,steelMat,x-6,3.2,z,scene,8);cyl(.16,.2,6.4,steelMat,x+6,3.2,z,scene,8);
   }
 }
-function onRamp(x,z){return expresswayInfo(x,z).ramp.dist<11;}
+function onRamp(x,z){return expresswayInfo(x,z).ramp.dist<9.5;}
 function rampHeightAt(x,z){return expresswayInfo(x,z).ramp.height;}
-function onExpressway(x,z){return expresswayInfo(x,z).deckDist<11;}
+function onExpressway(x,z){return expresswayInfo(x,z).deckDist<9.5;}
 
 // Rail network: elevated loop / radial lines + subway lines, all rideable.
 const railLines=[],railStations=[],trains=[];
@@ -3729,6 +3827,41 @@ function shopExterior(shop){
   sbox(shop,.55,.82,1.15,steelMat,shop.x+side*1.75,5.75,shop.z-7.6);
   const ring=new THREE.Mesh(new THREE.TorusGeometry(1.7,.07,8,28),new THREE.MeshBasicMaterial({color:0x55e58a,transparent:true,opacity:.75}));
   ring.rotation.x=Math.PI/2;ring.position.set(shop.returnPos.x,.09,shop.z);scene.add(ring);shop.entryRing=ring;
+  // v56: each enterable shop gets its own street props so no two look alike
+  const px=shop.x-side*2.35,faceRy=side>0?-Math.PI/2:Math.PI/2;
+  const crate=(z,y,col)=>sbox(shop,.72,.42,.72,smat(col,.8),px,y,shop.z+z,scene,true);
+  const menuBoard=(z,word)=>{const b=sbox(shop,.10,1.25,.92,smat(0x3a2e22,.8),px,.62,shop.z+z);b.rotation.z=side*.10;
+    const t=signPlane(word,'#f7ead2',.82,1.05,px-side*.07,.66,shop.z+z,faceRy);markShootable(t,'shop',{shop});};
+  if(shop.type==='convenience'||shop.type==='supermarket'){
+    for(let i=0;i<3;i++){crate(-4.6,.22,productColors[i*3%12]);crate(-4.6,.65,productColors[(i*3+1)%12]);}
+    sbox(shop,.65,1.05,1.5,steelMat,px,.53,shop.z+3.4,scene,true); // newspaper / magazine rack
+    for(let i=0;i<4;i++)sbox(shop,.06,.62,.30,smat(productColors[i*2%12],.7),px-side*.35,.72,shop.z+2.85+i*.36);
+    menuBoard(5.4,'本日のおすすめ');
+  }else if(shop.type==='food'||shop.type==='cafe'||shop.type==='bakery'){
+    menuBoard(-3.6,'メニュー');menuBoard(3.8,shop.type==='bakery'?'焼きたて':'おすすめ');
+    for(const z of[-1.8,1.8]){cyl(.42,.42,.08,smat(0x8a5a34,.72),px,.72,shop.z+z,scene,14);
+      cyl(.06,.08,.72,steelMat,px,.36,shop.z+z,scene,8);
+      sbox(shop,.46,.08,.46,smat(0x6d4c41,.8),px-side*.75,.46,shop.z+z);}
+    if(shop.type==='bakery')for(let i=0;i<3;i++)crate(5.6,.22+i*.43,0xc98a4b);
+  }else if(shop.type==='pharmacy'){
+    const crossMat=nightGlowMat(0x2e9e5b,.35,1.8);
+    sbox(shop,.16,1.5,.5,crossMat,shop.x-side*1.7,5.9,shop.z-6.8);
+    sbox(shop,.16,.5,1.5,crossMat,shop.x-side*1.7,5.9,shop.z-6.8);
+    menuBoard(4.2,'相談できます');
+  }else if(shop.type==='clothing'||shop.type==='sports'){
+    const bar=cyl(.035,.035,3.6,steelMat,px,1.72,shop.z-3.8,scene,8);bar.rotation.x=Math.PI/2;
+    for(const z of[-5.5,-2.1])sbox(shop,.08,1.72,.08,steelMat,px,.86,shop.z+z);
+    for(let i=0;i<7;i++)sbox(shop,.09,1.02,.34,smat(productColors[(i*2)%12],.94),px,1.14,shop.z-5.25+i*.48);
+    if(shop.type==='sports')for(let i=0;i<3;i++){
+      const ball=new THREE.Mesh(new THREE.SphereGeometry(.30,14,10),smat(productColors[i*4%12],.55));
+      ball.position.set(px,.31,shop.z+3.4+i*.72);ball.castShadow=true;scene.add(ball);markShootable(ball,'shop',{shop});}
+  }else if(shop.type==='electronics'){
+    for(let i=0;i<4;i++)sbox(shop,.62,.85,.62,smat(productColors[(i*3)%12],.6),px,.44,shop.z-4.8+i*.78,scene,true);
+    menuBoard(4.4,'携帯修理');
+  }
+  // price poster + opening-hours board on every shopfront
+  const hours=signPlane('9:00-23:00','#263238',1.9,.62,shop.x-side*1.62,3.55,shop.z+7.6,faceRy);
+  markShootable(hours,'shop',{shop});
 }
 function shopShell(shop){
   const c=shop.interior,b=shop.bounds;
@@ -3840,12 +3973,26 @@ function buildRegularShop(shop){
       signPlane(type==='bakery'?'焼きたてパン':'ケーキ・ドリンク','#6d4c41',3.4,.55,c.x+8.8,1.72,c.z-6.02,0);
     }
   }
+  // v56 interior life: hanging aisle signs, wall clock, security camera,
+  // basket stack, queue poles and floor guide arrows in every shop
+  for(const [ax,label] of [[-7.8,'入口'],[0,shop.sign],[7.8,'レジ']])
+    signPlane(label,'#'+shop.color.toString(16).padStart(6,'0'),3.4,.72,c.x+ax,4.55,c.z+2.2,Math.PI);
+  {const clock=cyl(.52,.52,.09,smat(0xf7f3e8,.5),c.x+9.5,4.7,c.z-8.68,scene,20);clock.rotation.x=Math.PI/2;
+   sbox(shop,.06,.38,.04,darkMat,c.x+9.5,4.82,c.z-8.60);const hand=sbox(shop,.05,.30,.04,darkMat,c.x+9.62,4.62,c.z-8.60);hand.rotation.z=-.8;}
+  sbox(shop,.22,.22,.62,darkMat,c.x-12.2,5.45,c.z+8.2).rotation.x=.5; // security camera
+  for(let i=0;i<4;i++)sbox(shop,.85,.30,.62,smat(shop.color,.65),c.x-10.8,.18+i*.27,c.z+6.9); // baskets
+  for(const qx of[-3.4,3.4]){cyl(.05,.07,.95,steelMat,c.x+qx,.48,c.z+3.55,scene,8);
+    const ball=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),steelMat);ball.position.set(c.x+qx,.99,c.z+3.55);scene.add(ball);}
+  sbox(shop,6.8,.07,.10,smat(0xb7372e,.7),c.x,.93,c.z+3.55);
+  for(let i=0;i<3;i++){const arrow=sbox(shop,.85,.035,.34,smat(0x2e7d52,.7),c.x-2+i*2,.06,c.z+4.9);arrow.rotation.y=.0;}
   registerCounter(shop,c,0,6.15,0,type==='convenience'||type==='supermarket');
   shop.counterPos=new THREE.Vector3(c.x,0,c.z+4.65);
   shop.exitPos=new THREE.Vector3(c.x,0,c.z+7.85);
   shop.entrancePos=new THREE.Vector3(c.x,0,c.z+6.55);
   const clerk=makeShopPerson(shop,c.x+2.15,c.z+7.35,Math.PI,'clerk',shop.color);
   shop.clerkRig=clerk.rig;shop.clerkVictim=clerk.victim;
+  if(type==='convenience'||type==='supermarket'||type==='food')
+    makeShopPerson(shop,c.x-4.6,c.z-5.6,0,'clerk',shop.color); // shelf-stocking second clerk
   const customerSpots=type==='food'||type==='cafe'||type==='bakery'
     ?[[-8.5,-1.55,Math.PI],[2.5,-1.55,Math.PI],[.2,2.85,0]]
     :[[-5.5,-1.2,rand(Math.PI*2)],[4.8,-.4,rand(Math.PI*2)],[-1.5,2.9,Math.PI]];
@@ -4690,7 +4837,29 @@ function shopFloorY(shop,pos,currentY){
   const planeGeo=new THREE.PlaneGeometry(1,1);
   lists.slab.forEach((list,i)=>buildInstanced(list,slabMats[i],new THREE.BoxGeometry(1,1,1),true));
   buildInstanced(lists.roof,roofMat);
-  buildInstanced(lists.glass,glassMat,planeGeo);
+  { // stocked interior behind the glass: shelves, fridges, warm light
+    const shopInTex=canvasTex(512,256,(x,w,h)=>{
+      const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#f7ead2');g.addColorStop(.75,'#e8d9bd');g.addColorStop(1,'#b8a888');
+      x.fillStyle=g;x.fillRect(0,0,w,h);
+      x.fillStyle='rgba(255,246,214,.9)';for(let i=0;i<4;i++)x.fillRect(30+i*128,10,86,12); // ceiling lights
+      for(let unit=0;unit<4;unit++){
+        const ux=14+unit*126;
+        x.fillStyle='#f2efe6';x.fillRect(ux,44,112,196);
+        x.fillStyle=['#c62828','#1565c0','#2e7d52','#ef6c00'][unit];x.fillRect(ux,44,112,20);
+        for(let r=0;r<4;r++){
+          const y=78+r*40;x.fillStyle='#d8d2c4';x.fillRect(ux+4,y+30,104,5);
+          for(let i=0;i<8;i++){x.fillStyle=['#d84315','#1565c0','#2e7d32','#f9a825','#6a1b9a','#00838f','#ec407a','#ef6c00'][(i+r+unit)%8];
+            x.fillRect(ux+8+i*13,y+((i+r)%3)*3,10,28-((i+r)%3)*3);
+            x.fillStyle='rgba(255,255,255,.75)';x.fillRect(ux+8+i*13,y+8,10,6);}
+        }
+      }
+      const shade=x.createLinearGradient(0,0,w,0);shade.addColorStop(0,'rgba(20,30,40,.34)');shade.addColorStop(.18,'rgba(20,30,40,0)');
+      shade.addColorStop(.82,'rgba(20,30,40,0)');shade.addColorStop(1,'rgba(20,30,40,.34)');x.fillStyle=shade;x.fillRect(0,0,w,h);
+      x.fillStyle='rgba(255,255,255,.20)';x.beginPath();x.moveTo(60,h);x.lineTo(210,0);x.lineTo(270,0);x.lineTo(120,h);x.fill();
+    });
+    const shopInMat=new THREE.MeshStandardMaterial({map:shopInTex,emissive:0xffdfae,emissiveMap:shopInTex,emissiveIntensity:.34,roughness:.35,envMapIntensity:.5});
+    buildInstanced(lists.glass,shopInMat,planeGeo);
+  }
   buildInstanced(lists.frame,darkMat);
   buildInstanced(lists.window,new THREE.MeshStandardMaterial({color:0x2b4256,roughness:.22,metalness:.25,emissive:0xffdf9e,emissiveIntensity:.06}),planeGeo);
   buildInstanced(lists.awning,new THREE.MeshStandardMaterial({roughness:.74}));
@@ -4705,6 +4874,138 @@ function shopFloorY(shop,pos,currentY){
   for(const [word,list] of verticalLists)buildInstanced(list,signMatByWord[word],planeGeo);
   convSignLists.forEach((list,i)=>buildInstanced(list,convSignMats[i],planeGeo));
   window.__cityStats=cityStats;
+}
+
+// v56 covered shopping arcades (shotengai): arched translucent roof, entrance
+// gates, hanging banners/lanterns, and per-shop street detail (crates of
+// produce, menu boards, noren, price posters, shopkeepers) on both sides.
+// Everything instanced except roofs/gates/clerks, so it stays light.
+{
+  const ARCADES=[
+    {name:'てんじん橋筋商店街',vertical:true,road:90,from:-258,to:-192},
+    {name:'しんさい橋筋商店街',vertical:true,road:-90,from:102,to:168},
+    {name:'せんにち前商店街',vertical:false,road:180,from:18,to:78},
+    {name:'ひがし商店街',vertical:true,road:180,from:-72,to:-18},
+    {name:'あべの商店街',vertical:false,road:270,from:-168,to:-102},
+    {name:'にし商店街',vertical:true,road:-180,from:192,to:258},
+  ];
+  const words=['たこ焼き','八百屋','精肉','鮮魚','惣菜','パン屋','薬局','古着','雑貨','花屋','文具','弁当','ラーメン','寿司','焼鳥','酒屋','米屋','金物','美容室','クリーニング'];
+  const lists={crate:[],board:[],noren:[],poster:[],lantern:[],banner:new Map(),hang:new Map()};
+  const pushMap=(map,key,t)=>{if(!map.has(key))map.set(key,[]);map.get(key).push(t);};
+  const roofMat=new THREE.MeshPhysicalMaterial({color:0xf2e3c2,roughness:.32,metalness:.05,transparent:true,opacity:.62,side:THREE.DoubleSide,envMapIntensity:.7,depthWrite:false});
+  const ribMat=new THREE.MeshStandardMaterial({color:0x37474f,roughness:.5,metalness:.55});
+    const clearOfEntrances=(x,z)=>{
+    for(const shop of shops)if(shop.returnPos&&Math.hypot(x-shop.returnPos.x,z-shop.returnPos.z)<7)return false;
+    for(const st of railStations)if(Math.hypot(x-st.entrance.x,z-st.entrance.z)<7)return false;
+    return true;
+  };
+  let wi=0;
+  for(const arc of ARCADES){
+    const len=arc.to-arc.from,mid=(arc.from+arc.to)/2;
+    const cx=arc.vertical?arc.road:mid,cz=arc.vertical?mid:arc.road;
+    // tiled pedestrian floor over the carriageway
+    const floor=box(arc.vertical?31:len,.10,arc.vertical?len:31,
+      new THREE.MeshStandardMaterial({color:0xc9b896,roughness:.92}),cx,.16,cz,scene,false);
+    floor.receiveShadow=true;
+    // arched roof: cross-section arc extruded along the street
+    const arcPts=[];const W=18.5,peak=9.6,edge=6.9;
+    for(let i=0;i<=10;i++){const t=i/10,off=lerp(-W,W,t);
+      arcPts.push([off,edge+(peak-edge)*Math.cos((t-.5)*Math.PI)]);}
+    const pos=[],idx=[];
+    for(const end of[arc.from,arc.to])for(const [off,y] of arcPts)
+      pos.push(arc.vertical?arc.road+off:end,y,arc.vertical?end:arc.road+off);
+    for(let i=0;i<10;i++)idx.push(i,i+11,i+1, i+11,i+12,i+1);
+    const roofGeo=new THREE.BufferGeometry();
+    roofGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3));
+    roofGeo.setIndex(idx);roofGeo.computeVertexNormals();
+    const roof=new THREE.Mesh(roofGeo,roofMat);scene.add(roof);markShootable(roof,'structure');
+    // ribs + entrance gates with the arcade name
+    for(let p=arc.from;p<=arc.to;p+=11){
+      for(let i=0;i<10;i++){
+        const [o1,y1]=arcPts[i],[o2,y2]=arcPts[i+1];
+        const a=arc.vertical?[arc.road+o1,p]:[p,arc.road+o1];
+        const b=arc.vertical?[arc.road+o2,p]:[p,arc.road+o2];
+        const segLen=Math.hypot(b[0]-a[0],b[1]-a[1],y2-y1);
+        const rib=box(segLen,.16,.16,ribMat,(a[0]+b[0])/2,(y1+y2)/2,(a[1]+b[1])/2,scene,false);
+        rib.rotation.y=-Math.atan2(b[1]-a[1],b[0]-a[0]);
+        rib.rotation.z=Math.atan2(y2-y1,Math.hypot(b[0]-a[0],b[1]-a[1]))*(arc.vertical?1:1);
+      }
+    }
+    for(const end of[arc.from,arc.to]){
+      for(const side of[-1,1]){
+        const gx=arc.vertical?arc.road+side*16.8:end,gz=arc.vertical?end:arc.road+side*16.8;
+        cyl(.34,.42,8.6,ribMat,gx,4.3,gz,scene,10);
+        colliders.push({minX:gx-.45,maxX:gx+.45,minZ:gz-.45,maxZ:gz+.45});
+      }
+      const gate=new THREE.Mesh(new THREE.PlaneGeometry(30,3.6),
+        new THREE.MeshBasicMaterial({map:signTexture(arc.name,'#8a1f2d'),side:THREE.DoubleSide,toneMapped:false}));
+      gate.position.set(arc.vertical?arc.road:end,8.1,arc.vertical?end:arc.road);
+      if(arc.vertical)gate.rotation.y=Math.PI/2;
+      scene.add(gate);markShootable(gate,'structure');
+    }
+    // per-shop street detail on both sidewalks
+    for(const side of[-1,1])for(let p=arc.from+5;p<arc.to-3;p+=9){
+      const word=words[wi++%words.length];
+      const face=arc.road+side*15.6; // just in front of the shopfronts
+      const x=arc.vertical?face:p,z=arc.vertical?p:face;
+      if(!clearOfEntrances(x,z))continue;
+      const rotY=arc.vertical?(side>0?-Math.PI/2:Math.PI/2):(side>0?Math.PI:0);
+      // hanging sign + noren + price poster
+      pushMap(lists.hang,word,{x,z:x===undefined?0:z,y:4.9,rotY,sx:2.6,sy:2.6});
+      lists.hang.get(word).at(-1).z=z;
+      for(let k=-1;k<=1;k++){
+        const off=k*1.15;
+        lists.noren.push({x:arc.vertical?x-side*.4:x+off,y:3.35,z:arc.vertical?z+off:z-side*.4,rotY,sx:1.05,sy:1.15,
+          color:[0xb7372e,0x176b87,0x2e7d52,0x37474f,0xd98a25][wi%5]});
+      }
+      lists.poster.push({x:arc.vertical?x-side*.25:x+2.6,y:2.2,z:arc.vertical?z+2.6:z-side*.25,rotY,sx:1.15,sy:1.5});
+      // crates of produce / goods stacked outside, menu board at the kerb
+      const crateCol=productColors[wi%12];
+      for(let lvl=0;lvl<2;lvl++)
+        lists.crate.push({x:arc.vertical?x-side*1.5:x-2.4,y:.24+lvl*.47,z:arc.vertical?z-2.4:z-side*1.5,
+          sx:.86,sy:.45,sz:.86,color:lvl?productColors[(wi+3)%12]:crateCol});
+      lists.crate.push({x:arc.vertical?x-side*1.5:x-1.45,y:.24,z:arc.vertical?z-1.45:z-side*1.5,
+        sx:.86,sy:.45,sz:.86,color:productColors[(wi+6)%12]});
+      lists.board.push({x:arc.vertical?x-side*2.6:x+2.2,y:.62,z:arc.vertical?z+2.2:z-side*2.6,rotY,sx:.95,sy:1.25});
+      if(wi%2===0)lists.lantern.push({x:arc.vertical?arc.road+side*7.5:p,y:6.1,z:arc.vertical?p:arc.road+side*7.5,sx:.72,sy:.9,sz:.72});
+    }
+    // banners across the roof + two shopkeepers per arcade
+    for(let p=arc.from+14;p<arc.to;p+=22)
+      pushMap(lists.banner,words[wi++%words.length],
+        {x:arc.vertical?arc.road:p,y:6.9,z:arc.vertical?p:arc.road,rotY:arc.vertical?Math.PI/2:0,sx:3.2,sy:4.4});
+    for(const [side,p] of [[-1,arc.from+len*.35],[1,arc.from+len*.68]]){
+      const face=arc.road+side*14.6;
+      const x=arc.vertical?face:p,z=arc.vertical?p:face;
+      if(!clearOfEntrances(x,z))continue;
+      const rig=makeHuman({height:rand(1.60,1.78),build:rand(.92,1.08),female:Math.random()<.45,style:'shirt',cap:true,
+        top:smat([0xb7372e,0x176b87,0x2e7d52][wi%3],.92),bottom:denimMats[1]});
+      rig.group.position.set(x,0,z);
+      rig.group.rotation.y=arc.vertical?(side>0?-Math.PI/2:Math.PI/2):(side>0?Math.PI:0);
+      scene.add(rig.group);rig.setDetail(true,true);rig.setCastShadow(true);
+      const apron=box(.44,.62,.035,smat(0xf4f1e8,.94),0,.02,.215,rig.chest,false);apron.rotation.x=.04;
+      poseHuman(rig,{phase:rand(10),speed:0,moving:0,idle:rand(10),aim:.12,crouch:0});
+      registerVictim(rig,rig.group,'clerk');
+    }
+  }
+  const buildA=(list,mat,geo=new THREE.BoxGeometry(1,1,1))=>{
+    if(!list.length)return;
+    const mesh=new THREE.InstancedMesh(geo,mat,list.length);
+    const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),sc=new THREE.Vector3(),col=new THREE.Color();
+    list.forEach((t,i)=>{e.set(0,t.rotY||0,0);q.setFromEuler(e);
+      m4.compose(v.set(t.x,t.y,t.z),q,sc.set(t.sx??1,t.sy??1,t.sz??1));mesh.setMatrixAt(i,m4);
+      if(t.color!==undefined)mesh.setColorAt(i,col.setHex(t.color));});
+    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+    mesh.receiveShadow=true;scene.add(mesh);
+  };
+  const planeGeoA=new THREE.PlaneGeometry(1,1);
+  buildA(lists.crate,new THREE.MeshStandardMaterial({roughness:.82}));
+  buildA(lists.board,new THREE.MeshStandardMaterial({color:0x3a2e22,roughness:.85}),planeGeoA);
+  buildA(lists.noren,new THREE.MeshStandardMaterial({roughness:.95,side:THREE.DoubleSide}),planeGeoA);
+  buildA(lists.poster,new THREE.MeshBasicMaterial({color:0xfff6d8,side:THREE.DoubleSide}),planeGeoA);
+  buildA(lists.lantern,nightGlowMat(0xffb36b,.26,2.2),new THREE.SphereGeometry(.5,10,8));
+  for(const [word,list] of lists.hang)buildA(list,signMatByWord[word],planeGeoA);
+  for(const [word,list] of lists.banner)buildA(list,signMatByWord[word],planeGeoA);
+  cityStats.arcades=ARCADES.length;
 }
 
 // Player's home: fictional 2-storey / 8-unit light-steel apartment,
@@ -5968,18 +6269,32 @@ function groundHeight(pos,currentY,elevated){
   const deck=railDeckHeight(pos,currentY);
   if(deck!==null)return deck;
   const exp=expresswayInfo(pos.x,pos.z);
-  if(exp.ramp.dist<11&&(elevated||Math.abs(currentY-exp.ramp.height)<3.6))return exp.ramp.height;
-  if(elevated&&exp.deckDist<11)return EXP_H;
+  // v56: take the higher surface at ramp/deck junctions so a full loop
+  // never dips where a ramp peels off; widths match the visual deck (17m).
+  const onRampSurface=exp.ramp.dist<8.6&&(elevated||Math.abs(currentY-exp.ramp.height)<3.6);
+  const onDeckSurface=elevated&&exp.deckDist<8.6;
+  if(onRampSurface&&onDeckSurface){
+    // Merge wedge: blend deck->ramp by which centreline we are closer to,
+    // so neither driving the loop past a junction nor peeling off down a
+    // ramp has a height step.
+    const w=clamp((exp.deckDist-exp.ramp.dist+2)/4,0,1);
+    return lerp(EXP_H,exp.ramp.height,w);
+  }
+  if(onRampSurface)return exp.ramp.height;
+  if(onDeckSurface)return EXP_H;
   return 0;
 }
 function resolveCollisions(pos,radius,elevated,allowWater=false){
   pos.x=clamp(pos.x,-WORLD,WORLD);pos.z=clamp(pos.z,-WORLD,WORLD);
   if(elevated){
     const exp=expresswayInfo(pos.x,pos.z);
-    const nearest=exp.ramp.dist<exp.deckDist?exp.ramp:exp.nearest;
-    const dist=Math.min(exp.ramp.dist,exp.deckDist);
-    if(dist>12.4){
-      const pull=(dist-12.4)/dist;
+    // Stay on whichever surface we are actually over (deck wins near a
+    // junction); guard at the guard-rail line, not 4m past the deck edge.
+    const onDeck=exp.deckDist<=exp.ramp.dist+2.5;
+    const nearest=onDeck?exp.nearest:exp.ramp;
+    const dist=onDeck?exp.deckDist:exp.ramp.dist;
+    if(dist>7.9){
+      const pull=(dist-7.9)/dist;
       pos.x+=(nearest.x-pos.x)*pull;pos.z+=(nearest.z-pos.z)*pull;
     }
     return;
@@ -6216,19 +6531,20 @@ function nearestParkedBike(maxDist=3.4){
 function toggleBike(){
   if(player.dead)return;
   if(player.mode==='bike'&&player.bike){
-    if(Math.abs(player.bikeSpeed)>3){message('止まってから降りて');return;}
     const bike=player.bike,side=new THREE.Vector3(Math.cos(player.bikeAngle),0,-Math.sin(player.bikeAngle));
+    const rolling=Math.abs(player.bikeSpeed)>3;
     player.pos.copy(bike.g.position).addScaledVector(side,.85);player.pos.y=bike.g.position.y;
+    if(rolling){player.vel.set(Math.sin(player.bikeAngle)*player.bikeSpeed*.55,0,Math.cos(player.bikeAngle)*player.bikeSpeed*.55);player.landDip=.22;shake=Math.min(1,shake+.12);}
     bike.g.rotation.z=.07;player.mode='walk';player.bike=null;player.bikeSpeed=0;player.vel.set(0,0,0);
     document.body.classList.remove('cycling');$('btnEnter').textContent='乗る';$('btnRun').textContent='走る';$('btnGas').textContent='アクセル';$('btnBrake').textContent='ブレーキ';$('btnHorn').textContent='クラクション';
-    message('自転車を停めた');beep(330,.07,'sine',.045);return;
+    message(rolling?'自転車から飛び降りた':'自転車を停めた');beep(330,.07,'sine',.045);return;
   }
   const bike=nearestParkedBike();if(!bike){message('近くに乗れる自転車がない');return;}
   player.mode='bike';player.bike=bike;player.bikeSpeed=0;player.bikeAngle=bike.g.rotation.y;player.bikePhase=0;player.bikeLean=0;
   bike.g.rotation.z=0;bike.g.visible=true;player.pos.copy(bike.g.position);player.faceAngle=player.bikeAngle;
   player.yaw=player.bikeAngle+Math.PI;player.pitch=-.04;player.vel.set(0,0,0);player.elevated=false;
   document.body.classList.add('cycling');$('btnEnter').textContent='降りる';$('btnRun').textContent='全力';$('btnGas').textContent='漕ぐ';$('btnBrake').textContent='ブレーキ';$('btnHorn').textContent='ベル';message('左右で曲がる・漕ぐで進む・ブレーキで止まる',2.6);
-  message('自転車：スティック上／Wで漕ぐ、全力で加速、調べるでベル',3.2);beep(2093,.13,'sine',.04);
+  message('自転車：漕ぐで進む、全力で加速、ベルは右のボタン一つ、降りるは右上',3.2);beep(2093,.13,'sine',.04);
 }
 function finishEnterCar(car){
   if(!car||!car.group)return;
@@ -6945,7 +7261,8 @@ function nearestShopEntrance(){
 }
 function interact(){
   if(!started||player.dead)return;
-  if(player.mode==='bike'||player.mode==='boat'){honk();return;}
+  if(player.mode==='boat'){honk();return;}
+  if(player.mode==='bike')return; // bell lives on its single dedicated button
   if(player.mode==='train'){alightTrain();return;}
   if(player.mode==='walk'&&player.station){
     const station=player.station,train=stoppedTrainAt(station);
@@ -7095,7 +7412,6 @@ function nearestVendingMachine(maxDist=3.4){
 }
 function interactLabel(){
   if(player.mode==='boat')return '汽笛';
-  if(player.mode==='bike')return 'ベル';
   if(player.mode==='train')return player.train.station?'降りる':'次は'+player.train.nextStation.name;
   if(player.mode==='walk'&&player.station){
     const {along,across}=stationLocal(player.station,player.pos);
