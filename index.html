@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1d252d">
 <title>なにわオープンワールド</title>
-<link rel="stylesheet" href="css/style.css?v=54">
+<link rel="stylesheet" href="css/style.css?v=55">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
 </script>
@@ -33,6 +33,7 @@
     <div id="speed"></div>
   </div>
   <div id="compass"><div id="compassStrip"></div><div id="compassMarker">◆</div><div id="compassNeedle"></div></div>
+  <div id="naviBanner" class="hidden" aria-live="polite"><b id="naviArrow">↑</b><span id="naviText">ルート案内</span></div>
   <div id="policeAlert" class="hidden"><b id="policeAlertTitle">警察接近中</b><span id="policeAlertText">止まりなさい</span><div class="policeMeter"><i id="policeMeterFill"></i></div></div>
   <div id="message"></div><div id="subtitle" aria-live="polite"></div><div id="combo"></div><div id="hitmarker">✕</div>
 </div>
@@ -106,6 +107,7 @@
       <span>倒れた人：起き上がってこない。しばらく倒れたまま消えて、離れた場所に新しい人が現れる</span>
       <span>車：スポーツ／マッスル／ピックアップ／バン／バス／トラック／タクシー／パトカーなど。ぶつけると煙→炎→爆発</span>
       <span>右上マップ：押すと全体マップ。ピンチ／＋−ボタンでズーム、ドラッグで移動</span>
+      <span>ナビ：目的地まで道路に沿った青いルートをミニマップ／全体マップに表示。運転・自転車では「○○m先、右方向です」のようにカーナビ風の音声と字幕で案内し、外れたら再検索する</span>
       <span>自転車：左右ボタンで曲がる、「漕ぐ」で進む、「ブレーキ」で止まる、「全力」で加速</span>
       <span>セーブ：位置・向き・所持金などを自動保存し、次回は前回の場所から開始（手配度はリセット）</span>
       <small>PC: WASD / マウス / V視点 / E調べる / F乗降 / Q殴る / Tab武器 / M区移動 / N全体マップ / Y天候 / Space上昇 / C下降 / Esc閉じる</small>
@@ -129,12 +131,12 @@
   <div class="panel">
     <h1>なにわオープンワールド</h1>
     <button id="startBtn">スタート</button>
-    <div id="versionBadge">v54</div>
+    <div id="versionBadge">v55</div>
   </div>
 </div>
 <div id="end" class="hidden">
   <div class="panel"><h1 id="endTitle">逮捕された</h1><p id="endText"></p><button id="restartBtn">もう一度</button></div>
 </div>
-<script type="module" src="js/main.js?v=54"></script>
+<script type="module" src="js/main.js?v=55"></script>
 </body>
 </html>
