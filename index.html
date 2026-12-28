@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#87b5d6">
 <title>なにわオープンワールド</title>
-<link rel="stylesheet" href="css/style.css?v=39">
+<link rel="stylesheet" href="css/style.css?v=40">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
 </script>
@@ -27,7 +27,7 @@
   <div id="objective"><b>ミッション</b><span id="objectiveText">街を自由に歩こう</span><small id="objectiveDist"></small></div>
   <canvas id="minimap" width="170" height="170" title="全体マップ" aria-label="全体マップを開く"></canvas>
   <div id="info">
-    <div id="place">きたにし区・川沿い住宅街・かわぞえハイツ</div>
+    <div id="place">此花区・川沿い住宅街・かわぞえハイツ</div>
     <div id="weapon">ピストル</div>
     <div id="ammo">12 / ∞</div>
     <div id="speed"></div>
@@ -41,7 +41,7 @@
   <div id="stick"><div id="knob"></div></div>
   <div id="sideButtons">
     <button id="btnView">視点</button>
-    <button id="btnInteract">調べる</button><button id="btnWeapon">武器</button><button id="btnArea">区移動</button><button id="btnTime">夕方にする</button><button id="btnMenu">メニュー</button>
+    <button id="btnInteract">調べる</button><button id="btnWeapon">武器</button><button id="btnArea">区移動</button><button id="btnTime">夕方にする</button><button id="btnMenu">メニュー</button><button id="btnCallCar">車を呼ぶ</button>
   </div>
   <div id="buttons">
     <button id="btnFire" class="round big">撃つ</button><button id="btnPunch" class="round">殴る</button>
@@ -83,13 +83,15 @@
       <span>乗る：車を奪う・電車・自転車</span>
       <span>武器：拳・バット・ナイフ・銃・ロケット・手榴弾など</span>
       <span>撃つ／殴る：店・電車内でもOK</span>
-      <span>警察：追跡→包囲→警告→逮捕。抵抗・逃走で手配度アップ</span>
+      <span>警察：追跡→包囲→警告→逮捕。信号無視・速度超過は注意のみ（星なし）。車を奪う・殴る・撃つ・轢く・警官攻撃で星が増え、視界を切れば下がる</span>
+      <span>車を呼ぶ：自分の車を近くの道路へいつでも呼べる</span>
+      <span>川・湾：泳いで渡れる（ゆっくり）</span>
       <span>家：ベッド回復/セーブ・着替え・駐車スペース</span>
       <span>ランドマーク：北西ツインタワー／東の城公園／中央の川沿い繁華街／南の展望塔／南東の超高層／西のドーム／湾岸の水族館・観覧車</span>
       <span>昼夜：1日=実時間1時間。ボタンで昼/夕方/夜、天候は晴れ/曇り/雨</span>
       <span>右上マップ：押すと全体マップ。ピンチ／＋−ボタンでズーム、ドラッグで移動</span>
       <span>自転車：左右ボタンで曲がる、「漕ぐ」で進む、「ブレーキ」で止まる、「全力」で加速</span>
-      <span>セーブ：位置・向き・所持金・手配度などを自動保存し、次回は前回の場所から開始</span>
+      <span>セーブ：位置・向き・所持金などを自動保存し、次回は前回の場所から開始（手配度はリセット）</span>
       <small>PC: WASD / マウス / V視点 / E調べる / F乗降 / Q殴る / Tab武器 / M区移動 / N全体マップ / T昼夜 / Y天候 / Esc閉じる</small>
     </div>
     <button id="menuHomeReset">家に戻る（リセット）</button>
@@ -116,6 +118,6 @@
 <div id="end" class="hidden">
   <div class="panel"><h1 id="endTitle">逮捕された</h1><p id="endText"></p><button id="restartBtn">もう一度</button></div>
 </div>
-<script type="module" src="js/main.js?v=39"></script>
+<script type="module" src="js/main.js?v=40"></script>
 </body>
 </html>
