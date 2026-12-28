@@ -275,3 +275,7 @@ body.cycling #btnRun{right:calc(max(16px,env(safe-area-inset-right)) + 86px);bot
 @media(max-height:500px){body.cycling #btnEnter{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 132px);width:62px;height:62px}body.cycling #btnRun{right:calc(max(16px,env(safe-area-inset-right)) + 72px);bottom:calc(max(12px,env(safe-area-inset-bottom)) + 132px);width:62px;height:62px}}
 /* backdrop blur is costly on iPhone over a full-screen canvas */
 #status,#objective,#info,#stick,#sideButtons button,.round,#steerButtons button{backdrop-filter:none}
+
+/* v40: side buttons wrap (call-car button) + area grid scroll for 17 wards */
+#sideButtons{flex-wrap:wrap;max-width:min(92vw,560px)}
+#areaGrid{max-height:62dvh;overflow-y:auto;-webkit-overflow-scrolling:touch}
