@@ -81,5 +81,8 @@ button{touch-action:none;-webkit-user-select:none;user-select:none}
 .round:focus-visible,#sideButtons button:focus-visible,.panel button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 @media(max-width:560px){#objective{max-width:56vw}#info{padding:7px 8px}#ammo{font-size:21px}}
 @media(max-height:500px){#status{transform:scale(.88);transform-origin:top left}#info{transform:scale(.9);transform-origin:top right}}
-/* v12: keep controls clear of iPhone home indicator in landscape */
+/* v13: slightly larger run/jump targets without covering the view */
+#btnRun{width:66px;height:66px}#btnJump{width:68px;height:68px}
+@media(max-width:560px){#btnRun{width:62px;height:62px}#btnJump{width:64px;height:64px}}
+/* keep controls clear of iPhone home indicator in landscape */
 @media(max-height:500px){#stick{bottom:max(14px,env(safe-area-inset-bottom))}#buttons{bottom:max(12px,env(safe-area-inset-bottom))}#sideButtons{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 116px)}}
