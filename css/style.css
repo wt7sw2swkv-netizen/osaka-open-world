@@ -202,3 +202,46 @@ html,body,#game,#game canvas,#hud,#touch,#start,#end{touch-action:none;-webkit-t
 @media(max-width:560px){#policeAlert{top:max(44px,calc(env(safe-area-inset-top) + 40px));width:min(390px,82vw);padding:8px 11px 9px}#policeAlert span{font-size:12px}#btnFire{width:94px;height:94px}#btnPunch{width:68px;height:68px}}
 @media(max-height:500px){#policeAlert{top:42px;width:min(380px,58vw);padding:7px 11px 8px}#policeAlert b{font-size:19px}.policeMeter{margin-top:5px}}
 @media (prefers-reduced-motion:reduce){#policeAlert.urgent{animation:none}}
+
+/* v35: keep side buttons from covering the view in landscape */
+@media(max-height:500px){#sideButtons{max-width:56vw}#sideButtons button{min-width:54px;padding:9px 8px;font-size:12px}#combo{font-size:26px;top:14%}}
+
+/* v36: start screen always fits; start button stays visible in portrait and landscape */
+#start,#end{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#start .panel,#end .panel{display:flex;flex-direction:column;align-items:stretch;justify-content:center;width:min(520px,100%);max-height:100%;max-height:calc(100dvh - 24px);padding:clamp(16px,4vmin,28px);overflow:hidden}
+#start h1{margin:6px 0 8px;font-size:clamp(30px,8.5vw,54px);line-height:1.08}
+#start .panel p{margin:0 0 16px;line-height:1.45}
+#startBtn,#restartBtn{flex:0 0 auto;min-height:58px;padding:15px 18px;font-size:clamp(18px,5vw,21px)}
+#start .help{margin-top:14px;text-align:left}
+#start .help summary{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.12);font-weight:900;text-align:center;cursor:pointer;list-style:none}
+#start .help summary::-webkit-details-marker{display:none}
+#start .help[open]{overflow-y:auto;-webkit-overflow-scrolling:touch}
+#start .controls{grid-template-columns:1fr;gap:6px;margin:10px 0 0;font-size:13px}
+#start .controls span{padding:8px 10px}
+#start .panel small{margin-top:10px;line-height:1.45}
+@media(max-height:500px){
+  #start .panel,#end .panel{width:min(680px,100%);padding:14px 20px}
+  #start h1{font-size:clamp(26px,7vh,38px);margin:2px 0 4px}
+  #start .panel p{margin-bottom:10px}
+  #startBtn,#restartBtn{min-height:50px;padding:11px 16px}
+  #start .help{margin-top:9px}
+  #start .help summary{padding:7px 10px}
+  #start .controls{grid-template-columns:1fr 1fr}
+}
+#start .help,#start .help *{touch-action:pan-y}
+#startBtn{touch-action:none}
+
+/* v36: title-only start screen; help lives in the in-game menu */
+#start .panel{gap:18px}
+#start h1{margin:0}
+#btnMenu{background:rgba(20,90,90,.66)}
+#menuPanel{position:fixed;inset:0;z-index:31;display:flex;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:rgba(5,9,16,.68);backdrop-filter:blur(5px);pointer-events:auto}
+#menuPanel.hidden{display:none}
+.menuCard{display:flex;flex-direction:column;width:min(560px,100%);max-height:100%;max-height:calc(100dvh - 24px);padding:18px;border-radius:24px;color:#fff;background:rgba(8,14,24,.9);border:1px solid rgba(255,255,255,.35);box-shadow:0 18px 50px rgba(0,0,0,.5)}
+.menuHelp{display:grid;gap:7px;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:2px;text-align:left}
+.menuHelp p{margin:0 0 4px;line-height:1.55}
+.menuHelp span{padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.11);font-size:13.5px;line-height:1.4}
+.menuHelp small{opacity:.85;line-height:1.5}
+#menuClose{flex:0 0 auto;width:100%;margin-top:14px;padding:13px;border:0;border-radius:14px;background:#ffd23f;color:#151515;font-size:16px;font-weight:900}
+#menuPanel .menuHelp,#menuPanel .menuHelp *{touch-action:pan-y}
+@media(max-height:500px){.menuCard{width:min(720px,100%);padding:12px 16px}.menuHelp{grid-template-columns:1fr 1fr}.menuHelp p{grid-column:1/-1}#menuClose{margin-top:9px;padding:10px}}
