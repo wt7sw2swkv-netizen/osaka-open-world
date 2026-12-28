@@ -40,15 +40,15 @@ scene.add(sun,sun.target);
 function canvasTex(w,h,draw,rx=1,ry=1){
   const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
-  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(12,renderer.capabilities.getMaxAnisotropy());t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
 }
 function noise(ctx,w,h,n,alpha){for(let i=0;i<n;i++){ctx.fillStyle=`rgba(${srand(255)|0},${srand(255)|0},${srand(255)|0},${alpha})`;ctx.fillRect(srand(w),srand(h),srand(1,3),srand(1,3));}}
-const asphaltTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#303439';x.fillRect(0,0,w,h);noise(x,w,h,900,.004);
+const asphaltTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#303439';x.fillRect(0,0,w,h);noise(x,w,h,620,.003);
   for(let i=0;i<26;i++){x.fillStyle=`rgba(${18+srand(35)|0},${20+srand(35)|0},${22+srand(35)|0},${srand(.05,.15)})`;x.beginPath();x.ellipse(srand(w),srand(h),srand(18,95),srand(8,42),srand(3),0,7);x.fill();}
   x.strokeStyle='rgba(12,13,15,.10)';x.lineWidth=1.2;for(let i=0;i<6;i++){x.beginPath();let px=srand(w),py=srand(h);x.moveTo(px,py);for(let j=0;j<5;j++){px+=srand(-38,38);py+=srand(12,52);x.lineTo(px,py);}x.stroke();}
   // No baked lane markings: repeated painted lines alias/shimmer and look like flowing.
   for(let i=0;i<18;i++){x.fillStyle=`rgba(210,214,218,${srand(.003,.008)})`;x.fillRect(srand(w),srand(h),1.4,1.4);}},2,80);
-const groundTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#8f8b7e';x.fillRect(0,0,w,h);noise(x,w,h,1400,.008);
+const groundTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#8f8b7e';x.fillRect(0,0,w,h);noise(x,w,h,1000,.006);
   for(let i=0;i<8;i++)for(let j=0;j<8;j++){x.fillStyle=`rgba(${115+srand(45)|0},${112+srand(42)|0},${98+srand(35)|0},.28)`;x.fillRect(i*64+2,j*64+2,60,60);}
   x.strokeStyle='rgba(62,63,58,.34)';x.lineWidth=2;for(let i=0;i<=8;i++){x.beginPath();x.moveTo(i*64,0);x.lineTo(i*64,h);x.stroke();x.beginPath();x.moveTo(0,i*64);x.lineTo(w,i*64);x.stroke();}
   x.fillStyle='rgba(55,58,55,.35)';for(let i=0;i<28;i++)x.fillRect(srand(w),srand(h),srand(8,55),srand(2,7));},90,90);
@@ -936,6 +936,7 @@ function updateTrain(train,dt,now){
   const line=train.line;
   if(train.dwell>0){
     train.dwell-=dt;train.speed=0;train.accel=0;
+    if(train.dwell<1.6&&!train.doorWarned){train.doorWarned=true;if(player.train===train||player.station===train.station){message('ドアが閉まります',1.6);beep(988,.12,'sine',.045);setTimeout(()=>beep(988,.12,'sine',.045),220);}}
     train.doorOpen=clamp(train.doorOpen+dt*1.8,0,1);
     if(train.dwell<=0){
       train.station=null;
@@ -958,7 +959,7 @@ function updateTrain(train,dt,now){
     if(line.loop)train.s=((train.s%line.total)+line.total)%line.total;
     else train.s=clamp(train.s,0,line.total);
     if(dist<1.6&&train.speed<2.2){
-      train.s=train.nextStation.s;train.speed=0;train.accel=0;train.dwell=7.5;train.station=train.nextStation;
+      train.s=train.nextStation.s;train.speed=0;train.accel=0;train.dwell=7.5;train.station=train.nextStation;train.doorWarned=false;
       if(player.train===train||player.station===train.station){
         message(`${line.name} ${train.station.name}駅に到着`,3);
         beep(784,.16,'sine',.055);setTimeout(()=>beep(1047,.2,'sine',.05),170);
@@ -1620,7 +1621,7 @@ function makeHuman(opts={}){
     }
     const wrist=new THREE.Group();wrist.position.y=-foreLen;elbow.add(wrist);
     const handInfo=addHand(wrist,skin,side,!!opts.gripRight&&side>0,detailList);
-    rig['shoulder'+key]=shoulder;rig['elbow'+key]=elbow;rig['wrist'+key]=wrist;rig['hand'+key]=handInfo;
+    rig['shoulder'+key]=shoulder;rig['shoulderBaseY'+key]=shoulder.position.y;rig['elbow'+key]=elbow;rig['wrist'+key]=wrist;rig['hand'+key]=handInfo;
     // relaxed anatomical arm hang
     shoulder.rotation.z=side*.075;
   }
@@ -1693,7 +1694,7 @@ function poseHuman(rig,o={}){
   const phase=o.phase||0,speed=clamp(o.speed??0,0,1.35),moving=clamp(o.moving??speed,0,1);
   const crouch=clamp(o.crouch||0,0,1),handsUp=clamp(o.handsUp||0,0,1),aim=clamp(o.aim||0,0,1);
   const fall=clamp(o.fall||0,0,1),idle=o.idle||0,lean=o.lean||0,stumble=o.stumble||0,air=clamp(o.air||0,0,1);
-  const turnLean=clamp(o.turn||0,-.16,.16),lookYaw=clamp(o.lookYaw||0,-.65,.65);
+  const turnLean=clamp(o.turn||0,-.16,.16),lookYaw=clamp(o.lookYaw||0,-.65,.65),lookPitch=clamp(o.lookPitch||0,-.55,.55);
   const accelLean=clamp(o.accel||0,-1,1); // + starting/accelerating, - braking
   const fatigue=clamp(o.fatigue||0,0,1); // low stamina: drooped shoulders/head, smaller arm swing
   // Blend walk -> run from actual speed (or an explicit smoothed amount).
@@ -1728,12 +1729,12 @@ function poseHuman(rig,o={}){
   rig.chest.scale.set(1+breath*.55,1,1+breath*.8);
   // Head/neck counter-rotate against pelvis, chest and bob so gaze stays stable.
   rig.neck.rotation.set(
-    -crouch*.38-forwardLean*.72+fatigue*.10-cos2*bobAmp*.55+Math.sin(idle*.9+rig.phaseSeed)*.025*(1-moving),
+    -crouch*.38-forwardLean*.72+fatigue*.10+lookPitch*.55-cos2*bobAmp*.55+Math.sin(idle*.9+rig.phaseSeed)*.025*(1-moving),
     -chestYaw*.72+lookYaw*.62+Math.sin(idle*.53+rig.phaseSeed)*.10*(1-moving),
     -chestRoll*.85
   );
   rig.head.rotation.set(
-    -forwardLean*.18-cos2*bobAmp*.35+Math.sin(phase*2)*.010*moving,
+    -forwardLean*.18+lookPitch*.30-cos2*bobAmp*.35+Math.sin(phase*2)*.010*moving,
     -chestYaw*.28+lookYaw*.38,
     -chestRoll*.45+swing*.010*moving
   );
@@ -1781,7 +1782,7 @@ function poseHuman(rig,o={}){
     const shoulder=rig['shoulder'+key],elbow=rig['elbow'+key],wrist=rig['wrist'+key];
     // Arm swings opposite the same-side leg. Elbow stays bent while running:
     // hand travels roughly cheek-to-hip instead of windmilling straight.
-    const armPhase=legPhase+Math.PI;
+    const armPhase=legPhase+Math.PI-.16; // arms lag the legs slightly, less metronome-like
     const armForward=(Math.sin(armPhase)+.025*Math.sin(armPhase*2))*lerp(.18,.27,runAmt)*strideScale*(side<0?1:.95)*(1+Math.max(0,accelLean)*.10)*(1-fatigue*.28);
     const elbowBend=lerp(.22+Math.max(0,Math.sin(armPhase))*.12,.76+Math.sin(armPhase-.45)*.06,runAmt)*moving
       + .16*(1-moving);
@@ -1801,6 +1802,7 @@ function poseHuman(rig,o={}){
       sx=lerp(sx,side<0?-2.35:.55,fall);sz=lerp(sz,side*1.05,fall);ex=lerp(ex,side<0?-.25:-.85,fall);
     }
     shoulder.rotation.set(sx,sy,sz);
+    if(rig['shoulderBaseY'+key]!==undefined)shoulder.position.y=rig['shoulderBaseY'+key]-fatigue*.020*(1-handsUp)-Math.max(0,swing*side)*lerp(.004,.010,runAmt)*moving;
     elbow.rotation.set(ex,side*runAmt*.05,side*(.030+runAmt*.055));
     wrist.rotation.set(lerp(-.08,-.28,runAmt)+Math.sin(armPhase)*.07*moving-handsUp*.35-aim*.25,0,side*.04);
     // Relaxed fingers walking, loose fist running, grip only when aiming.
@@ -2002,6 +2004,8 @@ const missionDefs=[
   {kind:'delivery',title:'東部市街の南へ荷物を届ける',target:new THREE.Vector3(360,0,270),reward:7800},
   {kind:'collect',title:'市街の配達バッグを3つ集める',targets:[new THREE.Vector3(-180,0,-90),new THREE.Vector3(90,0,180),new THREE.Vector3(270,0,-180)],reward:9600},
   {kind:'race',title:'淀川の橋を渡って北へ急げ（車で）',target:new THREE.Vector3(0,0,-405),reward:14500,needCar:true,timeLimit:90},
+  {kind:'delivery',title:'大和川沿いの倉庫へ荷物を届ける',target:new THREE.Vector3(-90,0,360),reward:7600},
+  {kind:'collect',title:'川沿いの配達バッグを3つ集める',targets:[new THREE.Vector3(180,0,-338),new THREE.Vector3(292,0,90),new THREE.Vector3(-180,0,360)],reward:9800},
 ];
 let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWanted=false;
 function currentMission(){return missionDefs[missionIndex%missionDefs.length];}
@@ -2568,7 +2572,7 @@ function updatePlayer(dt,now){
     poseHuman(playerRig,{
       phase:bob,speed:clamp(player.vel.length()/4.85,0,1.12),actualSpeed:player.vel.length(),moving:clamp(player.vel.length()/1.35,0,1),
       run:player.runAmount,dt,aim:firing?1:(player.reloading>0?.42:lerp(.20,.045,player.runAmount)),idle:now,lean:0,
-      turn:player.turnLean,accel:player.accelLean||0,fatigue:clamp((38-player.stamina)/38,0,1),lookYaw:firing?0:lookYaw,
+      turn:player.turnLean,accel:player.accelLean||0,fatigue:clamp((38-player.stamina)/38,0,1),lookYaw:firing?0:lookYaw,lookPitch:firing?0:clamp(-player.pitch*.55,-.4,.4),
       air:player.onGround?0:clamp(Math.abs(player.pos.y-(player.insideShop>=0?0:groundHeight(player.pos,player.pos.y,player.elevated)))/2.2,0,1)
     });
     gun.visible=player.view==='first';
@@ -2725,7 +2729,7 @@ let targetSpeed=(car.cruise||(car.cruise=rand(8.6,12.4)))*(worldState.rainAmount
     if(car.bodyGroup){
       car.bodyGroup.position.y=Math.sin(car.bounce)*.008*clamp(Math.abs(car.speed)/14,0,1);
       car.bodyGroup.rotation.x=lerp(car.bodyGroup.rotation.x,clamp((prevSpeed-car.speed)*.006,-.025,.025),dt*5);
-      car.bodyGroup.rotation.z=lerp(car.bodyGroup.rotation.z,0,dt*4);
+      car.bodyGroup.rotation.z=lerp(car.bodyGroup.rotation.z,clamp(((car.angle-car.moveAngle+Math.PI*3)%(Math.PI*2))-Math.PI,-.6,.6)*clamp(Math.abs(car.speed)/16,0,1)*.045,dt*4);
     }
     for(const fg of car.frontWheelGroups||[])fg.rotation.y=lerp(fg.rotation.y,clamp(((car.angle-car.moveAngle+Math.PI*3)%(Math.PI*2))-Math.PI,-.55,.55),dt*6);
     if(car.indicatorMat)car.indicatorMat.color.setHex(car.turnCd>2.2&&Math.sin(performance.now()/160)>0?0xffc21f:0x8a5510);
@@ -2850,7 +2854,7 @@ function updatePeds(dt){
     const handsUp=ped.panic>0&&ped.crouch>0?1:0;
     poseHuman(ped.rig,{
       phase:ped.phase,speed:clamp(speed/4.85,0,1.10),actualSpeed:speed,moving:clamp(speed/1.25,0,1),run:pedRun,dt,
-      crouch:ped.rig.crouchAmt,handsUp,lean:ped.lean||0,accel:ped.accelLean||0,fatigue:ped.flee>0?.35:ped.panic>0?.18:0,lookYaw:ped.panic>0?clamp(((Math.atan2(player.pos.x-g.position.x,player.pos.z-g.position.z)-ped.moveAngle+Math.PI*3)%(Math.PI*2))-Math.PI,-.65,.65):0,
+      crouch:ped.rig.crouchAmt,handsUp,lean:ped.lean||0,accel:ped.accelLean||0,fatigue:ped.flee>0?.35:ped.panic>0?.18:0,lookYaw:(ped.panic>0||(player.mode==='walk'&&distSq<72))?clamp(((Math.atan2(player.pos.x-g.position.x,player.pos.z-g.position.z)-ped.moveAngle+Math.PI*3)%(Math.PI*2))-Math.PI,-.65,.65):0,
       stumble:ped.stumble>0?clamp(ped.stumble,0,1):0,idle:performance.now()/1000
     });
     // Run over by player's car
@@ -2920,8 +2924,8 @@ function updateEnvironment(dt,now){
     if(player.car.lightMat)player.car.lightMat.color.setHex(night>.25?0xfff8d8:0xfff6c9);
   }else{headlight.position.copy(camera.position);const d=new THREE.Vector3();camera.getWorldDirection(d);headlight.target.position.copy(camera.position).addScaledVector(d,32);}
   for(const mat of buildingMats)mat.emissiveIntensity=lerp(.34,0,day);
-  roadMat.roughness=lerp(.985,.85,worldState.rainAmount);
-  roadMat.metalness=lerp(.002,.010,worldState.rainAmount);roadMat.envMapIntensity=lerp(.13,.23,worldState.rainAmount);
+  roadMat.roughness=lerp(.985,.875,worldState.rainAmount);
+  roadMat.metalness=lerp(.002,.010,worldState.rainAmount);roadMat.envMapIntensity=lerp(.13,.20,worldState.rainAmount);
   for(const m of segmentRoadMats){m.roughness=roadMat.roughness;m.metalness=roadMat.metalness;m.envMapIntensity=roadMat.envMapIntensity;}
   trainGlassMat.emissiveIntensity=night*.34;
   rain.material.opacity=worldState.rainAmount*.62;rain.visible=worldState.rainAmount>.02;
@@ -3096,7 +3100,7 @@ function animate(){
   if(qualityTimer>2.0){
     const fps=qualityFrames/qualityTimer;qualityTimer=0;qualityFrames=0;
     if(fps<46&&pixelRatioCap>1){pixelRatioCap=Math.max(1,pixelRatioCap-.12);renderer.setPixelRatio(pixelRatioCap);}
-    else if(fps>58&&pixelRatioCap<Math.min(devicePixelRatio||1,innerWidth<900?1.35:1.5)){pixelRatioCap=Math.min(Math.min(devicePixelRatio||1,innerWidth<900?1.35:1.5),pixelRatioCap+.05);renderer.setPixelRatio(pixelRatioCap);}
+    else if(fps>58&&pixelRatioCap<Math.min(devicePixelRatio||1,innerWidth<900?1.35:1.5)){pixelRatioCap=Math.min(Math.min(devicePixelRatio||1,innerWidth<900?1.35:1.5),pixelRatioCap+.035);renderer.setPixelRatio(pixelRatioCap);}
   }
   cullTimer-=dt;
   if(cullTimer<=0){cullTimer=.45;
