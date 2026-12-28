@@ -1,7 +1,7 @@
-import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import * as THREE from './three.module.js?v=59';
+import { RoomEnvironment } from './RoomEnvironment.js?v=59';
 
-// v58: tell the inline bootstrap the module graph loaded and world
+// v59: tell the inline bootstrap the module graph loaded and world
 // generation is under way, so its watchdog never mistakes a slow
 // iPhone load for a failed one and flips スタート to 再読み込み.
 window.__moduleStarted=true;
