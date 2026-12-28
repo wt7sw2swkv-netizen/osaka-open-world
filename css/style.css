@@ -533,3 +533,98 @@ body.cycling #btnRun{position:absolute;right:86px;bottom:202px;width:70px;height
   body.cycling #btnEnter{bottom:168px;width:64px;height:64px}
   body.cycling #btnRun{right:74px;bottom:172px;width:60px;height:60px}
 }
+
+/* v67: de-overlap the whole HUD. The navi banner used to sit on top of
+   the status box and the minimap, and the top boxes + bottom clusters
+   covered close to half the portrait screen. Layout contract (portrait
+   390x844, safe-area 0): status 8,6 116x~82 / minimap 310,6 72x72 /
+   compass centred 104 wide between them / objective under status /
+   info under minimap / navi below both columns / police, message,
+   subtitle, combo stacked under the navi / side buttons 2x3 above the
+   stick on the left / action cluster bottom-right. No two rectangles
+   intersect; landscape gets its own arrangement below. */
+#status{left:max(8px,env(safe-area-inset-left));top:max(6px,env(safe-area-inset-top));width:116px;max-width:32vw;padding:5px 7px;border-radius:12px;background:linear-gradient(145deg,rgba(10,18,30,.52),rgba(10,18,30,.30))}
+#stars{font-size:13px;letter-spacing:1px;line-height:1.1}
+.bar{width:88px;height:5px;margin-top:3px;border-width:1px}
+.bar.armor{height:4px}.bar.stamina{height:3px}
+#money{font-size:13px;margin-top:2px}#clock{font-size:10px;margin-top:0}
+#minimap{right:max(8px,env(safe-area-inset-right));top:max(6px,env(safe-area-inset-top));width:72px;height:72px}
+#compass{top:max(6px,env(safe-area-inset-top));width:min(104px,27vw);height:20px}
+#objective{left:max(8px,env(safe-area-inset-left));top:calc(max(6px,env(safe-area-inset-top)) + 90px);width:min(172px,45vw);max-width:min(172px,45vw);padding:6px 8px;border-radius:11px;font-size:11px;background:linear-gradient(145deg,rgba(10,18,30,.50),rgba(10,18,30,.28))}
+#objective b{font-size:9.5px}#objective span{line-height:1.3}#objective small{font-size:10px;line-height:1.3}
+#info{right:max(8px,env(safe-area-inset-right));top:calc(max(6px,env(safe-area-inset-top)) + 82px);width:140px;max-width:38vw;padding:5px 7px;border-radius:11px;background:linear-gradient(145deg,rgba(10,18,30,.50),rgba(10,18,30,.28))}
+#place{font-size:11px}#weapon{font-size:9.5px}#ammo{font-size:15px;line-height:1.1}#speed{font-size:11.5px;min-height:14px}
+body.driving #info,body.flying #info,body.boating #info{top:calc(max(6px,env(safe-area-inset-top)) + 82px);max-width:38vw}
+body.driving #speed,body.flying #speed,body.boating #speed{font-size:14px;min-height:16px}
+/* navi: below the status/objective and minimap/info columns, full width */
+#naviBanner{top:calc(max(6px,env(safe-area-inset-top)) + 162px);max-width:min(94vw,420px);padding:4px 11px 4px 6px;font-size:12px}
+#naviBanner b{width:22px;height:22px;font-size:15px;flex:0 0 auto}
+#policeAlert{top:calc(max(6px,env(safe-area-inset-top)) + 200px);width:min(340px,88vw);padding:7px 11px 8px}
+#policeAlert b{font-size:19px}#policeAlert span{font-size:11.5px}.policeMeter{margin-top:5px}
+/* transient centre text: stacked under police, above the controls */
+#message{top:calc(max(6px,env(safe-area-inset-top)) + 288px);bottom:auto;max-width:min(88vw,460px);font-size:12.5px;padding:6px 12px}
+#subtitle{top:calc(max(6px,env(safe-area-inset-top)) + 336px);bottom:auto;max-width:min(88vw,460px);font-size:12.5px;padding:6px 12px}
+#combo{top:calc(max(6px,env(safe-area-inset-top)) + 374px);font-size:clamp(20px,5.4vw,34px)}
+/* bottom-left: stick + 2x3 side grid above it, narrower than before */
+#stick{left:max(12px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));width:96px;height:96px}
+#knob{left:27px;top:27px;width:42px;height:42px}
+#sideButtons{grid-template-columns:repeat(2,58px);gap:5px;left:max(10px,env(safe-area-inset-left));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 104px);max-width:121px}
+#sideButtons button{width:58px;min-height:38px;padding:7px 3px;font-size:12px;background:rgba(15,20,30,.50)}
+#btnWeapon{background:rgba(120,45,160,.66)}#btnArea{background:rgba(20,95,140,.66)}#btnMenu{background:rgba(20,90,90,.60)}
+/* bottom-right action cluster: two tidy rows, smaller footprint */
+#buttons{right:max(10px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:192px;height:152px}
+.round{background:rgba(20,25,35,.46)}
+#btnFire{right:0;bottom:0;width:74px;height:74px;font-size:17px;background:rgba(190,35,35,.58)}
+#btnPunch{right:80px;bottom:2px;width:60px;height:60px;font-size:15px;background:rgba(255,122,24,.60)}
+#btnEnter{right:146px;bottom:2px;width:60px;height:60px;font-size:11.5px;line-height:1.25;padding:4px}
+#btnRun{right:4px;bottom:82px;width:64px;height:64px;font-size:15px;background:rgba(25,105,65,.58)}
+#btnJump{right:80px;bottom:74px;width:58px;height:58px}
+#btnReload{right:146px;bottom:74px;width:54px;height:54px;font-size:11.5px}
+/* driving / flying / boating clusters stay clear of each other */
+body.driving #wheelControl,body.flying #wheelControl,body.boating #wheelControl{width:112px;height:112px;right:max(12px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom))}
+body.driving #sideButtons,body.flying #sideButtons,body.boating #sideButtons{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 122px);max-width:186px}
+body.driving #driveButtons,body.flying #driveButtons,body.boating #driveButtons{left:max(10px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom))}
+#pedals button,#pedals #btnGas{width:88px;height:54px}
+#driveSub{max-width:164px}
+/* cycling: steer left, pedals right, dismount/sprint above pedals */
+body.cycling #steerButtons{left:max(10px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));gap:8px}
+body.cycling #steerButtons button{width:78px;height:78px;font-size:34px}
+body.cycling #sideButtons{left:max(10px,env(safe-area-inset-left));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 86px);max-width:196px}
+body.cycling #driveButtons{right:max(10px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom))}
+body.cycling #pedals button,body.cycling #pedals #btnGas{width:90px;height:52px}
+body.cycling #driveSub #btnHorn{width:90px;height:42px}
+body.cycling #btnEnter{right:0;bottom:172px;width:68px;height:68px;font-size:15px}
+body.cycling #btnRun{right:76px;bottom:176px;width:62px;height:62px}
+@media(max-width:560px){
+  #sideButtons{grid-template-columns:repeat(2,58px);max-width:121px}
+  #sideButtons button{width:58px}
+  body.cycling #steerButtons button{width:78px;height:78px}
+  body.cycling #sideButtons{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 86px)}
+  body.cycling #btnEnter{bottom:172px;width:68px;height:68px}
+  body.cycling #btnRun{right:76px;bottom:176px;width:62px;height:62px}
+}
+/* landscape (844x390): navi beside the compass, centre text in the
+   free middle column, side buttons 3x2, nothing intersects */
+@media(max-height:500px){
+  #status{top:max(6px,env(safe-area-inset-top))}
+  #objective{display:block;top:calc(max(6px,env(safe-area-inset-top)) + 90px);width:min(196px,30vw);max-width:min(196px,30vw)}
+  #minimap{width:70px;height:70px}
+  #info,body.driving #info,body.flying #info,body.boating #info{top:calc(max(6px,env(safe-area-inset-top)) + 80px)}
+  #compass{width:min(150px,24vw)}
+  #naviBanner{top:max(6px,env(safe-area-inset-top));left:calc(50% + 86px);transform:none;max-width:min(250px,32vw)}
+  #policeAlert{top:calc(max(6px,env(safe-area-inset-top)) + 158px);width:min(420px,52vw)}
+  #message{top:calc(max(6px,env(safe-area-inset-top)) + 232px);max-width:min(400px,50vw)}
+  #subtitle{top:calc(max(6px,env(safe-area-inset-top)) + 278px);max-width:min(400px,50vw)}
+  #combo{top:calc(max(6px,env(safe-area-inset-top)) + 86px)}
+  #stick{width:92px;height:92px;bottom:max(12px,env(safe-area-inset-bottom))}
+  #knob{left:26px;top:26px;width:40px;height:40px}
+  #sideButtons{grid-template-columns:repeat(3,54px);gap:5px;max-width:172px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 100px)}
+  #sideButtons button{width:54px;min-height:36px;font-size:11.5px}
+  #buttons{transform:none;bottom:max(12px,env(safe-area-inset-bottom))}
+  body.driving #wheelControl,body.flying #wheelControl,body.boating #wheelControl{width:100px;height:100px;bottom:max(12px,env(safe-area-inset-bottom))}
+  body.driving #sideButtons,body.flying #sideButtons,body.boating #sideButtons{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 108px)}
+  body.cycling #steerButtons button{width:70px;height:70px;font-size:30px}
+  body.cycling #sideButtons{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 78px)}
+  body.cycling #btnEnter{bottom:158px;width:60px;height:60px}
+  body.cycling #btnRun{right:68px;bottom:162px;width:56px;height:56px}
+}
