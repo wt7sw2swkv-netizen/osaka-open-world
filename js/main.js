@@ -2100,6 +2100,9 @@ const missionDefs=[
   {kind:'delivery',title:'運河沿いの店へ荷物を届ける',target:new THREE.Vector3(270,0,-180),reward:8400},
   {kind:'collect',title:'川沿いと港の配達バッグを集める',targets:[new THREE.Vector3(-180,0,-338),new THREE.Vector3(360,0,180),new THREE.Vector3(-360,0,270)],reward:11700},
   {kind:'photo',title:'淀川の釣り人が見える場所で立つ',target:new THREE.Vector3(-45,0,-338),reward:7200,hold:3},
+  {kind:'delivery',title:'駅前の駐輪場へ荷物を届ける',target:new THREE.Vector3(24,0,-104),reward:8500},
+  {kind:'collect',title:'商店街と運河の配達バッグを集める',targets:[new THREE.Vector3(-90,0,180),new THREE.Vector3(270,0,-90),new THREE.Vector3(90,0,90)],reward:11800},
+  {kind:'photo',title:'自転車が行き交う通りで写真スポットに立つ',target:new THREE.Vector3(98,0,45),reward:7300,hold:3},
 ];
 let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWanted=false;
 // Persist cash / mission progress / condition on this device only.
@@ -3488,6 +3491,100 @@ function updateFishermen(dt,now){
     f.bobber.position.z=4.65-swing*1.3;
   }
 }
+
+// Bicycles: parked rows near stations/shops and riders cruising the avenues.
+const bikeFrameMats=[0x315a8c,0xb03a48,0x3d7a52,0xd8d5cc,0x2b2f36,0xc96a2c].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.38,metalness:.55}));
+const bikeTireMat=new THREE.MeshStandardMaterial({color:0x1b1e22,roughness:.9});
+function bikeTube(parent,mat,ax,ay,az,bx,by,bz,r=.022){
+  const a=new THREE.Vector3(ax,ay,az),b=new THREE.Vector3(bx,by,bz),d=b.clone().sub(a),len=d.length();
+  const m=cyl(r,r,1,mat,0,0,0,parent,8);m.scale.y=len;m.position.copy(a).addScaledVector(d,.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return m;
+}
+function makeBicycle(){
+  const g=new THREE.Group(),frame=choice(bikeFrameMats),wheels=[];
+  for(const z of[.52,-.52]){
+    const wheel=new THREE.Group();wheel.position.set(0,.34,z);g.add(wheel);
+    const tire=new THREE.Mesh(cachedGeo('bikeTire',()=>new THREE.TorusGeometry(.33,.028,8,28)),bikeTireMat);
+    tire.rotation.y=Math.PI/2;tire.castShadow=true;wheel.add(tire);
+    for(let i=0;i<6;i++){const spoke=box(.012,.62,.012,steelMat,0,0,0,wheel,false);spoke.rotation.x=i*Math.PI/6;}
+    wheels.push(wheel);
+  }
+  bikeTube(g,frame,0,.30,.02,0,.80,-.20);            // seat tube
+  bikeTube(g,frame,0,.80,-.20,0,.92,.40);            // top tube
+  bikeTube(g,frame,0,.30,.02,0,.88,.44);             // down tube
+  bikeTube(g,frame,0,.88,.44,0,.34,.52);             // fork
+  bikeTube(g,frame,0,.78,-.20,0,.34,-.52,.016);      // seat stay
+  bikeTube(g,frame,0,.30,.02,0,.34,-.52,.016);       // chain stay
+  bikeTube(g,steelMat,0,.92,.40,0,1.0,.38,.018);     // stem
+  const bar=cyl(.016,.016,.46,steelMat,0,1.0,.38,g,8);bar.rotation.z=Math.PI/2;
+  box(.20,.05,.26,darkMat,0,.84,-.22,g);             // saddle
+  box(.34,.26,.30,steelMat,0,.62,.58,g,false);       // front basket
+  const pedals=[];
+  for(const side of[-1,1]){const p=box(.16,.03,.10,darkMat,side*.13,.30,.02,g,false);pedals.push(p);}
+  return {g,wheels,pedals};
+}
+const parkedBikes=[];
+{
+  const spots=[];
+  for(const st of railStations.filter(st=>Math.hypot(st.x,st.z)<300).slice(0,10))
+    for(let i=0;i<4;i++)spots.push([st.entrance.x+4.6+i*.85,st.entrance.z+3.6,rand(-.15,.15)]);
+  for(const shop of shops)for(let i=0;i<3;i++)spots.push([shop.returnPos.x+(shop.x>0?1.2:-1.2),shop.z-4.6+i*.9,Math.PI/2+rand(-.12,.12)]);
+  for(const [x,z,rot] of spots){
+    if(isWaterAt(x,z))continue;
+    const bike=makeBicycle();bike.g.position.set(x,0,z);bike.g.rotation.y=rot;bike.g.rotation.z=.07;
+    scene.add(bike.g);parkedBikes.push(bike.g);
+  }
+}
+const cyclists=[];
+for(let i=0;i<7;i++){
+  const bike=makeBicycle();scene.add(bike.g);
+  const rig=makeHuman({bag:Math.random()<.4,backpack:Math.random()<.25});
+  rig.group.position.set(0,.04,-.16);bike.g.add(rig.group);rig.setDetail(false,true);
+  const vertical=i<5,road=choice(vertical?[-360,-270,-180,-90,0,90,180]:[-270,-180,-90,0,90,180]),dir=Math.random()<.5?1:-1;
+  cyclists.push({bike,rig,vertical,road,dir,pos:rand(-400,400),speed:rand(4.0,5.8),phase:rand(10),bellCd:rand(4,14),lateral:0});
+}
+function updateCyclists(dt,now){
+  for(const c of cyclists){
+    const g=c.bike.g;
+    const lane=c.vertical?c.road+(c.dir>0?8.5:-8.5):c.road+(c.dir>0?-8.5:8.5);
+    // Slow down and ring the bell when the player is just ahead.
+    const ahead=c.vertical?(player.pos.z-g.position.z)*c.dir:(player.pos.x-g.position.x)*c.dir;
+    const side=c.vertical?Math.abs(player.pos.x-g.position.x):Math.abs(player.pos.z-g.position.z);
+    let target=c.speed*(worldState.rainAmount>.35?.78:1);
+    if(ahead>0&&ahead<9&&side<2.4&&player.mode==='walk'){
+      target=Math.min(target,1.6);c.bellCd-=dt;
+      if(c.bellCd<=0&&started){c.bellCd=rand(5,11);beep(2093,.16,'sine',.045);setTimeout(()=>beep(2093,.14,'sine',.04),170);}
+      c.lateral=lerp(c.lateral,(c.vertical?Math.sign(g.position.x-player.pos.x||1):Math.sign(g.position.z-player.pos.z||1))*1.6,1-Math.exp(-3*dt));
+    }else c.lateral=lerp(c.lateral,0,1-Math.exp(-2*dt));
+    c.cur=lerp(c.cur??target,target,1-Math.exp(-2.2*dt));
+    c.pos+=c.dir*c.cur*dt;
+    if(c.pos>438){c.pos=438;c.dir=-1;}else if(c.pos<-438){c.pos=-438;c.dir=1;}
+    if(!c.vertical&&c.pos>258&&c.dir>0)c.dir=-1; // turn back before the eastern canal
+    if(c.vertical)g.position.set(lane+c.lateral,0,c.pos);else g.position.set(c.pos,0,lane+c.lateral);
+    const heading=c.vertical?(c.dir>0?0:Math.PI):(c.dir>0?Math.PI/2:-Math.PI/2);
+    g.rotation.y=angleLerp(g.rotation.y,heading,1-Math.exp(-4*dt));
+    g.rotation.z=Math.sin(now*2.1+c.phase)*.018; // gentle balance sway
+    const near=g.position.distanceToSquared(player.pos)<25600;
+    g.visible=near;if(!near)continue;
+    c.phase+=dt*c.cur*2.05;
+    for(const w of c.bike.wheels)w.rotation.x+=dt*c.cur/.34;
+    c.bike.pedals.forEach((p,i)=>{const a=c.phase+i*Math.PI;p.position.y=.30+Math.sin(a)*.17;p.position.z=.02+Math.cos(a)*.17;});
+    poseHuman(c.rig,{phase:c.phase,speed:0,moving:0,idle:now+c.phase,lookYaw:Math.sin(now*.5+c.phase)*.14});
+    // Seated pedalling pose over the idle base.
+    c.rig.hips.position.y=c.rig.baseHipY-.17+Math.abs(Math.sin(c.phase))*.012;
+    c.rig.hips.position.z=-.05;
+    c.rig.spine.rotation.x+=.16;c.rig.chest.rotation.x+=.10;c.rig.neck.rotation.x-=.12;
+    for(const side of[-1,1]){
+      const key=side<0?'L':'R',a=c.phase+(side<0?0:Math.PI);
+      c.rig['hip'+key].rotation.set(-.88-Math.sin(a)*.34,0,side*.07);
+      c.rig['knee'+key].rotation.x=.82+Math.max(0,-Math.cos(a))*.62;
+      c.rig['ankle'+key].rotation.x=.18+Math.sin(a+.6)*.22;
+      c.rig['shoulder'+key].rotation.set(-.78,side*.06,side*.16);
+      c.rig['elbow'+key].rotation.set(-.28,0,side*.05);
+    }
+  }
+}
+
 const ENV_C={nightTop:new THREE.Color(0x071426),dayTop:new THREE.Color(0x4f8fc7),cloudTop:new THREE.Color(0x71879a),nightMid:new THREE.Color(0x16263e),dayMid:new THREE.Color(0xa9cfe8),duskMid:new THREE.Color(0xf2a56b),nightBot:new THREE.Color(0x1b2433),dayBot:new THREE.Color(0xe8e2cf),duskBot:new THREE.Color(0xffc38a),sunWarm:new THREE.Color(0xffb36b),sunDay:new THREE.Color(0xfff2d5),tmpTop:new THREE.Color(),tmpMid:new THREE.Color(),tmpBot:new THREE.Color()};
 function updateEnvironment(dt,now){
   worldState.hour=(worldState.hour+dt/45)%24;
@@ -3726,11 +3823,11 @@ function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),.05),now=performance.now()/1000;
   if(started&&!player.dead){
-    updateTrains(dt,now);updatePlayer(dt,now);updateTraffic(dt);updatePolice(dt,now);updateHeli(dt,now);updatePeds(dt);updateCats(dt,now);updatePigeons(dt,now);updateBoats(dt,now);updateFishermen(dt,now);updateCarCollisions(dt);updateMission(dt);
+    updateTrains(dt,now);updatePlayer(dt,now);updateTraffic(dt);updatePolice(dt,now);updateHeli(dt,now);updatePeds(dt);updateCats(dt,now);updatePigeons(dt,now);updateBoats(dt,now);updateFishermen(dt,now);updateCyclists(dt,now);updateCarCollisions(dt);updateMission(dt);
   }else{
     // Slow menu orbit
     const t=now*.045;camera.position.set(Math.sin(t)*95,42,Math.cos(t)*95+35);camera.lookAt(0,18,0);gun.visible=false;playerAvatar.visible=false;
-    updateTrains(dt,now);updateTraffic(dt);updateHeli(dt,now);updatePeds(dt);updateCats(dt,now);updatePigeons(dt,now);updateBoats(dt,now);updateFishermen(dt,now);
+    updateTrains(dt,now);updateTraffic(dt);updateHeli(dt,now);updatePeds(dt);updateCats(dt,now);updatePigeons(dt,now);updateBoats(dt,now);updateFishermen(dt,now);updateCyclists(dt,now);
   }
   if(messageTimer>0){messageTimer-=dt;if(messageTimer<=0)$('message').style.opacity=0;}
   for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.life-=dt;
@@ -3753,6 +3850,7 @@ function animate(){
     for(const ped of peds)ped.group.visible=ped.group.position.distanceToSquared(player.pos)<48400;
     for(const cat of cats)cat.g.visible=cat.g.position.distanceToSquared(player.pos)<32400;
     for(const pg of pigeons)pg.g.visible=pg.g.position.distanceToSquared(player.pos)<25600||pg.state==='fly';
+    for(const pb of parkedBikes)pb.visible=pb.position.distanceToSquared(player.pos)<19600;
     for(const car of cars){
       const d2=car.group.position.distanceToSquared(player.pos);
       car.group.visible=car===player.car||car.police||d2<78400;
