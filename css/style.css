@@ -66,3 +66,9 @@ button{touch-action:none;-webkit-user-select:none;user-select:none}
 #knob{background:radial-gradient(circle at 35% 30%,#fff,rgba(255,255,255,.68));}
 @media(max-width:560px){#objective{top:132px}#message{bottom:30%}#sideButtons button{min-width:62px;padding:12px 10px}}
 @media(max-height:500px){#objective{display:none}#minimap{width:92px;height:92px}#info{top:112px}#stick{width:104px;height:104px}#knob{left:29px;top:29px;width:46px;height:46px}#buttons{transform:scale(.86);transform-origin:bottom right}}
+
+/* v7 HUD: stamina + readability */
+.bar.stamina{height:6px;opacity:.35;transition:opacity .25s}
+.bar.stamina i{background:linear-gradient(90deg,#ffd23f,#fff0a3)}
+#objective{box-shadow:0 8px 24px rgba(0,0,0,.30)}
+@media(max-width:560px){#status{padding:8px 9px}#objective{font-size:12.5px}}
