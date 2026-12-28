@@ -456,3 +456,25 @@ body.driving #sideButtons button,body.flying #sideButtons button,body.boating #s
 
 /* v47: visible version badge (cache check) */
 #versionBadge{margin-top:10px;font-size:12px;font-weight:900;letter-spacing:.14em;color:#ffd75e;opacity:.95}
+
+/* v49: Reiwa glass HUD, no overlap, single wheel, readable driving */
+#status{width:136px;max-width:36vw;padding:7px 9px;background:linear-gradient(145deg,rgba(10,18,30,.62),rgba(10,18,30,.38));border:1px solid rgba(255,255,255,.34);border-radius:16px;box-shadow:0 10px 28px rgba(0,0,0,.30)}
+#stars{font-size:14px}.bar{width:104px}
+#money{font-size:14px}#clock{display:block;margin:1px 0 0;font-size:10.5px}
+#objective{top:calc(max(8px,env(safe-area-inset-top)) + 112px);max-width:min(218px,44vw);background:linear-gradient(145deg,rgba(10,18,30,.58),rgba(10,18,30,.34));border-radius:14px}
+#info{width:154px;max-width:42vw;background:linear-gradient(145deg,rgba(10,18,30,.58),rgba(10,18,30,.34));border-radius:14px}
+#place{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#speed{white-space:nowrap}
+#compass{width:min(140px,26vw)}
+#wheelControl{filter:drop-shadow(0 10px 22px rgba(0,0,0,.35))}
+#wheelRim{border-color:rgba(16,20,27,.92);background:radial-gradient(circle,transparent 58%,rgba(255,255,255,.06) 72%,transparent)}
+#pedals button{box-shadow:0 10px 24px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.45)}
+#driveSub button{background:rgba(12,20,32,.72)}
+#start .panel{background:linear-gradient(160deg,rgba(16,32,52,.82),rgba(8,14,24,.78));border-radius:30px}
+#startBtn{background:linear-gradient(135deg,#ffe066,#ffb703);border-radius:18px}
+#vignette{background:radial-gradient(transparent 66%,rgba(0,0,0,.20))}
+@media(max-width:560px){#status{width:126px}.bar{width:94px}#objective{top:calc(max(8px,env(safe-area-inset-top)) + 108px)}#info{width:142px}}
+@media(max-height:500px){#objective{top:calc(max(6px,env(safe-area-inset-top)) + 104px)}}
+
+body.driving #sideButtons,body.flying #sideButtons,body.boating #sideButtons{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 142px);max-width:186px}
+#driveSub{max-width:168px}
