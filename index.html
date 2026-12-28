@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1d252d">
 <title>なにわオープンワールド</title>
-<link rel="stylesheet" href="css/style.css?v=65">
+<link rel="stylesheet" href="css/style.css?v=66">
 </head>
 <body>
 <div id="game"></div>
@@ -90,7 +90,7 @@
       <span>調べる：家・店・モール・屋台・駅</span>
       <span>電車：駅入口（路線色の看板・リング）に近づくと案内が出る。入口で「調べる」か「乗る」でホームへ。ホームで電車が止まってドアが開いたら「乗る」ボタンで乗車（長めに停車）。線路に入っても歩いてホームへ戻れるし、「調べる」でホーム／出口へ戻れる。ホームから飛び降りても出られる（落下ダメージは軽め）。電車が近づいたら「電車に乗る」を先に押すと予約乗車。降りる時は停車中に「降りる」。駅はミニマップ／全体マップの白丸</span>
       <span>電車の席：乗車中に「調べる」（席に座る）で空いてる席に座れる。もう一度押すか、スティックを強く倒すと立つ</span>
-      <span>バス：緑のバス停（ミニマップ／全体マップの緑の点）で「調べる」と待ち予約、バスが来たら自動で乗車（運賃¥210）。車内では「調べる」で席に座る／立つ、「降車ボタン」で次の停留所で停車、停まったら「バスを降りる」。8系統（きたまち〜ひがし循環）と12系統（にし〜みなみ循環）が走っている。バス停で「乗る」を押すと運転手から奪って自分で運転もできる（停車中に「調べる」でドア開閉）</span>
+      <span>バス：緑のバス停（ミニマップ／全体マップの緑の点）で「調べる」と待ち予約、バスが来たら自動で乗車（運賃¥210）。車内では「調べる」で席に座る／立つ、「降車ボタン」で次の停留所で停車、停まったら「バスを降りる」。8系統（きたまち〜ひがし循環）と12系統（にし〜みなみ循環）が走っている。バス停で止まったバスに近づくと「バスを奪う」ボタンが出て、運転手を引きずり出して自分で運転もできる（少し離れた位置でもOK、近くにいる間はバスが少し待つ。乗客として乗るのは「調べる」。運転中は停車中に「調べる」でドア開閉）</span>
       <span>乗る：全ての車を奪う（パトカーも）・電車・バス・自転車・飛行機・ヘリ・ボート</span>
       <span>武器ボタン：左のボタン群からいつでも選択パネルを開ける。最初から全12種そろっている（拳・バット・ナイフ・ピストル・SMG・SG・AR・SR・ロケット・手榴弾・火炎瓶・火炎放射器）。弾も無制限</span>
       <span>区移動：大阪市24区へ。店・家・駅・電車・車・飛行中など、どこにいても使える。高速入口は環状・近畿外環・湾岸の各所にある</span>
@@ -130,7 +130,7 @@
   <div class="panel">
     <h1>なにわオープンワールド</h1>
     <button id="startBtn">スタート</button>
-    <div id="versionBadge">v65</div>
+    <div id="versionBadge">v66</div>
   </div>
 </div>
 <div id="end" class="hidden">
@@ -155,7 +155,7 @@
   btn.addEventListener('touchstart',queue,{passive:false});
   btn.addEventListener('click',queue);
   function load(n){
-    import('./js/main.js?v=65'+(n?'&r='+Date.now():'')).catch(function(err){
+    import('./js/main.js?v=66'+(n?'&r='+Date.now():'')).catch(function(err){
       console.warn('[load]',err);
       if(n<1){setTimeout(function(){load(n+1);},800);return;}
       if(!window.__gameReady){window.__loadFailed=true;btn.textContent='再読み込み';}
