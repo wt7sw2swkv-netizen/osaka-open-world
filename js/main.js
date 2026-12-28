@@ -29,7 +29,7 @@ const hemi=new THREE.HemisphereLight(0xcfe8ff,0x6b6252,1.65); scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff2d5,3.2);
 sun.castShadow=true; sun.shadow.mapSize.set(innerWidth<900?1280:1536,innerWidth<900?1280:1536);
 sun.shadow.camera.left=-118;sun.shadow.camera.right=118;sun.shadow.camera.top=118;sun.shadow.camera.bottom=-118;
-sun.shadow.camera.near=10;sun.shadow.camera.far=420;sun.shadow.bias=-0.00035;sun.shadow.normalBias=.035;sun.shadow.radius=3;
+sun.shadow.camera.near=10;sun.shadow.camera.far=420;sun.shadow.bias=-0.00028;sun.shadow.normalBias=.052;sun.shadow.radius=3;
 scene.add(sun,sun.target);
 { // Image-based light for paint/glass/metal reflections (procedural room, no photo assets)
   const pmrem=new THREE.PMREMGenerator(renderer);
@@ -40,15 +40,15 @@ scene.add(sun,sun.target);
 function canvasTex(w,h,draw,rx=1,ry=1){
   const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
-  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(12,renderer.capabilities.getMaxAnisotropy());t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
 }
 function noise(ctx,w,h,n,alpha){for(let i=0;i<n;i++){ctx.fillStyle=`rgba(${srand(255)|0},${srand(255)|0},${srand(255)|0},${alpha})`;ctx.fillRect(srand(w),srand(h),srand(1,3),srand(1,3));}}
-const asphaltTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#303439';x.fillRect(0,0,w,h);noise(x,w,h,2600,.009);
-  for(let i=0;i<34;i++){x.fillStyle=`rgba(${18+srand(35)|0},${20+srand(35)|0},${22+srand(35)|0},${srand(.05,.15)})`;x.beginPath();x.ellipse(srand(w),srand(h),srand(18,95),srand(8,42),srand(3),0,7);x.fill();}
-  x.strokeStyle='rgba(12,13,15,.15)';x.lineWidth=1.4;for(let i=0;i<10;i++){x.beginPath();let px=srand(w),py=srand(h);x.moveTo(px,py);for(let j=0;j<5;j++){px+=srand(-38,38);py+=srand(12,52);x.lineTo(px,py);}x.stroke();}
+const asphaltTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#303439';x.fillRect(0,0,w,h);noise(x,w,h,1750,.007);
+  for(let i=0;i<26;i++){x.fillStyle=`rgba(${18+srand(35)|0},${20+srand(35)|0},${22+srand(35)|0},${srand(.05,.15)})`;x.beginPath();x.ellipse(srand(w),srand(h),srand(18,95),srand(8,42),srand(3),0,7);x.fill();}
+  x.strokeStyle='rgba(12,13,15,.10)';x.lineWidth=1.2;for(let i=0;i<6;i++){x.beginPath();let px=srand(w),py=srand(h);x.moveTo(px,py);for(let j=0;j<5;j++){px+=srand(-38,38);py+=srand(12,52);x.lineTo(px,py);}x.stroke();}
   // No baked lane markings: repeated painted lines alias/shimmer and look like flowing.
-  for(let i=0;i<90;i++){x.fillStyle=`rgba(210,214,218,${srand(.008,.022)})`;x.fillRect(srand(w),srand(h),1.4,1.4);}},2,80);
-const groundTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#8f8b7e';x.fillRect(0,0,w,h);noise(x,w,h,4200,.018);
+  for(let i=0;i<42;i++){x.fillStyle=`rgba(210,214,218,${srand(.006,.016)})`;x.fillRect(srand(w),srand(h),1.4,1.4);}},2,80);
+const groundTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#8f8b7e';x.fillRect(0,0,w,h);noise(x,w,h,3000,.013);
   for(let i=0;i<8;i++)for(let j=0;j<8;j++){x.fillStyle=`rgba(${115+srand(45)|0},${112+srand(42)|0},${98+srand(35)|0},.28)`;x.fillRect(i*64+2,j*64+2,60,60);}
   x.strokeStyle='rgba(62,63,58,.34)';x.lineWidth=2;for(let i=0;i<=8;i++){x.beginPath();x.moveTo(i*64,0);x.lineTo(i*64,h);x.stroke();x.beginPath();x.moveTo(0,i*64);x.lineTo(w,i*64);x.stroke();}
   x.fillStyle='rgba(55,58,55,.35)';for(let i=0;i<28;i++)x.fillRect(srand(w),srand(h),srand(8,55),srand(2,7));},90,90);
@@ -58,7 +58,7 @@ const waterTex=canvasTex(256,256,(x,w,h)=>{const g=x.createLinearGradient(0,0,w,
   x.strokeStyle='rgba(255,255,255,.28)';for(let i=0;i<55;i++){x.beginPath();const y=srand(h);x.moveTo(srand(w),y);x.lineTo(srand(w),y+srand(-4,4));x.stroke();}},3,40);
 function buildingTex(base,windowColor){
   return canvasTex(512,1024,(x,w,h)=>{
-    const bg=x.createLinearGradient(0,0,w,h);bg.addColorStop(0,base);bg.addColorStop(.55,base);bg.addColorStop(1,'#6f6a61');x.fillStyle=bg;x.fillRect(0,0,w,h);noise(x,w,h,5200,.020);
+    const bg=x.createLinearGradient(0,0,w,h);bg.addColorStop(0,base);bg.addColorStop(.55,base);bg.addColorStop(1,'#6f6a61');x.fillStyle=bg;x.fillRect(0,0,w,h);noise(x,w,h,3600,.015);
     x.strokeStyle='rgba(70,68,62,.34)';x.lineWidth=2;for(let y=0;y<h;y+=64){x.beginPath();x.moveTo(0,y);x.lineTo(w,y);x.stroke();}
     for(let x0=0;x0<w;x0+=86){x.beginPath();x.moveTo(x0,0);x.lineTo(x0,h);x.stroke();}
     for(let fy=34;fy<h-150;fy+=76){for(let fx=30;fx<w-62;fx+=78){
@@ -84,7 +84,7 @@ function buildingTex(base,windowColor){
 const buildingMats=[
   ['#b8aa98','#33485c'],['#8fa3ad','#263b4d'],['#c7b8a4','#40566b'],['#7f8b94','#22384c'],
   ['#d0c3ae','#4a6074'],['#9b7f72','#2d4257'],['#aeb8ba','#31536e'],['#c9a58c','#3a4f63']
-].map(([b,w])=>{const t=buildingTex(b,w);return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:.007,emissive:0xffdf9e,emissiveMap:t,emissiveIntensity:0,roughness:.72,metalness:.06,envMapIntensity:.38});});
+].map(([b,w])=>{const t=buildingTex(b,w);return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:.005,emissive:0xffdf9e,emissiveMap:t,emissiveIntensity:0,roughness:.72,metalness:.06,envMapIntensity:.38});});
 const roofMat=new THREE.MeshStandardMaterial({color:0x555b60,roughness:.95});
 const buildingFaceCache=new Map();
 function buildingFaceMat(index,width,height){
@@ -93,7 +93,7 @@ function buildingFaceMat(index,width,height){
   if(buildingFaceCache.has(key))return buildingFaceCache.get(key);
   const base=buildingMats[index],tex=base.map.clone();
   tex.repeat.set(rx,ry);tex.needsUpdate=true;
-  const mat=base.clone();mat.map=tex;mat.bumpMap=tex;mat.emissiveMap=tex;mat.bumpScale=.009;
+  const mat=base.clone();mat.map=tex;mat.bumpMap=tex;mat.emissiveMap=tex;mat.bumpScale=.006;
   buildingFaceCache.set(key,mat);buildingMats.push(mat);return mat;
 }
 const roadMat=new THREE.MeshStandardMaterial({map:asphaltTex,bumpMap:asphaltTex,bumpScale:.0012,roughness:.985,metalness:.002,envMapIntensity:.13,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
@@ -112,7 +112,7 @@ function segmentRoadMaterial(len,width){
 const concreteMat=new THREE.MeshStandardMaterial({map:concreteTex,roughness:.95});
 const steelMat=new THREE.MeshStandardMaterial({color:0x707982,roughness:.45,metalness:.65});
 const darkMat=new THREE.MeshStandardMaterial({color:0x20242a,roughness:.65,metalness:.25});
-const glassMat=new THREE.MeshPhysicalMaterial({color:0x18384e,roughness:.16,metalness:.06,clearcoat:.42,clearcoatRoughness:.24,transparent:true,opacity:.90,envMapIntensity:.78});
+const glassMat=new THREE.MeshPhysicalMaterial({color:0x18384e,roughness:.19,metalness:.06,clearcoat:.34,clearcoatRoughness:.30,transparent:true,opacity:.90,envMapIntensity:.66});
 const whiteMat=new THREE.MeshStandardMaterial({color:0xf4f4ef,roughness:.55});
 
 const WORLD=455, ROADS=[-360,-270,-180,-90,0,90,180,270,360];
@@ -342,7 +342,7 @@ function segmentRail(a,b,offset,y,mat=steelMat,parent=scene){
       }
       edgeT.push([r-10.6,0,0]);edgeT.push([r+10.6,0,0]);edgeT.push([0,r-10.6,1]);edgeT.push([0,r+10.6,1]);
     }
-    const dashMat=new THREE.MeshBasicMaterial({color:0xf2f3ec,transparent:true,opacity:.60,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+    const dashMat=new THREE.MeshBasicMaterial({color:0xe8eae2,transparent:true,opacity:.54,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
     const dashes=new THREE.InstancedMesh(new THREE.PlaneGeometry(.34,4.6),dashMat,dashT.length);
     const edges=new THREE.InstancedMesh(new THREE.PlaneGeometry(.28,930),dashMat,edgeT.length);
     const m4=new THREE.Matrix4(),v=new THREE.Vector3(),sc=new THREE.Vector3(1,1,1);
@@ -810,7 +810,7 @@ for(const station of railStations){
 }
 
 // Trains: four cars, shaped body, bogies, pantographs and a real interior.
-const trainBodyMat=new THREE.MeshPhysicalMaterial({color:0xd2d8dd,roughness:.46,metalness:.24,clearcoat:.24,clearcoatRoughness:.42,envMapIntensity:.62});
+const trainBodyMat=new THREE.MeshPhysicalMaterial({color:0xd2d8dd,roughness:.50,metalness:.22,clearcoat:.18,clearcoatRoughness:.48,envMapIntensity:.52});
 const trainGlassMat=new THREE.MeshPhysicalMaterial({color:0x142b3d,roughness:.12,metalness:.10,clearcoat:.55,clearcoatRoughness:.18,transparent:true,opacity:.86,emissive:0xffdf9e,emissiveIntensity:0,envMapIntensity:1.0});
 const trainInteriorMat=new THREE.MeshStandardMaterial({color:0xe8e2d4,roughness:.9});
 const trainSeatMat=new THREE.MeshStandardMaterial({color:0x315a8c,roughness:.96});
@@ -1045,7 +1045,7 @@ function makeCar(x,z,angle,opts={}){
   }[type];
   const paint=new THREE.MeshPhysicalMaterial({
     color:police?0xf5f5f5:type==='taxi'?0xf6c90e:(opts.color??choice(carColors)),
-    roughness:.38,metalness:.12,clearcoat:.46,clearcoatRoughness:.30,envMapIntensity:.78
+    roughness:.42,metalness:.12,clearcoat:.38,clearcoatRoughness:.36,envMapIntensity:.66
   });
   const W=dims.w,L=dims.l;
   // Main shell: rounded lower body, shoulders, hood and trunk/hatch slopes.
@@ -1694,6 +1694,7 @@ function poseHuman(rig,o={}){
   const crouch=clamp(o.crouch||0,0,1),handsUp=clamp(o.handsUp||0,0,1),aim=clamp(o.aim||0,0,1);
   const fall=clamp(o.fall||0,0,1),idle=o.idle||0,lean=o.lean||0,stumble=o.stumble||0,air=clamp(o.air||0,0,1);
   const turnLean=clamp(o.turn||0,-.16,.16),lookYaw=clamp(o.lookYaw||0,-.65,.65);
+  const accelLean=clamp(o.accel||0,-1,1); // + starting/accelerating, - braking
   // Blend walk -> run from actual speed (or an explicit smoothed amount).
   // This avoids the old single sine cycle merely getting bigger/faster.
   const runTarget=o.run!==undefined?clamp(o.run,0,1):smoothstep(.58,1.02,speed);
@@ -1708,7 +1709,7 @@ function poseHuman(rig,o={}){
   // Contact is phase ~= PI/2 and 3PI/2, hence cos(2*phase).
   const bobAmp=lerp(.008,.023,runAmt)*moving;
   const flightLift=runAmt*.013*moving;
-  const forwardLean=(lerp(.010,.050,runAmt)*moving+lean)*(1-crouch*.35);
+  const forwardLean=(lerp(.010,.050,runAmt)*moving+lean+accelLean*.038*moving)*(1-crouch*.35);
   const pelvisYaw=swing*lerp(.032,.047,runAmt)*moving;
   const chestYaw=-swing*lerp(.040,.060,runAmt)*moving;
   const pelvisRoll=swing*lerp(.020,.030,runAmt)*moving;
@@ -1718,7 +1719,7 @@ function poseHuman(rig,o={}){
   rig.hips.position.set(
     weightShift-swing*lerp(.026,.011,runAmt)*moving+turnLean*.10,
     rig.baseHipY-crouch*.34+flightLift+cos2*bobAmp+breath*.35-air*.025,
-    -crouch*.10+runAmt*.018*moving
+    -crouch*.10+runAmt*.018*moving+accelLean*.022*moving
   );
   rig.hips.rotation.set(crouch*.34+forwardLean*.42,pelvisYaw,pelvisRoll+weightShift*.7+turnLean*.45);
   rig.spine.rotation.set(crouch*.42+forwardLean*.38+breath,chestYaw*.72,chestRoll+turnLean*.72);
@@ -1777,7 +1778,7 @@ function poseHuman(rig,o={}){
     // Arm swings opposite the same-side leg. Elbow stays bent while running:
     // hand travels roughly cheek-to-hip instead of windmilling straight.
     const armPhase=legPhase+Math.PI;
-    const armForward=(Math.sin(armPhase)+.025*Math.sin(armPhase*2))*lerp(.18,.27,runAmt)*strideScale*(side<0?1:.95);
+    const armForward=(Math.sin(armPhase)+.025*Math.sin(armPhase*2))*lerp(.18,.27,runAmt)*strideScale*(side<0?1:.95)*(1+Math.max(0,accelLean)*.10);
     const elbowBend=lerp(.22+Math.max(0,Math.sin(armPhase))*.12,.76+Math.sin(armPhase-.45)*.06,runAmt)*moving
       + .16*(1-moving);
     let sx=-armForward-crouch*.55;
@@ -1945,7 +1946,7 @@ shops.forEach((shop,i)=>{
   box(5,2.5,.7,glassMat,c.x-9.5,1.25,c.z+7.8,scene,false);
   const clerkRig=makeHuman({height:1.68,build:.96,style:'shirt',top:new THREE.MeshStandardMaterial({color:shop.color,roughness:.92}),bottom:denimMats[1]});
   const clerk=clerkRig.group;clerk.position.set(c.x+2,0,c.z+7.7);clerk.rotation.y=Math.PI;scene.add(clerk);
-  clerkRig.setDetail(true,true);poseHuman(clerkRig,{phase:0,speed:0,moving:0,idle:i*1.7,aim:.18});shop.clerkRig=clerkRig;
+  clerkRig.setDetail(true,true);poseHuman(clerkRig,{phase:0,speed:0,moving:0,idle:i*1.7,aim:.07});shop.clerkRig=clerkRig;
   const exitMat=new THREE.Mesh(new THREE.PlaneGeometry(4,2),new THREE.MeshBasicMaterial({color:0x2e7d52}));exitMat.rotation.x=-Math.PI/2;exitMat.position.set(c.x,.06,c.z+7.6);scene.add(exitMat);
   shop.counterPos=new THREE.Vector3(c.x,0,c.z+5.2);shop.exitPos=new THREE.Vector3(c.x,0,c.z+7.6);shop.entrancePos=new THREE.Vector3(c.x,0,c.z+5.8);
 });
@@ -1991,6 +1992,9 @@ const missionDefs=[
   {kind:'delivery',title:'湾岸の倉庫から商店街へ配達する',target:new THREE.Vector3(-90,0,90),reward:7600},
   {kind:'collect',title:'川沿いの配達バッグを3つ集める',targets:[new THREE.Vector3(90,0,-360),new THREE.Vector3(270,0,360),new THREE.Vector3(360,0,-90)],reward:9800},
   {kind:'photo',title:'港のクレーンが見える場所で立つ',target:new THREE.Vector3(-360,0,180),reward:6400,hold:3},
+  {kind:'delivery',title:'運河沿いの倉庫へ荷物を届ける',target:new THREE.Vector3(270,0,180),reward:7200},
+  {kind:'collect',title:'駅・港・城公園の配達バッグを集める',targets:[new THREE.Vector3(24,0,-118),new THREE.Vector3(-360,0,90),new THREE.Vector3(-270,0,-180)],reward:10200},
+  {kind:'race',title:'湾岸通りを北へ急げ（車で）',target:new THREE.Vector3(-360,0,-270),reward:13500,needCar:true,timeLimit:85},
 ];
 let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWanted=false;
 function currentMission(){return missionDefs[missionIndex%missionDefs.length];}
@@ -2495,7 +2499,11 @@ function updatePlayer(dt,now){
     const desiredVel=move.clone().multiplyScalar(speed*dirFactor);
     const reversing=moving>.05&&player.vel.lengthSq()>.4&&player.vel.dot(desiredVel)<0;
     const accel=reversing?9.5:moving>.05?(run?3.55:6.1):8.8; // run builds up; stopping/reversing stays planted
+    const prevVelX=player.vel.x,prevVelZ=player.vel.z;
     player.vel.lerp(desiredVel,1-Math.exp(-accel*dt));
+    const faceDirX=Math.sin(player.faceAngle),faceDirZ=Math.cos(player.faceAngle);
+    const accelNow=clamp(((player.vel.x-prevVelX)*faceDirX+(player.vel.z-prevVelZ)*faceDirZ)/Math.max(dt,.001)/5.5,-1,1);
+    player.accelLean=lerp(player.accelLean||0,player.vel.length()>.25?accelNow:0,1-Math.exp(-6*dt));
     if(player.vel.lengthSq()<.002&&moving<.05)player.vel.set(0,0,0);
     player.moveAmount=clamp(player.vel.length()/4.85,0,1);
     const targetRun=clamp((player.vel.length()-2.02)/2.58,0,1);
@@ -2552,7 +2560,7 @@ function updatePlayer(dt,now){
     poseHuman(playerRig,{
       phase:bob,speed:clamp(player.vel.length()/4.85,0,1.12),actualSpeed:player.vel.length(),moving:clamp(player.vel.length()/1.35,0,1),
       run:player.runAmount,dt,aim:firing?1:(player.reloading>0?.42:lerp(.20,.045,player.runAmount)),idle:now,lean:0,
-      turn:player.turnLean,lookYaw:firing?0:lookYaw,
+      turn:player.turnLean,accel:player.accelLean||0,lookYaw:firing?0:lookYaw,
       air:player.onGround?0:clamp(Math.abs(player.pos.y-(player.insideShop>=0?0:groundHeight(player.pos,player.pos.y,player.elevated)))/2.2,0,1)
     });
     gun.visible=player.view==='first';
@@ -2669,8 +2677,8 @@ let targetSpeed=(car.cruise||(car.cruise=rand(8.6,12.4)))*(worldState.rainAmount
     if(car.moveAngle===undefined)car.moveAngle=car.angle;
     const ahead=car.group.position.clone().add(new THREE.Vector3(Math.sin(car.moveAngle),0,Math.cos(car.moveAngle)).multiplyScalar(6+Math.abs(car.speed)*.55));
     if(car.group.position.distanceToSquared(player.pos)<67600){
-      for(const ped of peds)if(!ped.dead&&ped.group.position.distanceToSquared(ahead)<30)targetSpeed=Math.min(targetSpeed,ped.group.position.distanceToSquared(ahead)<12?0:2.6);
-      if(player.mode==='walk'&&player.pos.distanceToSquared(ahead)<30)targetSpeed=Math.min(targetSpeed,player.pos.distanceToSquared(ahead)<12?0:2.6);
+      for(const ped of peds)if(!ped.dead&&ped.group.position.distanceToSquared(ahead)<30)targetSpeed=Math.min(targetSpeed,ped.group.position.distanceToSquared(ahead)<12?0:2.2);
+      if(player.mode==='walk'&&player.pos.distanceToSquared(ahead)<30)targetSpeed=Math.min(targetSpeed,player.pos.distanceToSquared(ahead)<12?0:2.2);
       for(const other of cars)if(other!==car&&other.group.position.distanceToSquared(ahead)<30)targetSpeed=Math.min(targetSpeed,Math.max(0,Math.abs(other.speed)-.8));
     }
     const phase=signalPhase();
@@ -2784,13 +2792,13 @@ function updatePeds(dt){
       poseHuman(ped.rig,{phase:ped.phase,speed:0,moving:0,fall:ped.fall,idle:0});continue;
     }
     ped.flee=Math.max(0,ped.flee-dt);ped.panic=Math.max(0,(ped.panic||0)-dt);ped.crouch=Math.max(0,(ped.crouch||0)-dt);ped.stumble=Math.max(0,(ped.stumble||0)-dt);
-    let speed=ped.speed,angle=ped.angle;
+    let speed=ped.speed*(worldState.rainAmount>.35&&ped.flee<=0?1.16:1),angle=ped.angle;
     if(ped.crouch>0)speed=0;
     else if(ped.flee>0)speed=4.85;
     // dodge the player's car / nearby fast traffic
     if(player.mode==='drive'&&player.car&&Math.abs(player.car.speed)>7){
       const d=g.position.distanceTo(player.car.group.position);
-      if(d<13&&d>2.2){ped.flee=Math.max(ped.flee,1.4);ped.panic=Math.max(ped.panic,1.6);
+      if(d<16&&d>2.2){ped.flee=Math.max(ped.flee,1.4);ped.panic=Math.max(ped.panic,1.6);
         ped.fleeAngle=Math.atan2(g.position.x-player.car.group.position.x,g.position.z-player.car.group.position.z)+choice([-1,1])*rand(.5,1.05);ped.angle=ped.fleeAngle;angle=ped.angle;}
       else if(d<=2.2&&Math.abs(player.car.speed)<=12&&ped.stumble<=0){ped.stumble=1.1;ped.crouch=.55;}
     }
@@ -2803,8 +2811,10 @@ function updatePeds(dt){
       angle=ped.axis==='z'?(ped.dir>0?0:Math.PI):(ped.dir>0?Math.PI/2:-Math.PI/2);
       ped.angle=angle;
     }
-    const accelRate=speed>(ped.currentSpeed||0)?(ped.flee>0?4.6:2.4):6.5;
-    ped.currentSpeed=lerp(ped.currentSpeed||0,speed,1-Math.exp(-accelRate*dt));
+    const prevPedSpeed=ped.currentSpeed||0;
+    const accelRate=speed>prevPedSpeed?(ped.flee>0?4.6:2.4):6.5;
+    ped.currentSpeed=lerp(prevPedSpeed,speed,1-Math.exp(-accelRate*dt));
+    ped.accelLean=lerp(ped.accelLean||0,clamp((ped.currentSpeed-prevPedSpeed)/Math.max(dt,.001)/5,-1,1),1-Math.exp(-6*dt));
     if(speed===0&&ped.currentSpeed<.04)ped.currentSpeed=0;
     speed=ped.currentSpeed;
     ped.moveAngle=angleLerp(ped.moveAngle??angle,angle,1-Math.exp(-(ped.flee>0?7:3.6)*dt));
@@ -2829,7 +2839,7 @@ function updatePeds(dt){
     const handsUp=ped.panic>0&&ped.crouch>0?1:0;
     poseHuman(ped.rig,{
       phase:ped.phase,speed:clamp(speed/4.85,0,1.10),actualSpeed:speed,moving:clamp(speed/1.25,0,1),run:pedRun,dt,
-      crouch:ped.rig.crouchAmt,handsUp,lean:ped.lean||0,lookYaw:ped.panic>0?clamp(((Math.atan2(player.pos.x-g.position.x,player.pos.z-g.position.z)-ped.moveAngle+Math.PI*3)%(Math.PI*2))-Math.PI,-.65,.65):0,
+      crouch:ped.rig.crouchAmt,handsUp,lean:ped.lean||0,accel:ped.accelLean||0,lookYaw:ped.panic>0?clamp(((Math.atan2(player.pos.x-g.position.x,player.pos.z-g.position.z)-ped.moveAngle+Math.PI*3)%(Math.PI*2))-Math.PI,-.65,.65):0,
       stumble:ped.stumble>0?clamp(ped.stumble,0,1):0,idle:performance.now()/1000
     });
     // Run over by player's car
@@ -2889,7 +2899,7 @@ function updateEnvironment(dt,now){
   sunSprite.material.opacity=clamp(day+.25,0,1)*(1-cloud*.82);
   starMat.opacity=clamp(.75-day,0,.8)*(1-cloud*.85);
   if(window.__cloudMat)window.__cloudMat.opacity=lerp(.88,.45,cloud);
-  if(window.__puddleMat)window.__puddleMat.opacity=worldState.rainAmount*.58;
+  if(window.__puddleMat)window.__puddleMat.opacity=worldState.rainAmount*.44;
   const night=clamp(1-day*1.35,0,1);
   headlight.intensity=started?night*(player.mode==='drive'?260:55):0;
   if(player.mode==='drive'&&player.car){const c=player.car.group.position,f=new THREE.Vector3(Math.sin(player.car.angle),0,Math.cos(player.car.angle));
@@ -2898,8 +2908,8 @@ function updateEnvironment(dt,now){
     if(player.car.lightMat)player.car.lightMat.color.setHex(night>.25?0xfff8d8:0xfff6c9);
   }else{headlight.position.copy(camera.position);const d=new THREE.Vector3();camera.getWorldDirection(d);headlight.target.position.copy(camera.position).addScaledVector(d,32);}
   for(const mat of buildingMats)mat.emissiveIntensity=lerp(.34,0,day);
-  roadMat.roughness=lerp(.985,.78,worldState.rainAmount);
-  roadMat.metalness=lerp(.002,.016,worldState.rainAmount);roadMat.envMapIntensity=lerp(.13,.32,worldState.rainAmount);
+  roadMat.roughness=lerp(.985,.85,worldState.rainAmount);
+  roadMat.metalness=lerp(.002,.010,worldState.rainAmount);roadMat.envMapIntensity=lerp(.13,.23,worldState.rainAmount);
   for(const m of segmentRoadMats){m.roughness=roadMat.roughness;m.metalness=roadMat.metalness;m.envMapIntensity=roadMat.envMapIntensity;}
   trainGlassMat.emissiveIntensity=night*.34;
   rain.material.opacity=worldState.rainAmount*.62;rain.visible=worldState.rainAmount>.02;
@@ -2933,6 +2943,8 @@ function updateEnvironment(dt,now){
 function updateShopDoors(dt,now){
   shops.forEach((shop,i)=>{
     const near=player.insideShop<0&&player.pos.distanceTo(shop.returnPos)<6;
+    if(near&&!shop.wasNear&&started){beep(1175,.14,'sine',.035);setTimeout(()=>beep(1568,.18,'sine',.030),110);}
+    shop.wasNear=near;
     shop.doorOpen=lerp(shop.doorOpen||0,near?1:0,1-Math.exp(-7*dt));
     if(shop.door)shop.door.position.z=shop.doorBaseZ+shop.doorOpen*2.55;
     if(shop.entryRing){shop.entryRing.rotation.z+=dt*1.6;const sc=1+Math.sin(now*3.2+i)*.07;shop.entryRing.scale.set(sc,sc,1);}
@@ -3017,6 +3029,11 @@ function drawMinimap(){
     blip(mt.x,mt.z,'#ffd23f',6);
   }
   x.fillStyle='#fff';x.font='900 13px sans-serif';x.textAlign='center';x.fillText('N',S/2,16);
+  { // view cone toward camera facing
+    const viewHeading=player.mode==='drive'&&player.car?player.car.angle:player.yaw+Math.PI;
+    x.save();x.translate(S/2,S/2);x.rotate(Math.atan2(Math.sin(viewHeading),-Math.cos(viewHeading))+Math.PI);
+    x.fillStyle='rgba(255,255,255,.16)';x.beginPath();x.moveTo(0,0);x.arc(0,0,34,-Math.PI/2-.42,-Math.PI/2+.42);x.closePath();x.fill();x.restore();
+  }
   x.save();x.translate(S/2,S/2);
   const heading=player.mode==='drive'&&player.car?player.car.angle:player.faceAngle;
   x.rotate(Math.atan2(Math.sin(heading),-Math.cos(heading))+Math.PI);
@@ -3062,7 +3079,7 @@ function animate(){
     if(e.obj.material&&e.obj.material.transparent)e.obj.material.opacity=Math.max(0,e.life*1.6);
     if(e.life<=0){scene.remove(e.obj);if(e.disposeGeo)e.obj.geometry.dispose();effects.splice(i,1);}}
   ferris.rotation.z+=dt*.12;updateSignals(dt,now);updateEnvironment(dt,now);updateShopDoors(dt,now);
-  if(player.insideShop>=0&&shops[player.insideShop].clerkRig)poseHuman(shops[player.insideShop].clerkRig,{phase:0,speed:0,moving:0,idle:now,aim:.18});
+  if(player.insideShop>=0&&shops[player.insideShop].clerkRig)poseHuman(shops[player.insideShop].clerkRig,{phase:0,speed:0,moving:0,idle:now,aim:.07});
   qualityTimer+=dt;qualityFrames++;
   if(qualityTimer>2.5){
     const fps=qualityFrames/qualityTimer;qualityTimer=0;qualityFrames=0;
