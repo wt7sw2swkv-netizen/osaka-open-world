@@ -861,8 +861,8 @@ function makeTrainCar(line,isFront,isRear){
     for(const dc of doorCenters){
       for(const leaf of[-1,1]){
         const door=box(.09,2.05,.78,trainBodyMat,x,2.02,dc+leaf*.40,g,false);
-        door.userData.glass=box(.045,.78,.58,trainGlassMat,side*1.53,2.48,dc+leaf*.40,g,false);door.userData.glassBaseZ=dc+leaf*.40;
-        door.userData={side,baseZ:dc+leaf*.40,leaf};
+        const doorGlass=box(.045,.78,.58,trainGlassMat,side*1.53,2.48,dc+leaf*.40,g,false);
+        door.userData={side,baseZ:dc+leaf*.40,leaf,glass:doorGlass,glassBaseZ:dc+leaf*.40};
         doors.push(door);
       }
       box(.07,.18,1.72,darkMat,x,3.12,dc,g,false);
@@ -1701,6 +1701,7 @@ function poseHuman(rig,o={}){
   const accelLean=clamp(o.accel||0,-1,1); // + starting/accelerating, - braking
   const fatigue=clamp(o.fatigue||0,0,1); // low stamina: drooped shoulders/head, smaller arm swing
   const turnStep=clamp(o.turnStep||0,0,1)*(1-moving)*(1-crouch)*(1-fall)*(1-air); // shuffling feet while turning on the spot
+  const land=clamp(o.land||0,0,1)*(1-air)*(1-fall)*(1-crouch); // knees/hips absorb a landing instead of a rigid dip
   // Blend walk -> run from actual speed (or an explicit smoothed amount).
   // This avoids the old single sine cycle merely getting bigger/faster.
   const runTarget=o.run!==undefined?clamp(o.run,0,1):smoothstep(.58,1.02,speed);
@@ -1724,12 +1725,12 @@ function poseHuman(rig,o={}){
   rig.body.rotation.set(0,0,0);rig.body.position.set(0,0,0);
   rig.hips.position.set(
     weightShift-swing*lerp(.026,.011,runAmt)*moving+turnLean*.10,
-    rig.baseHipY-crouch*.34+flightLift+cos2*bobAmp+breath*.35-air*.025,
+    rig.baseHipY-crouch*.34-land*.15+flightLift+cos2*bobAmp+breath*.35-air*.025,
     -crouch*.10+runAmt*.018*moving+accelLean*.022*moving
   );
-  rig.hips.rotation.set(crouch*.34+forwardLean*.42,pelvisYaw,pelvisRoll+weightShift*.7+turnLean*.45);
-  rig.spine.rotation.set(crouch*.42+forwardLean*.38+breath,chestYaw*.72,chestRoll+turnLean*.72);
-  rig.chest.rotation.set(crouch*.18+forwardLean*.28+breath*1.4,chestYaw,chestRoll*.8+turnLean*.55);
+  rig.hips.rotation.set(crouch*.34+forwardLean*.42+land*.20,pelvisYaw,pelvisRoll+weightShift*.7+turnLean*.45);
+  rig.spine.rotation.set(crouch*.42+forwardLean*.38+breath+land*.16,chestYaw*.72,chestRoll+turnLean*.72);
+  rig.chest.rotation.set(crouch*.18+forwardLean*.28+breath*1.4+land*.10,chestYaw,chestRoll*.8+turnLean*.55);
   rig.chest.scale.set(1+breath*.55,1,1+breath*.8);
   // Head/neck counter-rotate against pelvis, chest and bob so gaze stays stable.
   rig.neck.rotation.set(
@@ -1765,10 +1766,10 @@ function poseHuman(rig,o={}){
     const ankleFlex=lerp(gaitKey(GAIT_KEYS.ankleWalk,u,GAIT_U_WALK),gaitKey(GAIT_KEYS.ankleRun,u,GAIT_U_RUN),runAmt)*strideScale;
     const hip=rig['hip'+key],knee=rig['knee'+key],ankle=rig['ankle'+key];
     // Rotation.x is negative for a limb swung forward (+z-facing character).
-    hip.rotation.set(-hipFlex-crouch*.92+fall*(side<0?.22:-.34),side*(.018+runAmt*.010),side*(lerp(.026,.011,runAmt)+crouch*.10+fall*.16));
-    knee.rotation.x=kneeFlex+crouch*1.72+fall*(side<0?.38:.16);
+    hip.rotation.set(-hipFlex-crouch*.92-land*.42+fall*(side<0?.22:-.34),side*(.018+runAmt*.010),side*(lerp(.026,.011,runAmt)+crouch*.10+land*.045+fall*.16));
+    knee.rotation.x=kneeFlex+crouch*1.72+land*.78+fall*(side<0?.38:.16);
     if(turnStep>0){const lift=Math.sin(idle*9.5+(side<0?0:Math.PI)+rig.phaseSeed);hip.rotation.x-=Math.max(0,lift)*.20*turnStep;knee.rotation.x+=Math.max(0,lift)*.42*turnStep;ankle.rotation.x-=Math.max(0,lift)*.18*turnStep;}
-    ankle.rotation.x=ankleFlex+crouch*.72+fall*(side<0?.55:-.25);
+    ankle.rotation.x=ankleFlex+crouch*.72-land*.34+fall*(side<0?.55:-.25);
     ankle.rotation.y=side*(.045-runAmt*.016);ankle.rotation.z=side*.010;
     // Foot stays planted with slight outward yaw in stance, toes turn in during swing.
     const stanceYaw=side*lerp(.018,.075,1-smoothstep(0,lerp(.54,.32,runAmt),((u%1)+1)%1));
@@ -1791,9 +1792,9 @@ function poseHuman(rig,o={}){
     const armForward=(Math.sin(armPhase)+.025*Math.sin(armPhase*2))*lerp(.18,.27,runAmt)*strideScale*(side<0?1:.95)*(1+Math.max(0,accelLean)*.10)*(1-fatigue*.28);
     const elbowBend=lerp(.22+Math.max(0,Math.sin(armPhase))*.12,.76+Math.sin(armPhase-.45)*.06,runAmt)*moving
       + .16*(1-moving);
-    let sx=-armForward-crouch*.55;
+    let sx=-armForward-crouch*.55+land*.30; // arms trail back slightly on landing
     let sy=side*lerp(.020,.085,runAmt)*moving; // hands track inward, not across body
-    let sz=side*(lerp(.052,.108,runAmt)*moving+.030*(1-moving)+fatigue*.035)+swing*side*lerp(.006,.014,runAmt)*moving;
+    let sz=side*(lerp(.052,.108,runAmt)*moving+.030*(1-moving)+fatigue*.035+land*.16)+swing*side*lerp(.006,.014,runAmt)*moving;
     let ex=-elbowBend-crouch*.55;
     if(handsUp>0){
       sx=lerp(sx,-2.78+side*.08,handsUp);sy=lerp(sy,0,handsUp);sz=lerp(sz,side*.48,handsUp);ex=lerp(ex,-.32,handsUp);
@@ -2042,6 +2043,9 @@ const missionDefs=[
   {kind:'delivery',title:'南東の商店街へ荷物を届ける',target:new THREE.Vector3(180,0,270),reward:7900},
   {kind:'collect',title:'川と湾岸の配達バッグを集める',targets:[new THREE.Vector3(-360,0,270),new THREE.Vector3(90,0,360),new THREE.Vector3(360,0,-90)],reward:10800},
   {kind:'photo',title:'運河と東部市街が見える場所で立つ',target:new THREE.Vector3(270,0,0),reward:6700,hold:3},
+  {kind:'delivery',title:'西の商店街へ荷物を届ける',target:new THREE.Vector3(-180,0,90),reward:7700},
+  {kind:'collect',title:'高速と駅の配達バッグを集める',targets:[new THREE.Vector3(158,0,90),new THREE.Vector3(-24,0,-118),new THREE.Vector3(270,0,180)],reward:10900},
+  {kind:'race',title:'都心環状高速を西へ急げ（車で）',target:new THREE.Vector3(-158,9,0),reward:14800,needCar:true,timeLimit:85},
 ];
 let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWanted=false;
 // Persist cash / mission progress / condition on this device only.
@@ -2620,7 +2624,7 @@ function updatePlayer(dt,now){
       }
     }
     player.landDip=lerp(player.landDip,0,1-Math.exp(-9*dt));
-    playerAvatar.position.set(player.pos.x,player.pos.y-player.landDip,player.pos.z);
+    playerAvatar.position.set(player.pos.x,player.pos.y-player.landDip*.45,player.pos.z);
     playerAvatar.rotation.set(0,player.faceAngle,0);
     let lookYaw=(player.yaw+Math.PI)-player.faceAngle;
     while(lookYaw>Math.PI)lookYaw-=Math.PI*2;while(lookYaw<-Math.PI)lookYaw+=Math.PI*2;
@@ -2628,7 +2632,7 @@ function updatePlayer(dt,now){
       phase:bob,speed:clamp(player.vel.length()/4.85,0,1.12),actualSpeed:player.vel.length(),moving:clamp(player.vel.length()/1.35,0,1),
       run:player.runAmount,dt,aim:firing?1:(player.reloading>0?.42:lerp(.20,.045,player.runAmount)),idle:now,lean:0,
       turn:player.turnLean,accel:player.accelLean||0,fatigue:clamp((38-player.stamina)/38,0,1),lookYaw:firing?0:lookYaw,lookPitch:firing?0:clamp(-player.pitch*.55,-.4,.4),
-      air:player.onGround?0:clamp(Math.abs(player.pos.y-(player.insideShop>=0?0:groundHeight(player.pos,player.pos.y,player.elevated)))/2.2,0,1),turnStep:player.turnStepAmt||0
+      air:player.onGround?0:clamp(Math.abs(player.pos.y-(player.insideShop>=0?0:groundHeight(player.pos,player.pos.y,player.elevated)))/2.2,0,1),turnStep:player.turnStepAmt||0,land:clamp(player.landDip*3.4,0,1)
     });
     gun.visible=player.view==='first';
     if(playerRig.handGun)playerRig.handGun.visible=firing||player.reloading>0||player.runAmount<.45;
@@ -2942,7 +2946,7 @@ function updatePeds(dt){
         ped.rig.shoulderR.rotation.set(-.52,.06,.30);
         ped.rig.elbowR.rotation.set(-.78,0,.05);
         ped.rig.wristR.rotation.set(-.12,0,.04);
-        ped.umbrella.rotation.z=-.10+Math.sin(ped.phase)*.035;
+        ped.umbrella.rotation.z=-.10+Math.sin(ped.phase)*.035;ped.umbrella.rotation.x=.14*worldState.rainAmount+Math.sin(ped.phase*.7)*.02;
       }
     }
     // Run over by player's car
@@ -3000,6 +3004,7 @@ function updateBirds(dt,now,day){
     b.wl.rotation.z=flap;b.wr.rotation.z=-flap;
   }
 }
+const ENV_C={nightTop:new THREE.Color(0x071426),dayTop:new THREE.Color(0x4f8fc7),cloudTop:new THREE.Color(0x71879a),nightMid:new THREE.Color(0x16263e),dayMid:new THREE.Color(0xa9cfe8),duskMid:new THREE.Color(0xf2a56b),nightBot:new THREE.Color(0x1b2433),dayBot:new THREE.Color(0xe8e2cf),duskBot:new THREE.Color(0xffc38a),sunWarm:new THREE.Color(0xffb36b),sunDay:new THREE.Color(0xfff2d5),tmpTop:new THREE.Color(),tmpMid:new THREE.Color(),tmpBot:new THREE.Color()};
 function updateEnvironment(dt,now){
   worldState.hour=(worldState.hour+dt/45)%24;
   worldState.weatherTimer-=dt;
@@ -3016,16 +3021,16 @@ function updateEnvironment(dt,now){
   const sunArc=Math.sin((worldState.hour-6)/12*Math.PI);
   const day=clamp(sunArc*1.7+.18,0,1),dusk=clamp(1-Math.abs(sunArc)*2.6,0,1)*(worldState.hour>5&&worldState.hour<20?1:0);
   const cloud=worldState.weather==='clear'?0:worldState.weather==='cloud'?.55:.85;
-  const top=new THREE.Color(0x071426).lerp(new THREE.Color(0x4f8fc7),day).lerp(new THREE.Color(0x71879a),cloud*.55);
-  const mid=new THREE.Color(0x16263e).lerp(new THREE.Color(0xa9cfe8),day).lerp(new THREE.Color(0xf2a56b),dusk*.45);
-  const bot=new THREE.Color(0x1b2433).lerp(new THREE.Color(0xe8e2cf),day).lerp(new THREE.Color(0xffc38a),dusk*.35);
+  const top=ENV_C.tmpTop.copy(ENV_C.nightTop).lerp(ENV_C.dayTop,day).lerp(ENV_C.cloudTop,cloud*.55);
+  const mid=ENV_C.tmpMid.copy(ENV_C.nightMid).lerp(ENV_C.dayMid,day).lerp(ENV_C.duskMid,dusk*.45);
+  const bot=ENV_C.tmpBot.copy(ENV_C.nightBot).lerp(ENV_C.dayBot,day).lerp(ENV_C.duskBot,dusk*.35);
   skyUniforms.top.value.copy(top);skyUniforms.mid.value.copy(mid);skyUniforms.bot.value.copy(bot);
   scene.background.copy(mid);scene.fog.color.copy(mid);
   scene.fog.near=lerp(90,185,day)*(1-cloud*.28);scene.fog.far=lerp(430,780,day)*(1-cloud*.32);
   hemi.intensity=lerp(.42,1.58,day)*(1-cloud*.24);
   renderer.toneMappingExposure=lerp(.92,1.05,day)*(1-cloud*.06);
   sun.intensity=lerp(.08,3.25,day)*(1-cloud*.62);
-  sun.color.set(0xffb36b).lerp(new THREE.Color(0xfff2d5),clamp(day,0,1));
+  sun.color.copy(ENV_C.sunWarm).lerp(ENV_C.sunDay,clamp(day,0,1));
   const sunAngle=(worldState.hour-6)/12*Math.PI;
   sun.position.set(player.pos.x+Math.cos(sunAngle)*260,Math.max(28,Math.sin(sunAngle)*300),player.pos.z+120);
   sun.target.position.copy(player.pos);
@@ -3239,7 +3244,7 @@ function animate(){
   if(qualityTimer>2.0){
     const fps=qualityFrames/qualityTimer;qualityTimer=0;qualityFrames=0;
     if(fps<46&&pixelRatioCap>1){pixelRatioCap=Math.max(1,pixelRatioCap-.12);renderer.setPixelRatio(pixelRatioCap);rainGeo.setDrawRange(0,Math.floor(rainCount*clamp(pixelRatioCap/1.35,.55,1)));}
-    else if(fps>58&&pixelRatioCap<Math.min(devicePixelRatio||1,innerWidth<900?1.35:1.5)){pixelRatioCap=Math.min(Math.min(devicePixelRatio||1,innerWidth<900?1.35:1.5),pixelRatioCap+.035);renderer.setPixelRatio(pixelRatioCap);}
+    else if(fps>58&&pixelRatioCap<Math.min(devicePixelRatio||1,innerWidth<900?1.35:1.5)){pixelRatioCap=Math.min(Math.min(devicePixelRatio||1,innerWidth<900?1.35:1.5),pixelRatioCap+.035);renderer.setPixelRatio(pixelRatioCap);rainGeo.setDrawRange(0,Math.floor(rainCount*clamp(pixelRatioCap/1.35,.55,1)));}
   }
   cullTimer-=dt;
   if(cullTimer<=0){cullTimer=.45;
