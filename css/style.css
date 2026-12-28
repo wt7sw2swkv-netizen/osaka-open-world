@@ -38,6 +38,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#87b5d6;font-family:-a
 #btnGas{height:132px;background:rgba(30,110,55,.58)}#btnBrake{background:rgba(150,35,35,.58)}
 #driveButtons button:active,#driveButtons button.on{background:rgba(255,210,70,.85);color:#111}
 body.driving #buttons{display:none}body.driving #driveButtons{display:flex}
+body.train #btnFire,body.train #btnJump,body.train #btnReload{display:none}
 body.driving.first #crosshair{display:none}
 #start,#end{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(180deg,rgba(10,25,45,.16),rgba(5,10,20,.58))}
 #end.hidden{display:none}
