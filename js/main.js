@@ -126,6 +126,17 @@ const glassMat=new THREE.MeshPhysicalMaterial({color:0x16303f,roughness:.12,meta
 const whiteMat=new THREE.MeshStandardMaterial({color:0xf4f4ef,roughness:.55});
 
 const WORLD=455, ROADS=[-360,-270,-180,-90,0,90,180,270,360];
+// Simplified Osaka geography traced from OpenStreetMap (© OpenStreetMap
+// contributors, ODbL): 24 wards, suji (N-S) / toori (E-W) avenues, rivers,
+// bay, expressway loop and the Kinki outer arc. No aerial-photo assets.
+const OSAKA_NS=[[-360,'湾岸筋'],[-270,'新なにわ筋'],[-180,'あみだ池筋'],[-90,'四つ橋筋'],[0,'御堂筋'],[90,'堺筋'],[180,'松屋町筋'],[270,'谷町筋'],[360,'今里筋']];
+const OSAKA_EW=[[-270,'梅田通'],[-180,'土佐堀通'],[-90,'本町通'],[0,'中央大通り'],[90,'長堀通'],[180,'千日前通'],[270,'あべの通'],[360,'住吉通']];
+const OSAKA_ROUTES=[
+ {name:'国道2号',pts:[[-438,-270],[-270,-270],[-90,-248],[0,-225]]},
+ {name:'国道43号',pts:[[-438,-118],[-320,-96],[-210,-70],[-120,-38]]},
+ {name:'中央大通り',pts:[[-438,0],[438,0]]},
+ {name:'御堂筋',pts:[[0,-330],[0,300]]},
+];
 
 // Osaka-like geography (fictionalised): Yodo River north, Yamato River south,
 // Osaka Bay west, an eastern canal, inner/outer expressway rings and radial roads.
@@ -207,11 +218,22 @@ const RADIAL_ROADS=[
 const INNER_EXPRESSWAY=roundedRectPoints(0,0,158,142,48,20);
 const OUTER_EXPRESSWAY=roundedRectPoints(0,10,398,348,62,24);
 const EXPRESSWAY_RAMPS=[
-  {a:[115,142],b:[115,242],name:'都心環状・南入口'},
-  {a:[-126,-132],b:[-198,-198],name:'都心環状・北西入口'},
-  {a:[214,358],b:[214,286],name:'外環状・南入口'},
-  {a:[-398,126],b:[-326,126],name:'湾岸・港入口'},
-  {a:[398,-126],b:[326,-126],name:'外環状・東入口'}
+  {a:[115,142],b:[115,242],name:'環状高速・南入口'},
+  {a:[-126,-132],b:[-198,-198],name:'環状高速・北西入口'},
+  {a:[0,-142],b:[0,-232],name:'環状高速・北入口'},
+  {a:[158,0],b:[248,0],name:'環状高速・東入口'},
+  {a:[-158,0],b:[-248,0],name:'環状高速・西入口'},
+  {a:[137,119],b:[210,186],name:'環状高速・南東入口'},
+  {a:[-137,119],b:[-210,186],name:'環状高速・南西入口'},
+  {a:[137,-119],b:[210,-186],name:'環状高速・北東入口'},
+  {a:[214,358],b:[214,286],name:'近畿外環・南入口'},
+  {a:[-398,126],b:[-326,126],name:'湾岸高速・港入口'},
+  {a:[398,-126],b:[326,-126],name:'近畿外環・東入口'},
+  {a:[0,-338],b:[0,-262],name:'近畿外環・北入口'},
+  {a:[372,-248],b:[292,-184],name:'近畿外環・北東入口'},
+  {a:[372,268],b:[292,202],name:'近畿外環・南東入口'},
+  {a:[-372,268],b:[-292,202],name:'湾岸高速・南西入口'},
+  {a:[-372,-248],b:[-292,-184],name:'湾岸高速・北西入口'}
 ];
 function expresswayInfo(x,z){
   const inner=nearestOnPolyline(INNER_EXPRESSWAY,x,z,true);
@@ -469,39 +491,54 @@ const DISTRICTS=[
  {id:'yodogawa',name:'淀川区',desc:'大河の北岸・住宅と公園',spawn:[-104.5,-405],accent:'#2e7d32',height:.58,sign:.30,plaza:.18,mats:[0,2,4,6],rect:[-455,-455,455,105]},
  {id:'higashiyodogawa',name:'東淀川区',desc:'大河の北東・住宅街',spawn:[134.5,-405],accent:'#43a047',height:.58,sign:.30,plaza:.16,mats:[0,2,4,6],rect:[0,-455,455,105]},
  {id:'suminoe',name:'住之江区',desc:'南港と緑地の湾岸',spawn:[-194.5,330],accent:'#0277bd',height:.55,sign:.28,plaza:.14,mats:[1,3,6,6],rect:[-455,240,395,215]},
- {id:'sumiyoshi',name:'住吉区',desc:'大河の南岸・下町と緑地',spawn:[44.5,405],accent:'#558b2f',height:.60,sign:.38,plaza:.15,mats:[4,2,7,5],rect:[-60,300,270,155]},
- {id:'higashisumiyoshi',name:'東住吉区',desc:'南東の住宅と商店',spawn:[224.5,270],accent:'#7cb342',height:.60,sign:.40,plaza:.12,mats:[4,2,7,5],rect:[150,240,305,215]},
+ {id:'sumiyoshi',name:'住吉区',desc:'団地と下町・住吉の南',spawn:[44.5,405],accent:'#558b2f',height:.60,sign:.38,plaza:.15,danchi:.72,mats:[4,2,7,5],rect:[60,240,180,215]},
+ {id:'higashisumiyoshi',name:'東住吉区',desc:'団地の多い南東の住宅街',spawn:[224.5,270],accent:'#7cb342',height:.60,sign:.40,plaza:.12,danchi:.78,mats:[4,2,7,5],rect:[180,180,150,275]},
+ {id:'miyakojima',name:'都島区',desc:'北区の東・川沿いの住宅街',spawn:[104.5,-225],accent:'#00838f',height:.68,sign:.42,plaza:.12,mats:[0,2,4,6],rect:[60,-350,120,170]},
+ {id:'nishiyodogawa',name:'西淀川区',desc:'淀川北岸の西・国道2号/43号',spawn:[-284.5,-405],accent:'#2e7d32',height:.55,sign:.34,plaza:.14,mats:[0,2,4,6],rect:[-455,-455,275,105]},
+ {id:'higashinari',name:'東成区',desc:'中央区の東・商店と住宅',spawn:[194.5,0],accent:'#ef6c00',height:.62,sign:.52,plaza:.08,mats:[2,4,5,7],rect:[150,-60,105,210]},
+ {id:'asahi',name:'旭区',desc:'城東区の北・住宅街',spawn:[194.5,-270],accent:'#43a047',height:.56,sign:.34,plaza:.14,mats:[0,2,4,6],rect:[180,-350,120,170]},
+ {id:'nishinari',name:'西成区',desc:'あいりん地区・簡易宿所と下町',spawn:[-14.5,190],accent:'#8d6e63',height:.46,sign:.72,plaza:.04,airin:.85,mats:[5,7,0,2],rect:[-120,150,180,120]},
+ {id:'tsurumi',name:'鶴見区',desc:'東の緑地と住宅街',spawn:[374.5,-135],accent:'#26a69a',height:.54,sign:.32,plaza:.20,mats:[0,2,4,6],rect:[300,-350,155,290]},
+ {id:'hirano',name:'平野区',desc:'団地の多い東南の住宅街',spawn:[374.5,270],accent:'#7cb342',height:.58,sign:.38,plaza:.14,danchi:.82,mats:[4,2,7,5],rect:[300,60,155,395]},
 ];
 const DISTRICT_BY_ID=Object.fromEntries(DISTRICTS.map(d=>[d.id,d]));
 function districtAt(x,z){
-  // Relative positions follow real Osaka: Konohana west/bay-side (home),
-  // Kita north-centre, Chuo centre, Minato south-west bay, Joto east by the
-  // castle, Yodogawa north of the river, Suminoe/Sumiyoshi south.
-  if(z<-350)return x<0?DISTRICT_BY_ID.yodogawa:DISTRICT_BY_ID.higashiyodogawa;
-  if(z>371)return x<-60?DISTRICT_BY_ID.suminoe:x<210?DISTRICT_BY_ID.sumiyoshi:DISTRICT_BY_ID.higashisumiyoshi;
-  if(x<-270&&z>=-30)return DISTRICT_BY_ID.minato;
-  if(x<-180&&z<-30)return DISTRICT_BY_ID.konohana;
+  // 24-ward layout following real Osaka (simplified from OpenStreetMap):
+  // Nishiyodogawa/Yodogawa/Higashiyodogawa north of the Yodo; Konohana west;
+  // Kita/Miyakojima/Asahi/Tsurumi north-east; Chuo centre; Nishinari (Airin)
+  // south of Naniwa; Hirano/Higashisumiyoshi/Sumiyoshi danchi south-east.
+  const D=DISTRICT_BY_ID;
+  if(z<-350)return x<-180?D.nishiyodogawa:x<90?D.yodogawa:D.higashiyodogawa;
+  if(z>371)return x<-60?D.suminoe:x<210?D.sumiyoshi:x<315?D.higashisumiyoshi:D.hirano;
+  if(z<-180){
+    if(x<-180)return D.konohana; if(x<-90)return D.fukushima;
+    if(x<60)return D.kita; if(x<180)return D.miyakojima;
+    if(x<300)return D.asahi; return D.tsurumi;
+  }
   if(z<-60){
-    if(x<-90)return x<-180?DISTRICT_BY_ID.konohana:DISTRICT_BY_ID.fukushima;
-    if(x<30)return DISTRICT_BY_ID.kita;
-    if(x<150)return DISTRICT_BY_ID.chuo;
-    return DISTRICT_BY_ID.joto;
+    if(x<-180)return D.konohana; if(x<-90)return D.fukushima;
+    if(x<30)return D.kita; if(x<150)return D.chuo;
+    if(x<300)return D.joto; return D.tsurumi;
   }
   if(z<60){
-    if(x<-150)return DISTRICT_BY_ID.nishi;
-    if(x<150)return DISTRICT_BY_ID.chuo;
-    return DISTRICT_BY_ID.ikuno;
+    if(x<-270)return D.minato; if(x<-90)return D.nishi;
+    if(x<150)return D.chuo; if(x<255)return D.higashinari;
+    return x<330?D.ikuno:D.hirano;
+  }
+  if(z<150){
+    if(x<-270)return D.minato; if(x<-120)return D.taisho;
+    if(x<60)return D.naniwa; if(x<180)return D.tennoji;
+    return x<315?D.ikuno:D.hirano;
   }
   if(z<240){
-    if(x<-270)return DISTRICT_BY_ID.minato;
-    if(x<-120)return DISTRICT_BY_ID.taisho;
-    if(x<60)return DISTRICT_BY_ID.naniwa;
-    if(x<210)return DISTRICT_BY_ID.tennoji;
-    return DISTRICT_BY_ID.ikuno;
+    if(x<-270)return D.minato; if(x<-120)return D.taisho;
+    if(x<60)return D.nishinari; if(x<180)return D.abeno;
+    return x<315?D.higashisumiyoshi:D.hirano;
   }
-  if(x<-60)return DISTRICT_BY_ID.suminoe;
-  if(x<150)return DISTRICT_BY_ID.abeno;
-  return DISTRICT_BY_ID.higashisumiyoshi;
+  if(x<-60)return D.suminoe;
+  if(z<315&&x<90)return D.abeno;
+  if(x<210)return D.sumiyoshi;
+  return x<315?D.higashisumiyoshi:D.hirano;
 }
 function signTexture(word,color){
   return canvasTex(256,128,(x,w,h)=>{x.fillStyle=color;x.fillRect(0,0,w,h);x.strokeStyle='#fff';x.lineWidth=7;x.strokeRect(8,8,w-16,h-16);
@@ -576,6 +613,14 @@ function addBuilding(x,z,w,d,h,style=null){
     box(66,.36,66,plaza?new THREE.MeshStandardMaterial({color:0x7da05e,roughness:1}):concreteMat,cx,.18,cz,scene,false);
     if(plaza)continue;
     const downtown=Math.hypot(cx,cz)<230;
+    if(district.danchi&&srand()<district.danchi){ // slab danchi: long blocks, balconies, gaps
+      for(const oz of[-19,0,19])addBuilding(cx,cz+oz,54,15,srand(28,44),district);
+      continue;
+    }
+    if(district.airin&&srand()<district.airin){ // Airin: dense low-rise lodging blocks
+      for(const ox of[-17,17])for(const oz of[-17,17])addBuilding(cx+ox,cz+oz,srand(22,28),srand(22,28),srand(8,17),district);
+      continue;
+    }
     const count=downtown?(srand()<.55?2:1):(srand()<.35?4:2);
     const hh=v=>Math.max(8,v*district.height);
     if(count===1)addBuilding(cx,cz,srand(34,48),srand(34,48),hh(downtown?srand(45,105):srand(18,48)),district);
@@ -919,6 +964,95 @@ function updateSignals(dt,now){
   if(signalLampMesh.instanceColor)signalLampMesh.instanceColor.needsUpdate=true;
 }
 
+// ---- v50: Osaka itself (simplified OSM geography, © OpenStreetMap contributors) ----
+// Suji/toori signs, Midosuji ginkgo avenue, Chuo Odori, Routes 2/43,
+// Namba station front, Osaka Castle Park grounds, Airin lodging signs,
+// curved river banks. Instanced / shared materials keep it light.
+{
+  const osakaSign=(word,color,x,z,ry=0,w=13,h=3.4,y=5.6)=>{
+    cyl(.09,.12,y,steelMat,x,y/2,z,scene,7);
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:signTexture(word,color),side:THREE.DoubleSide,toneMapped:false}));
+    m.position.set(x,y+1.2,z);m.rotation.y=ry;scene.add(m);markShootable(m,'structure');return m;
+  };
+  // Avenue name boards at major intersections (suji = N-S, toori = E-W)
+  for(const [x,name] of OSAKA_NS)for(const z of[-180,0,180])osakaSign(name,'#174f6b',x+13.8,z+13.8,Math.PI/4,11,2.9,4.8);
+  for(const [z,name] of OSAKA_EW)for(const x of[-180,90])osakaSign(name,'#5d4037',x-13.8,z-13.8,-Math.PI/4,11,2.9,4.8);
+  // Wide arterial overlays (world-fixed markings, no texture flow)
+  segmentStrip([0,-332],[0,302],30,.085,segmentRoadMat,scene,.06);          // Midosuji
+  segmentStrip([-438,0],[438,0],34,.09,segmentRoadMat,scene,.06);            // Chuo Odori
+  for(const route of OSAKA_ROUTES.slice(0,2))
+    for(let i=0;i<route.pts.length-1;i++)segmentStrip(route.pts[i],route.pts[i+1],27,.088,segmentRoadMat,scene,.06);
+  osakaSign('御堂筋','#123c2e',15,-225,-Math.PI/2,16,4.2,6.4);
+  osakaSign('中央大通り','#123c2e',-225,16,0,18,4.2,6.4);
+  osakaSign('国道2号','#174f6b',-300,-252,0,15,4,6);
+  osakaSign('国道43号','#174f6b',-300,-82,0,15,4,6);
+  // Midosuji ginkgo rows (instanced, two draw calls)
+  const ginkgo=[];
+  for(let z=-318;z<=288;z+=18){if(ROADS.some(r=>Math.abs(z-r)<15)||Math.abs(z-GEO.doton.center)<24)continue;
+    ginkgo.push([-14.9,z],[14.9,z+9]);}
+  const gTrunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.20,.32,4.2,7),new THREE.MeshStandardMaterial({color:0x5b4632,roughness:1}),ginkgo.length);
+  const gLeaf=new THREE.InstancedMesh(new THREE.ConeGeometry(2.05,5.6,9),new THREE.MeshStandardMaterial({color:0x7fae3f,roughness:1,flatShading:true}),ginkgo.length);
+  {const m=new THREE.Matrix4(),q=new THREE.Quaternion(),v=new THREE.Vector3(),sc=new THREE.Vector3();
+   ginkgo.forEach(([x,z],i)=>{const s=srand(.85,1.2);
+     m.compose(v.set(x,2.1*s,z),q,sc.set(s,s,s));gTrunk.setMatrixAt(i,m);
+     m.compose(v.set(x,6.6*s,z),q,sc.set(s,s,s));gLeaf.setMatrixAt(i,m);});}
+  gTrunk.castShadow=gLeaf.castShadow=true;scene.add(gTrunk,gLeaf);
+  // Chuo Odori median planting + overhead direction gantries
+  for(let x=-420;x<=420;x+=42){if(ROADS.some(r=>Math.abs(x-r)<17))continue;
+    box(24,.55,2.6,new THREE.MeshStandardMaterial({color:0x5d8a4c,roughness:1}),x,.34,0,scene,false);}
+  for(const gx of[-270,-90,90,270]){
+    cyl(.22,.28,8.6,steelMat,gx,4.3,-16.5,scene,8);cyl(.22,.28,8.6,steelMat,gx,4.3,16.5,scene,8);
+    box(.5,.5,34,steelMat,gx,8.5,0,scene,false);
+    osakaSign(gx<0?'中央大通り ← 港':'中央大通り → 東','#1565c0',gx,0,Math.PI/2,22,4.6,7.2);
+  }
+  // Namba station front (south of the canal on Midosuji): facade, canopy,
+  // underground entrance, taxi/bus bays, dense signs.
+  {
+    box(46,.28,58,concreteMat,0,.16,122,scene,false);
+    const facade=box(3.2,19,52,new THREE.MeshPhysicalMaterial({color:0x39566b,roughness:.2,metalness:.25,clearcoat:.5,envMapIntensity:1.0}),25.5,9.5,122);
+    markShootable(facade,'building');colliders.push({minX:23.6,maxX:27.4,minZ:96,maxZ:148});
+    for(let f=0;f<4;f++)box(.35,1.1,50,nightGlowMat(0xbfe3ff,.10,1.7),23.8,4.5+f*4.2,122,scene,false);
+    box(10,.45,54,steelMat,19.5,6.4,122,scene,false); // canopy
+    osakaSign('なんば駅前','#8a1f2d',20,122,-Math.PI/2,24,5.4,9.2);
+    box(7,1.1,12,darkMat,-19,.55,112,scene,false);   // underground entrance
+    osakaSign('地下街入口','#37474f',-19,104,0,11,2.8,3.4);
+    for(let i=0;i<5;i++)box(5.5,.07,1.1,whiteMat,-9,.14,104+i*9,scene,false); // taxi bay marks
+    for(const [word,color,z] of[['たこ焼き','#c62828',100],['カラオケ','#6a1b9a',118],['居酒屋','#ef6c00',136],['薬局','#00897b',146]])
+      osakaSign(word,color,22.8,z,-Math.PI/2,9,7.5,7.6);
+  }
+  // Osaka Castle Park grounds around the keep: lawns, paths, sports ground,
+  // cherry rows (instanced), moat bridges.
+  {
+    const cx=225,cz=-135;
+    box(150,.22,132,new THREE.MeshStandardMaterial({color:0x6f9a58,roughness:1}),cx,.10,cz,scene,false);
+    box(150,.26,7,concreteMat,cx,.16,cz+58,scene,false);
+    box(7,.26,132,concreteMat,cx-66,.16,cz,scene,false);
+    box(58,.24,38,new THREE.MeshStandardMaterial({color:0xb99a68,roughness:1}),cx-38,.15,cz+42,scene,false); // sports ground
+    const cherry=[];
+    for(let i=0;i<44;i++){const a=i/44*Math.PI*2;cherry.push([cx+Math.cos(a)*58,cz+Math.sin(a)*52]);}
+    for(let i=0;i<16;i++)cherry.push([cx-70+i*9.3,cz+63]);
+    const cTrunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.22,.36,3.6,7),new THREE.MeshStandardMaterial({color:0x4d3a2a,roughness:1}),cherry.length);
+    const cLeaf=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.7,1),new THREE.MeshStandardMaterial({color:0xe8a7bf,roughness:1,flatShading:true}),cherry.length);
+    const m=new THREE.Matrix4(),q=new THREE.Quaternion(),v=new THREE.Vector3(),sc=new THREE.Vector3();
+    cherry.forEach(([x,z],i)=>{const s=srand(.85,1.3);
+      m.compose(v.set(x,1.8*s,z),q,sc.set(s,s,s));cTrunk.setMatrixAt(i,m);
+      m.compose(v.set(x,5.1*s,z),q,sc.set(s,s*.82,s));cLeaf.setMatrixAt(i,m);});
+    cTrunk.castShadow=cLeaf.castShadow=true;scene.add(cTrunk,cLeaf);
+    osakaSign('大阪城公園','#2e5b3a',cx,cz+70,0,20,4.6,5.6);
+  }
+  // Airin (Nishinari) lodging signs + station-front clutter
+  for(const [word,x,z] of[['簡易宿所',-24,168],['ホテル',18,178],['簡易宿所',-24,205],['食堂',18,214],['あいりん地区',0,196]])
+    osakaSign(word,'#5d4037',x,z,x<0?Math.PI/2:-Math.PI/2,12,3.4,5.2);
+  // Curved river banks (Yodo / Yamato) + Kizu/Neya canal hints, OSM-shaped
+  const bankMat=new THREE.MeshStandardMaterial({color:0x7d9a62,roughness:1});
+  const bank=(pts,w)=>{for(let i=0;i<pts.length-1;i++)segmentStrip(pts[i],pts[i+1],w,.30,bankMat,scene,.5);};
+  bank([[-455,-352],[-300,-358],[-120,-350],[80,-356],[280,-348],[455,-354]],7);
+  bank([[-455,-348],[-300,-342],[-120,-348],[80,-342],[280,-350],[455,-344]],5);
+  bank([[-455,374],[-280,380],[-80,372],[140,378],[320,370],[455,376]],7);
+  bank([[-180,60],[-196,150],[-188,250],[-205,360]],9);   // Kizu River side
+  bank([[292,-350],[284,-220],[298,-90],[288,40]],7);     // eastern canal bank
+}
+
 // Expressways: inner city ring + outer ring (bay / Yodo left bank / east / Yamato side)
 const EXP=330, EXP_H=9; // EXP kept for legacy HUD/mission references
 function expresswaySegment(a,b){
@@ -964,7 +1098,7 @@ function expresswayRing(points){
   // Fictional geography labels at the main crossings / shore
   const geoSigns=[
     ['淀川',90,GEO.yodo.max+9],['大和川',90,GEO.yamato.min-9],
-    ['大阪湾',GEO.bayX+18,-54],['都心環状高速',0,-142],['外環状高速',398,-60]
+    ['大阪湾',GEO.bayX+18,-54],['環状高速',0,-142],['近畿外環高速',398,-60],['湾岸高速',-398,60]
   ];
   for(const [word,x,z] of geoSigns){
     const sign=new THREE.Mesh(new THREE.PlaneGeometry(20,5.6),new THREE.MeshBasicMaterial({map:signTexture(word,'#174f6b'),side:THREE.DoubleSide}));
@@ -8773,7 +8907,7 @@ function placeName(){
   if(Math.hypot(player.pos.x-AIRPORT.x,player.pos.z-AIRPORT.z)<100)return `${ward}・うみべ空港`;
   if(player.pos.distanceTo(home.entrance)<42)return `此花区・川沿い住宅街・${home.name}付近`;
   const {x,z}=player.pos;
-  if(player.elevated){const info=expresswayInfo(x,z);return `${ward}・${info.inner.dist<info.outer.dist?'都心環状高速':'外環状高速'}`;}
+  if(player.elevated){const info=expresswayInfo(x,z);return `${ward}・${info.inner.dist<info.outer.dist?'環状高速':x<0?'湾岸高速':'近畿外環高速'}`;}
   let nearestStation=null,stationDist=95;
   for(const st of railStations){const d=Math.hypot(x-st.entrance.x,z-st.entrance.z);if(d<stationDist){stationDist=d;nearestStation=st;}}
   if(nearestStation&&player.pos.y<3)return `${ward}・${nearestStation.name}駅付近`;
@@ -8783,6 +8917,14 @@ function placeName(){
   if(x>GEO.canal.min-18&&x<GEO.canal.max+18)return `${ward}・東部運河沿い`;
   for(const lm of LANDMARKS)if(Math.hypot(x-lm.x,z-lm.z)<lm.r+14)return `${ward}・${lm.name}付近`;
   if(Math.abs(z-GEO.doton.center)<30&&Math.abs(x)<230)return `${ward}・どうとん川沿い`;
+  if(Math.hypot(x-0,z-122)<46)return `${ward}・なんば駅前`;
+  if(ward==='西成区'&&Math.hypot(x,z-196)<62)return `${ward}・あいりん地区`;
+  { // nearest suji/toori avenue (Osaka grid names)
+    let best=null,bd=17;
+    for(const [ax,name] of OSAKA_NS){const d=Math.abs(x-ax);if(d<bd){bd=d;best=name;}}
+    for(const [az,name] of OSAKA_EW){const d=Math.abs(z-az);if(d<bd){bd=d;best=name;}}
+    if(best)return `${ward}・${best}`;
+  }
   if(Math.hypot(x,z)<150)return `${ward}・ミナミ通り`;
   if(z<-220)return `${ward}・キタ方面`;
   if(z>220)return `${ward}・南港方面`;
@@ -8827,6 +8969,7 @@ function drawMinimap(){
   };
   drawPolyline(OUTER_EXPRESSWAY,'rgba(255,210,63,.72)',3.2,true);
   drawPolyline(INNER_EXPRESSWAY,'#ffd23f',3.6,true);
+  for(const route of OSAKA_ROUTES)drawPolyline(route.pts,'rgba(255,170,60,.8)',2.6);
   // Rail lines in their colours, stations and trains
   for(const line of railLines){
     drawPolyline(line.points,line.css,line.type==='subway'?2.2:2.8,!!line.loop);
@@ -8893,6 +9036,17 @@ function drawFullMap(){
   for(const r of ROADS){x.beginPath();x.moveTo(px(r),0);x.lineTo(px(r),S);x.stroke();x.beginPath();x.moveTo(0,pz(r));x.lineTo(S,pz(r));x.stroke();}
   const line=(pts,color,w,loop=false)=>{x.strokeStyle=color;x.lineWidth=w;x.beginPath();pts.forEach((pt,i)=>i?x.lineTo(px(pt[0]),pz(pt[1])):x.moveTo(px(pt[0]),pz(pt[1])));if(loop)x.closePath();x.stroke();};
   line(OUTER_EXPRESSWAY,'rgba(255,210,63,.75)',7,true);line(INNER_EXPRESSWAY,'#ffd23f',8,true);
+  for(const route of OSAKA_ROUTES)line(route.pts,'rgba(255,170,60,.85)',6);
+  x.font='900 19px sans-serif';x.textAlign='center';
+  const mapLabel=(t,wx,wz,rot=0)=>{x.save();x.translate(px(wx),pz(wz));x.rotate(rot);
+    x.fillStyle='rgba(0,0,0,.55)';const w=x.measureText(t).width+12;x.fillRect(-w/2,-14,w,26);
+    x.fillStyle='#fff';x.fillText(t,0,5);x.restore();};
+  mapLabel('御堂筋',0,-150,-Math.PI/2);mapLabel('中央大通り',-150,-14);
+  mapLabel('国道2号',-330,-286);mapLabel('国道43号',-330,-104);
+  mapLabel('環状高速',0,-158);mapLabel('近畿外環',398,30,-Math.PI/2);mapLabel('湾岸高速',-398,30,-Math.PI/2);
+  mapLabel('なんば駅前',0,150);mapLabel('あいりん地区',0,214);mapLabel('大阪城公園',225,-62);
+  if(fullMapView.zoom>1.4){for(const [ax,name] of OSAKA_NS)mapLabel(name,ax,318,-Math.PI/2);
+    for(const [az,name] of OSAKA_EW)mapLabel(name,318,az);}
   for(const rail of railLines){line(rail.points,rail.css,rail.type==='subway'?4:5,!!rail.loop);
     for(const st of rail.stations){x.fillStyle='#fff';x.beginPath();x.arc(px(st.x),pz(st.z),5,0,7);x.fill();x.strokeStyle=rail.css;x.lineWidth=3;x.stroke();}}
   const dot=(wx,wz,color,r,label)=>{x.fillStyle=color;x.beginPath();x.arc(px(wx),pz(wz),r,0,7);x.fill();x.strokeStyle='rgba(0,0,0,.7)';x.lineWidth=2;x.stroke();
