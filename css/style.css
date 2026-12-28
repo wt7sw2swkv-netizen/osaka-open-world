@@ -73,7 +73,7 @@ button{touch-action:none;-webkit-user-select:none;user-select:none}
 #objective{box-shadow:0 8px 24px rgba(0,0,0,.30)}
 @media(max-width:560px){#status{padding:8px 9px}#objective{font-size:12.5px}}
 
-/* v11 HUD readability / touch targets */
+/* v12 HUD readability / touch targets */
 #status,#objective,#info{background:linear-gradient(135deg,rgba(5,12,20,.58),rgba(5,12,20,.34));border-color:rgba(255,255,255,.28)}
 #objective small{display:block;margin-top:3px;font-weight:800;color:#ffe58a}
 #message{box-shadow:0 8px 24px rgba(0,0,0,.35)}
@@ -81,3 +81,5 @@ button{touch-action:none;-webkit-user-select:none;user-select:none}
 .round:focus-visible,#sideButtons button:focus-visible,.panel button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 @media(max-width:560px){#objective{max-width:56vw}#info{padding:7px 8px}#ammo{font-size:21px}}
 @media(max-height:500px){#status{transform:scale(.88);transform-origin:top left}#info{transform:scale(.9);transform-origin:top right}}
+/* v12: keep controls clear of iPhone home indicator in landscape */
+@media(max-height:500px){#stick{bottom:max(14px,env(safe-area-inset-bottom))}#buttons{bottom:max(12px,env(safe-area-inset-bottom))}#sideButtons{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 116px)}}
