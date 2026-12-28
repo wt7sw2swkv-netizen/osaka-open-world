@@ -99,3 +99,9 @@ button{touch-action:none;-webkit-user-select:none;user-select:none}
 #objective span{text-wrap:balance}
 #stick,#buttons,#sideButtons,#driveButtons{-webkit-touch-callout:none}
 @media(max-width:560px){#clock{font-size:11px}#place{font-size:13px}}
+
+/* v16 HUD: steadier objective panel, clearer pressed state */
+#objective{transition:background .25s}
+#message{font-size:15px}
+.round.on{box-shadow:0 0 0 2px rgba(255,210,63,.55),0 6px 18px rgba(0,0,0,.32)}
+@media(max-width:560px){#message{font-size:13.5px}}
