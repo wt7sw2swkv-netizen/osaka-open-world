@@ -37,7 +37,7 @@ addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault();},{passive:false});
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x6f9fc4);
 scene.fog=new THREE.Fog(0xaebfca,210,640);
-const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.08,innerWidth<900?620:820);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.08,innerWidth<900?560:820);
 scene.add(camera);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',stencil:false});
 renderer.setSize(innerWidth,innerHeight);
@@ -52,7 +52,7 @@ $('game').appendChild(renderer.domElement);
 
 const hemi=new THREE.HemisphereLight(0xe6edf0,0x776c5c,1.55); scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff2d5,3.2);
-sun.castShadow=true; sun.shadow.mapSize.set(innerWidth<900?640:1400,innerWidth<900?640:1400);
+sun.castShadow=true; sun.shadow.mapSize.set(innerWidth<900?512:1400,innerWidth<900?512:1400);
 {const sr=innerWidth<900?44:58;sun.shadow.camera.left=-sr;sun.shadow.camera.right=sr;sun.shadow.camera.top=sr;sun.shadow.camera.bottom=-sr;}
 sun.shadow.camera.near=10;sun.shadow.camera.far=320;sun.shadow.bias=-0.00012;sun.shadow.normalBias=.022;sun.shadow.radius=1.35;
 scene.add(sun,sun.target);
@@ -154,7 +154,8 @@ const darkMat=new THREE.MeshStandardMaterial({color:0x20242a,roughness:.65,metal
 const glassMat=new THREE.MeshPhysicalMaterial({color:0x141b20,roughness:.09,metalness:.05,clearcoat:.6,clearcoatRoughness:.16,transparent:true,opacity:.90,envMapIntensity:.72});
 const whiteMat=new THREE.MeshStandardMaterial({color:0xf4f4ef,roughness:.55});
 
-const WORLD=455, ROADS=[-360,-270,-180,-90,0,90,180,270,360];
+const WORLD=480, EXP_H=15.4, // v61: expressway deck well above rail platforms (~8.5m) and bus shelters
+ ROADS=[-360,-270,-180,-90,0,90,180,270,360];
 // Simplified Osaka geography traced from OpenStreetMap (© OpenStreetMap
 // contributors, ODbL): 24 wards, suji (N-S) / toori (E-W) avenues, rivers,
 // bay, expressway loop and the Kinki outer arc. No aerial-photo assets.
@@ -274,7 +275,7 @@ function expresswayInfo(x,z){
   let ramp=null;
   for(const r of EXPRESSWAY_RAMPS){
     const d=distToSegment(x,z,r.a[0],r.a[1],r.b[0],r.b[1]);
-    if(!ramp||d.dist<ramp.dist)ramp={...d,...r,height:(1-d.t)*9};
+    if(!ramp||d.dist<ramp.dist)ramp={...d,...r,height:(1-d.t)*EXP_H};
   }
   const deck=Math.min(inner.dist,outer.dist);
   return {inner,outer,ramp,deckDist:deck,nearest:inner.dist<outer.dist?inner:outer};
@@ -301,8 +302,8 @@ function isBridgeAt(x,z){
 // Fictional rail network. Names are invented; colours distinguish the lines.
 const RAIL_LINES=[
   {id:'loop',name:'なにわ環状線',color:0xf28c28,css:'#f28c28',type:'elevated',loop:true,y:7.4,
-    points:roundedRectPoints(0,0,150,132,44,15),
-    stations:[[0,-132,'きたまち'],[137,-119,'ひがしばし'],[150,0,'ひがしまち'],[137,119,'みなみばし'],[0,132,'みなみまち'],[-137,119,'にしばし'],[-150,0,'にしまち'],[-137,-119,'きたばし']]},
+    points:roundedRectPoints(0,0,138,120,40,15),
+    stations:[[0,-120,'きたまち'],[126,-108,'ひがしばし'],[138,0,'ひがしまち'],[126,108,'みなみばし'],[0,120,'みなみまち'],[-126,108,'にしばし'],[-138,0,'にしまち'],[-126,-108,'きたばし']]},
   {id:'southeast',name:'南東線',color:0xc62828,css:'#c62828',type:'elevated',y:7.0,
     points:[[90,36],[150,78],[210,126],[270,180],[330,240],[390,306],[438,360]],
     stations:[[90,36,'ひがし口'],[150,78,'あおぞら'],[210,126,'はなぞの'],[270,180,'みどり台'],[330,240,'さくら丘'],[390,306,'ひかり町'],[438,360,'ゆめが丘']]},
@@ -451,7 +452,7 @@ function segmentRail(a,b,offset,y,mat=steelMat,parent=scene){
   return segmentStrip([a[0]+nx*offset,a[1]+nz*offset],[b[0]+nx*offset,b[1]+nz*offset],.32,y,mat,parent,.55);
 }
 {
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(1180,1180),groundMat);
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(1260,1260),groundMat);
   ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);markShootable(ground,'ground');
   const waterMat=new THREE.MeshPhysicalMaterial({map:waterTex,roughness:.14,metalness:.08,clearcoat:.65,clearcoatRoughness:.18,transparent:true,opacity:.96,envMapIntensity:1.15});
   window.__waterMat=waterMat;
@@ -494,8 +495,8 @@ function segmentRail(a,b,offset,y,mat=steelMat,parent=scene){
   }
   // Grid roads. North-south roads become bridges over the two rivers.
   for(const r of ROADS){
-    const v=new THREE.Mesh(new THREE.PlaneGeometry(23,930),roadMat);v.rotation.x=-Math.PI/2;v.position.set(r,.06,0);v.receiveShadow=true;scene.add(v);markShootable(v,'road');
-    const hz=new THREE.Mesh(new THREE.PlaneGeometry(930,23),roadMat);hz.rotation.x=-Math.PI/2;hz.rotation.z=Math.PI/2;hz.position.set(0,.065,r);hz.receiveShadow=true;scene.add(hz);markShootable(hz,'road');
+    const v=new THREE.Mesh(new THREE.PlaneGeometry(23,990),roadMat);v.rotation.x=-Math.PI/2;v.position.set(r,.06,0);v.receiveShadow=true;scene.add(v);markShootable(v,'road');
+    const hz=new THREE.Mesh(new THREE.PlaneGeometry(990,23),roadMat);hz.rotation.x=-Math.PI/2;hz.rotation.z=Math.PI/2;hz.position.set(0,.065,r);hz.receiveShadow=true;scene.add(hz);markShootable(hz,'road');
   }
   { // Static lane dashes + edge lines (instanced, world-anchored: no texture flow)
     const dashT=[],edgeT=[];
@@ -508,7 +509,7 @@ function segmentRail(a,b,offset,y,mat=steelMat,parent=scene){
     }
     const dashMat=new THREE.MeshBasicMaterial({color:0xf2f3ec,transparent:true,opacity:.72,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
     const dashes=new THREE.InstancedMesh(new THREE.PlaneGeometry(.34,4.6),dashMat,dashT.length);
-    const edges=new THREE.InstancedMesh(new THREE.PlaneGeometry(.28,930),dashMat,edgeT.length);
+    const edges=new THREE.InstancedMesh(new THREE.PlaneGeometry(.28,990),dashMat,edgeT.length);
     const m4=new THREE.Matrix4(),v=new THREE.Vector3(),sc=new THREE.Vector3(1,1,1);
     dashT.forEach((t,i)=>{const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,t[2]?Math.PI/2:0));
       m4.compose(v.set(t[0],.105,t[1]),q,sc);dashes.setMatrixAt(i,m4);});
@@ -669,12 +670,12 @@ for(const district of DISTRICTS){
   const bx=sx+(Math.abs(sx-nearRoad(sx))<16?(sx>=nearRoad(sx)?16.5:-16.5):3.2);
   const bz=sz+(Math.abs(sz-nearRoad(sz))<16?(sz>=nearRoad(sz)?16.5:-16.5):2.6);
   cyl(.09,.11,4.6,steelMat,bx,2.3,bz,scene,8);
-  const board=new THREE.Mesh(new THREE.PlaneGeometry(6.8,2.15),new THREE.MeshBasicMaterial({map:signTexture(district.name,district.accent),side:THREE.DoubleSide,toneMapped:false}));
-  board.position.set(bx,4.35,bz);board.rotation.y=.35;scene.add(board);
+  const board=new THREE.Mesh(new THREE.PlaneGeometry(4.6,1.5),new THREE.MeshBasicMaterial({map:signTexture(district.name,district.accent),side:THREE.DoubleSide,toneMapped:false}));
+  board.position.set(bx,3.9,bz);board.rotation.y=.35;scene.add(board);
 }
 // Fictional detention frontage used after an arrest.
 {
-  const sign=new THREE.Mesh(new THREE.PlaneGeometry(10.5,2.7),new THREE.MeshBasicMaterial({map:signTexture('まんなか留置所','#17365d'),side:THREE.DoubleSide}));
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(6.5,1.8),new THREE.MeshBasicMaterial({map:signTexture('まんなか留置所','#17365d'),side:THREE.DoubleSide}));
   sign.position.set(20.4,4.6,-24);sign.rotation.y=-Math.PI/2;scene.add(sign);
   cyl(.11,.14,4.8,steelMat,20.4,2.4,-28.2,scene,8);cyl(.11,.14,4.8,steelMat,20.4,2.4,-19.8,scene,8);
   box(1.2,3.2,10.5,new THREE.MeshStandardMaterial({color:0xd8d2c2,roughness:.88}),21.2,1.6,-24,scene,false);
@@ -694,7 +695,7 @@ function addBuilding(x,z,w,d,h,style=null,lite=false){
   colliders.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2});
   if(srand()<(style?style.sign:.42)){
     const side=srand()<.5?1:-1;
-    const sign=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(17,w*.78),5.2),style&&style.profile?signMatByWord[schoice(style.profile.pool)]:schoice(signMats));
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(9,w*.55),2.6),style&&style.profile?signMatByWord[schoice(style.profile.pool)]:schoice(signMats));
     sign.position.set(x,srand(5,Math.max(6,h*.55)),z+side*(d/2+.08));if(side<0)sign.rotation.y=Math.PI;scene.add(sign);
   }
   if(!lite&&h>42&&srand()<.5)box(w*.42,2.2,d*.42,concreteMat,x+srand(-w/5,w/5),h+1.25,z+srand(-d/5,d/5));
@@ -715,8 +716,8 @@ function addBuilding(x,z,w,d,h,style=null,lite=false){
   }
   if(h<58&&srand()<(lite?.30:.58)){
     const side=srand()<.5?1:-1;
-    const vs=new THREE.Mesh(new THREE.PlaneGeometry(2.0,8.5),schoice(signMats));
-    vs.position.set(x+(srand()<.5?-1:1)*(w/2-.8),7.2,z+side*(d/2+.18));if(side<0)vs.rotation.y=Math.PI;scene.add(vs);
+    const vs=new THREE.Mesh(new THREE.PlaneGeometry(1.3,5.2),schoice(signMats));
+    vs.position.set(x+(srand()<.5?-1:1)*(w/2-.8),5.6,z+side*(d/2+.18));if(side<0)vs.rotation.y=Math.PI;scene.add(vs);
     const noren=box(5.8,1.05,.10,schoice([darkMat,whiteMat]),x,3.55,z+side*(d/2+.22),scene,false);
     for(let i=-2;i<=2;i++)box(.08,1.05,.12,whiteMat,x+i*1.15,3.55,z+side*(d/2+.29),scene,false);
   }
@@ -818,7 +819,7 @@ function addBuilding(x,z,w,d,h,style=null,lite=false){
 let ferris;
 {
   const L=id=>LANDMARKS.find(l=>l.id===id);
-  const sign=(word,color,w,h,x,y,z,ry=0)=>{
+  const sign=(word,color,w,h,x,y,z,ry=0)=>{w=Math.min(w,14);h=Math.min(h,3); // v61 sign cap
     const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:signTexture(word,color),side:THREE.DoubleSide,toneMapped:false}));
     m.position.set(x,y,z);m.rotation.y=ry;scene.add(m);markShootable(m,'structure');return m;
   };
@@ -881,10 +882,10 @@ let ferris;
       const z=GEO.doton.center+side*19.5,h=srand(13,26);
       const b=addBuilding(x,z,21,15,h,districtAt(x,z));
       const faceZ=z-side*7.7;
-      const s=new THREE.Mesh(new THREE.PlaneGeometry(15,4.2),signMats[wi%signMats.length]);
+      const s=new THREE.Mesh(new THREE.PlaneGeometry(8.5,2.4),signMats[wi%signMats.length]);
       s.position.set(x,7.5,faceZ);if(side>0)s.rotation.y=Math.PI;scene.add(s);
-      const vs=new THREE.Mesh(new THREE.PlaneGeometry(2.4,9),signMats[(wi+7)%signMats.length]);
-      vs.position.set(x+8.6,8.5,faceZ);if(side>0)vs.rotation.y=Math.PI;scene.add(vs);
+      const vs=new THREE.Mesh(new THREE.PlaneGeometry(1.4,5.4),signMats[(wi+7)%signMats.length]);
+      vs.position.set(x+8.6,6.4,faceZ);if(side>0)vs.rotation.y=Math.PI;scene.add(vs);
       // giant food sign / lantern row over the promenade
       if(wi%3===0){const crab=new THREE.Mesh(cachedGeo('foodSign',()=>new THREE.SphereGeometry(2.0,12,9)),nightGlowMat(0xd84315,.22,1.9));
         crab.position.set(x,12.5,faceZ-side*1.2);crab.scale.set(1.25,.8,.55);scene.add(crab);}
@@ -1141,7 +1142,7 @@ function updateSignals(dt,now){
 // Namba station front, Osaka Castle Park grounds, Airin lodging signs,
 // curved river banks. Instanced / shared materials keep it light.
 {
-  const osakaSign=(word,color,x,z,ry=0,w=13,h=3.4,y=5.6)=>{
+  const osakaSign=(word,color,x,z,ry=0,w=9,h=2.4,y=5.6)=>{w=Math.min(w,9);h=Math.min(h,2.4); // v61 sign cap
     cyl(.09,.12,y,steelMat,x,y/2,z,scene,7);
     const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:signTexture(word,color),side:THREE.DoubleSide,toneMapped:false}));
     m.position.set(x,y+1.2,z);m.rotation.y=ry;scene.add(m);markShootable(m,'structure');return m;
@@ -1230,7 +1231,7 @@ function updateSignals(dt,now){
 // segment tops flickering at corners, no 200m pillar gaps). The visual deck
 // width matches groundHeight()/resolveCollisions() so driving a full loop
 // never floats off the edge or dips at ramp junctions.
-const EXP=330, EXP_H=9; // EXP kept for legacy HUD/mission references
+const EXP=330; // EXP kept for legacy HUD/mission references; EXP_H defined with WORLD
 function subdividedLoop(points,maxSeg=26){
   const out=[];
   for(let i=0;i<points.length;i++){
@@ -1334,8 +1335,8 @@ function expresswayRing(points){
       const p=samples[i];
       if(p.y>1.6)expPillarTransforms.push({x:p.x,z:p.z,ang:-Math.atan2(dz,dx),h:p.y});
     }
-    const sign=new THREE.Mesh(new THREE.PlaneGeometry(24,6.5),new THREE.MeshBasicMaterial({map:signTexture(ramp.name,'#1565c0'),side:THREE.DoubleSide}));
-    sign.position.set(ramp.b[0],7.2,ramp.b[1]);sign.rotation.y=Math.atan2(ramp.a[0]-ramp.b[0],ramp.a[1]-ramp.b[1]);scene.add(sign);
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(11,3.0),new THREE.MeshBasicMaterial({map:signTexture(ramp.name,'#1565c0'),side:THREE.DoubleSide}));
+    sign.position.set(ramp.b[0],5.6,ramp.b[1]);sign.rotation.y=Math.atan2(ramp.a[0]-ramp.b[0],ramp.a[1]-ramp.b[1]);scene.add(sign);
     cyl(.18,.22,7,steelMat,ramp.b[0]-7,3.5,ramp.b[1],scene,8);
     cyl(.18,.22,7,steelMat,ramp.b[0]+7,3.5,ramp.b[1],scene,8);
   }
@@ -1367,8 +1368,8 @@ function expresswayRing(points){
     ['大阪湾',GEO.bayX+18,-54],['環状高速',0,-142],['近畿外環高速',398,-60],['湾岸高速',-398,60]
   ];
   for(const [word,x,z] of geoSigns){
-    const sign=new THREE.Mesh(new THREE.PlaneGeometry(20,5.6),new THREE.MeshBasicMaterial({map:signTexture(word,'#174f6b'),side:THREE.DoubleSide}));
-    sign.position.set(x,6.4,z);scene.add(sign);
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(10,2.8),new THREE.MeshBasicMaterial({map:signTexture(word,'#174f6b'),side:THREE.DoubleSide}));
+    sign.position.set(x,4.6,z);scene.add(sign);
     cyl(.16,.2,6.4,steelMat,x-6,3.2,z,scene,8);cyl(.16,.2,6.4,steelMat,x+6,3.2,z,scene,8);
   }
 }
@@ -1410,7 +1411,7 @@ for(const def of RAIL_LINES){
   def.stations.forEach(([sx,sz,name],i)=>{
     const proj=stationDistance(line,sx,sz);
     const pt=pointAtDistance(line,proj.s);
-    const side=(i%2===0)?1:-1;
+    const side=def.loop?((pt.nx*(0-pt.x)+pt.nz*(0-pt.z))>=0?1:-1):(i%2===0)?1:-1; // v61: loop entrances inside the ring
     const platformY=line.y+1.05;
     const station={
       line,name,s:proj.s,x:pt.x,z:pt.z,angle:pt.angle,tx:pt.tx,tz:pt.tz,nx:pt.nx,nz:pt.nz,side,platformY,
@@ -1418,6 +1419,9 @@ for(const def of RAIL_LINES){
       entrance:new THREE.Vector3(pt.x+pt.nx*side*14.5,0,pt.z+pt.nz*side*14.5),
       group:new THREE.Group()
     };
+    if(line.type!=='subway'){const ei=expresswayInfo(station.entrance.x,station.entrance.z);
+      if(ei.deckDist<11.5&&ei.deckDist>.01){const ux=(station.entrance.x-ei.nearest.x)/ei.deckDist,uz=(station.entrance.z-ei.nearest.z)/ei.deckDist;
+        station.entrance.x=ei.nearest.x+ux*11.5;station.entrance.z=ei.nearest.z+uz*11.5;}}
     station.exitPoint=station.platform.clone().add(new THREE.Vector3(pt.tx*19,0,pt.tz*19));
     line.stations.push(station);railStations.push(station);
   });
@@ -1527,7 +1531,7 @@ for(const station of railStations){
       box(2.3,.14,.55,new THREE.MeshStandardMaterial({color:0x7a5a3a,roughness:.9}),px+side*1.15,station.platformY+.48,pz+2.6,g,false);
       box(1.7,.10,.34,new THREE.MeshBasicMaterial({color:0xfff4cf}),px,station.platformY+3.38,pz,g,false);
     }
-    const sign=new THREE.Mesh(new THREE.PlaneGeometry(13,3.1),
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(7.5,1.8),
       new THREE.MeshBasicMaterial({map:signTexture(`${station.name}駅`,line.css),side:THREE.DoubleSide}));
     sign.position.set(px,station.platformY+2.55,0);sign.rotation.y=side>0?-Math.PI/2:Math.PI/2;g.add(sign);
     if(line.type==='subway'){
@@ -1544,9 +1548,9 @@ for(const station of railStations){
   box(7.0,.45,5.8,lineMat,0,3.62,0,entrance);
   const door=new THREE.Mesh(new THREE.PlaneGeometry(3.6,2.7),glassMat);
   door.position.set(-station.side*3.23,1.45,0);door.rotation.y=station.side>0?-Math.PI/2:Math.PI/2;entrance.add(door);
-  const eSign=new THREE.Mesh(new THREE.PlaneGeometry(7.6,2.15),
+  const eSign=new THREE.Mesh(new THREE.PlaneGeometry(5.2,1.5),
     new THREE.MeshBasicMaterial({map:signTexture(`${line.name} ${station.name}`,line.css),side:THREE.DoubleSide}));
-  eSign.position.set(0,4.75,0);entrance.add(eSign);
+  eSign.position.set(0,4.35,0);entrance.add(eSign);
   const ring=new THREE.Mesh(new THREE.TorusGeometry(1.65,.07,8,28),
     new THREE.MeshBasicMaterial({color:line.color,transparent:true,opacity:.85}));
   ring.rotation.x=Math.PI/2;ring.position.set(station.entrance.x,.10,station.entrance.z);scene.add(ring);station.ring=ring;
@@ -1760,10 +1764,10 @@ function updateTrain(train,dt,now){
 function updateTrains(dt,now){
   for(const train of trains)updateTrain(train,dt,now);
   for(const station of railStations){
-    const near=station.group.position.distanceToSquared(player.pos)<67600||player.station===station;
+    const near=station.group.position.distanceToSquared(player.pos)<40000||player.station===station;
     station.group.visible=near;
-    if(station.entranceGroup)station.entranceGroup.visible=station.entrance.distanceToSquared(player.pos)<67600;
-    if(station.ring){station.ring.visible=station.entrance.distanceToSquared(player.pos)<22500;station.ring.rotation.z+=dt*1.4;const sc=1+Math.sin(now*3.2)*.14;station.ring.scale.set(sc,sc,sc);}
+    if(station.entranceGroup)station.entranceGroup.visible=station.entrance.distanceToSquared(player.pos)<40000;
+    if(station.ring){station.ring.visible=station.entrance.distanceToSquared(player.pos)<14400;station.ring.rotation.z+=dt*1.4;const sc=1+Math.sin(now*3.2)*.14;station.ring.scale.set(sc,sc,sc);}
     // Guidance when approaching a station entrance on foot.
     if(typeof started!=='undefined'&&started&&player.mode==='walk'&&!player.station&&player.insideShop<0&&!player.insideHome){
       const dEntrance=Math.hypot(player.pos.x-station.entrance.x,player.pos.z-station.entrance.z);
@@ -2273,7 +2277,7 @@ function makeHelicopter(x,z,angle){
   box(96,1.1,25,darkMat,-270,11.4,292,scene,false);
   box(88,5.2,.35,glassMat,-270,4.1,303.25,scene,false);
   for(let i=0;i<10;i++)box(.28,7.5,.28,steelMat,-312+i*9.3,3.75,304.2,scene,false);
-  const airportSign=new THREE.Mesh(new THREE.PlaneGeometry(30,4.6),new THREE.MeshBasicMaterial({map:signTexture('うみべ空港','#1565c0'),toneMapped:false}));
+  const airportSign=new THREE.Mesh(new THREE.PlaneGeometry(16,2.6),new THREE.MeshBasicMaterial({map:signTexture('うみべ空港','#1565c0'),toneMapped:false}));
   airportSign.position.set(-270,9.2,303.45);scene.add(airportSign);markShootable(airportSign,'structure');
   colliders.push({minX:-316,maxX:-224,minZ:281,maxZ:303});
   const tower=cyl(2.4,3.4,24,terminalMat,-205,12,300,scene,14);markShootable(tower,'structure');
@@ -2288,7 +2292,7 @@ function makeHelicopter(x,z,angle){
   pad.rotation.x=-Math.PI/2;pad.position.set(AIRPORT.helipad.x,.17,AIRPORT.helipad.z);pad.receiveShadow=true;scene.add(pad);markShootable(pad,'structure');
   const ring=new THREE.Mesh(new THREE.RingGeometry(11.8,12.7,40),new THREE.MeshBasicMaterial({color:0xffd23f,side:THREE.DoubleSide}));
   ring.rotation.x=-Math.PI/2;ring.position.set(AIRPORT.helipad.x,.20,AIRPORT.helipad.z);scene.add(ring);
-  const hSign=new THREE.Mesh(new THREE.PlaneGeometry(9,9),new THREE.MeshBasicMaterial({map:signTexture('H','#263238'),transparent:true}));
+  const hSign=new THREE.Mesh(new THREE.PlaneGeometry(6,6),new THREE.MeshBasicMaterial({map:signTexture('H','#263238'),transparent:true}));
   hSign.rotation.x=-Math.PI/2;hSign.position.set(AIRPORT.helipad.x,.21,AIRPORT.helipad.z);scene.add(hSign);
   for(let i=0;i<14;i++){
     const cone=new THREE.Mesh(cachedGeo('airportCone',()=>new THREE.ConeGeometry(.34,.82,10)),new THREE.MeshStandardMaterial({color:0xef6c00,roughness:.7}));
@@ -3750,7 +3754,7 @@ function sbox(shop,w,h,d,mat,x,y,z,parent=scene,shadow=false){
   markShootable(mesh,'shop',{shop,decalParent:parent===scene?undefined:parent});
   return mesh;
 }
-function signPlane(text,color,w,h,x,y,z,ry=0,parent=scene){
+function signPlane(text,color,w,h,x,y,z,ry=0,parent=scene){w=Math.min(w,12);h=Math.min(h,w<4?6.5:3); // v61 sign cap
   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:signTexture(text,color),side:THREE.DoubleSide}));
   mesh.position.set(x,y,z);mesh.rotation.y=ry;parent.add(mesh);return mesh;
 }
@@ -5018,9 +5022,9 @@ function shopFloorY(shop,pos,currentY){
         cyl(.34,.42,8.6,ribMat,gx,4.3,gz,scene,10);
         colliders.push({minX:gx-.45,maxX:gx+.45,minZ:gz-.45,maxZ:gz+.45});
       }
-      const gate=new THREE.Mesh(new THREE.PlaneGeometry(30,3.6),
+      const gate=new THREE.Mesh(new THREE.PlaneGeometry(16,2.2),
         new THREE.MeshBasicMaterial({map:signTexture(arc.name,'#8a1f2d'),side:THREE.DoubleSide,toneMapped:false}));
-      gate.position.set(arc.vertical?arc.road:end,8.1,arc.vertical?end:arc.road);
+      gate.position.set(arc.vertical?arc.road:end,7.6,arc.vertical?end:arc.road);
       if(arc.vertical)gate.rotation.y=Math.PI/2;
       scene.add(gate);markShootable(gate,'structure');
     }
@@ -5032,7 +5036,7 @@ function shopFloorY(shop,pos,currentY){
       if(!clearOfEntrances(x,z))continue;
       const rotY=arc.vertical?(side>0?-Math.PI/2:Math.PI/2):(side>0?Math.PI:0);
       // hanging sign + noren + price poster
-      pushMap(lists.hang,word,{x,z:x===undefined?0:z,y:4.9,rotY,sx:2.6,sy:2.6});
+      pushMap(lists.hang,word,{x,z:x===undefined?0:z,y:4.9,rotY,sx:2.0,sy:2.0});
       lists.hang.get(word).at(-1).z=z;
       for(let k=-1;k<=1;k++){
         const off=k*1.15;
@@ -5053,7 +5057,7 @@ function shopFloorY(shop,pos,currentY){
     // banners across the roof + two shopkeepers per arcade
     for(let p=arc.from+14;p<arc.to;p+=22)
       pushMap(lists.banner,words[wi++%words.length],
-        {x:arc.vertical?arc.road:p,y:6.9,z:arc.vertical?p:arc.road,rotY:arc.vertical?Math.PI/2:0,sx:3.2,sy:4.4});
+        {x:arc.vertical?arc.road:p,y:6.9,z:arc.vertical?p:arc.road,rotY:arc.vertical?Math.PI/2:0,sx:2.4,sy:3.2});
     for(const [side,p] of [[-1,arc.from+len*.35],[1,arc.from+len*.68]]){
       const face=arc.road+side*14.6;
       const x=arc.vertical?face:p,z=arc.vertical?p:face;
@@ -5378,7 +5382,7 @@ const foodStalls=[];
       const noren=box(1.02,.78+((n+i)%3)*.07,.035,clothMat,-2.2+n*1.1,2.02,1.28,g,false);
       noren.rotation.x=.025*Math.sin(i+n);
     }
-    const sign=new THREE.Mesh(new THREE.PlaneGeometry(4.7,1.05),new THREE.MeshBasicMaterial({map:signTexture(def.name.replace('屋台',''),'#'+def.color.toString(16).padStart(6,'0')),toneMapped:false}));
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.6,.85),new THREE.MeshBasicMaterial({map:signTexture(def.name.replace('屋台',''),'#'+def.color.toString(16).padStart(6,'0')),toneMapped:false}));
     sign.position.set(0,3.28,1.18);g.add(sign);
     const lanternMat=new THREE.MeshStandardMaterial({color:0xffd9a0,emissive:0xff9d45,emissiveIntensity:.35,roughness:.65});
     for(const lx of[-2.45,0,2.45]){
@@ -5456,7 +5460,7 @@ const missionDefs=[
   {kind:'train',title:'地下鉄に乗って移動する',target:new THREE.Vector3(38,0,60),reward:6500},
   {kind:'photo',title:'なにわ城公園で写真スポットに立つ',target:new THREE.Vector3(225,0,-82),reward:6500,hold:3},
   {kind:'delivery',title:'駅前へ荷物を届ける',target:new THREE.Vector3(24,0,-118),reward:5500},
-  {kind:'race',title:'外環状高速を走り抜ける（車で）',target:new THREE.Vector3(398,9,60),reward:15000,needCar:true,timeLimit:95},
+  {kind:'race',title:'外環状高速を走り抜ける（車で）',target:new THREE.Vector3(398,EXP_H,60),reward:15000,needCar:true,timeLimit:95},
   {kind:'photo',title:'大阪湾を見渡す場所で立つ',target:new THREE.Vector3(-372,0,-54),reward:6000,hold:3},
   {kind:'delivery',title:'東部運河の橋を渡って配達する',target:new THREE.Vector3(360,0,90),reward:7500},
   {kind:'collect',title:'駅前の配達バッグを3つ集める',targets:[new THREE.Vector3(24,0,-118),new THREE.Vector3(-24,0,118),new THREE.Vector3(118,0,24)],reward:8500},
@@ -5466,7 +5470,7 @@ const missionDefs=[
   {kind:'photo',title:'北東の市街を見渡す場所で立つ',target:new THREE.Vector3(270,0,-270),reward:5800,hold:3},
   {kind:'delivery',title:'淀川北岸へ荷物を届ける',target:new THREE.Vector3(-180,0,-405),reward:8200},
   {kind:'collect',title:'港・駅・商店街の配達バッグを集める',targets:[new THREE.Vector3(-360,0,90),new THREE.Vector3(118,0,-24),new THREE.Vector3(-90,0,0)],reward:9500},
-  {kind:'race',title:'都心環状高速の東側へ急げ（車で）',target:new THREE.Vector3(158,9,0),reward:14000,needCar:true,timeLimit:80},
+  {kind:'race',title:'都心環状高速の東側へ急げ（車で）',target:new THREE.Vector3(158,EXP_H,0),reward:14000,needCar:true,timeLimit:80},
   {kind:'photo',title:'大和川の橋の上で写真スポットに立つ',target:new THREE.Vector3(0,0,398),reward:6200,hold:3},
   {kind:'delivery',title:'湾岸の倉庫から商店街へ配達する',target:new THREE.Vector3(-90,0,90),reward:7600},
   {kind:'collect',title:'川沿いの配達バッグを3つ集める',targets:[new THREE.Vector3(90,0,-360),new THREE.Vector3(270,0,360),new THREE.Vector3(360,0,-90)],reward:9800},
@@ -5496,7 +5500,7 @@ const missionDefs=[
   {kind:'photo',title:'運河と東部市街が見える場所で立つ',target:new THREE.Vector3(270,0,0),reward:6700,hold:3},
   {kind:'delivery',title:'西の商店街へ荷物を届ける',target:new THREE.Vector3(-180,0,90),reward:7700},
   {kind:'collect',title:'高速と駅の配達バッグを集める',targets:[new THREE.Vector3(158,0,90),new THREE.Vector3(-24,0,-118),new THREE.Vector3(270,0,180)],reward:10900},
-  {kind:'race',title:'都心環状高速を西へ急げ（車で）',target:new THREE.Vector3(-158,9,0),reward:14800,needCar:true,timeLimit:85},
+  {kind:'race',title:'都心環状高速を西へ急げ（車で）',target:new THREE.Vector3(-158,EXP_H,0),reward:14800,needCar:true,timeLimit:85},
   {kind:'delivery',title:'南港線沿いの倉庫へ配達する',target:new THREE.Vector3(-180,0,270),reward:8100},
   {kind:'collect',title:'運河と港の配達バッグを集める',targets:[new THREE.Vector3(360,0,180),new THREE.Vector3(-360,0,-90),new THREE.Vector3(90,0,270)],reward:11000},
   {kind:'photo',title:'淀川北岸で写真スポットに立つ',target:new THREE.Vector3(-90,0,-405),reward:6900,hold:3},
@@ -6780,7 +6784,13 @@ function buildBusStops(){
     routeMetrics(route);
     for(const stop of route.stopList){
       const lx=stop.fz,lz=-stop.fx; // left of travel = door side
-      const sx=stop.x+lx*8.6,sz=stop.z+lz*8.6;
+      let sx=stop.x+lx*8.6,sz=stop.z+lz*8.6;
+      {const ei=expresswayInfo(sx,sz); // v61: never shelter under the deck
+       if(ei.deckDist<11.5&&ei.deckDist>.01){const ux=(sx-ei.nearest.x)/ei.deckDist,uz=(sz-ei.nearest.z)/ei.deckDist;
+         sx=ei.nearest.x+ux*11.5;sz=ei.nearest.z+uz*11.5;}
+       for(const line of railLines){if(line.type==='subway')continue;
+         const nr=nearestOnPolyline(line.points,sx,sz,!!line.loop);
+         if(nr.dist<8.5&&nr.dist>.01){sx=nr.x+(sx-nr.x)/nr.dist*8.5;sz=nr.z+(sz-nr.z)/nr.dist*8.5;}}}
       const g=new THREE.Group();g.position.set(sx,0,sz);
       g.rotation.y=Math.atan2(-lx,-lz);scene.add(g);
       const pole=cyl(.045,.045,3.1,poleMat,-2.6,1.55,0,g,8);pole.castShadow=true;
@@ -7665,7 +7675,7 @@ function makeCheckpoint(car){
     cone.position.set(i*2.4,.41,4.4);cone.castShadow=true;g.add(cone);
     const band=cyl(.24,.28,.16,whiteMat,i*2.4,.48,4.4,g,12);band.castShadow=false;
   }
-  const sign=new THREE.Mesh(new THREE.PlaneGeometry(5.6,1.7),new THREE.MeshBasicMaterial({map:signTexture('検問','#17365d'),side:THREE.DoubleSide}));
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(4.2,1.3),new THREE.MeshBasicMaterial({map:signTexture('検問','#17365d'),side:THREE.DoubleSide}));
   sign.position.set(0,2.25,2.75);g.add(sign);
   cyl(.07,.09,2.3,steelMat,-2.6,1.15,2.75,g,8);cyl(.07,.09,2.3,steelMat,2.6,1.15,2.75,g,8);
   car.checkpoint=g;
@@ -9925,7 +9935,7 @@ const rideableBoats=[];
     }
     for(const [bx,bz] of[[r.minX+1.2,cz],[r.maxX-1.2,cz],[cx,r.minZ+1.2],[cx,r.maxZ-1.2]])
       cyl(.16,.20,.55,steelMat,bx,.55,bz,scene,9); // bollards
-    const sign=new THREE.Mesh(new THREE.PlaneGeometry(5.2,1.45),
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(4.0,1.15),
       new THREE.MeshBasicMaterial({map:signTexture(r.name+' ボート','#0277bd'),side:THREE.DoubleSide}));
     sign.position.set(cx,2.15,cz);scene.add(sign);
     cyl(.06,.08,2.1,steelMat,cx,1.05,cz,scene,7);
@@ -10156,7 +10166,7 @@ function updateEnvironment(dt,now){
   const bot=ENV_C.tmpBot.copy(ENV_C.nightBot).lerp(ENV_C.dayBot,day).lerp(ENV_C.duskBot,dusk*.35);
   skyUniforms.top.value.copy(top);skyUniforms.mid.value.copy(mid);skyUniforms.bot.value.copy(bot);
   scene.background.copy(mid);scene.fog.color.copy(bot).lerp(mid,.55); // warm horizon haze, not a blue wash
-  const rainFog=worldState.rainAmount;scene.fog.near=lerp(120,250,day)*(1-cloud*.30)*(1-rainFog*.38);scene.fog.far=Math.min(lerp(460,780,day)*(1-cloud*.34)*(1-rainFog*.44),[760,600,500,400][qualityLevel]);
+  const rainFog=worldState.rainAmount;scene.fog.near=lerp(120,250,day)*(1-cloud*.30)*(1-rainFog*.38);scene.fog.far=Math.min(lerp(460,780,day)*(1-cloud*.34)*(1-rainFog*.44),[700,540,450,360][qualityLevel]);
   if(skyDome)skyDome.position.copy(camera.position);
   if(cloudGroup)cloudGroup.position.set(player.pos.x,0,player.pos.z);
   if(starField)starField.position.copy(camera.position);
@@ -10784,14 +10794,14 @@ function animateFrame(){
   if(qualityTimer>.6){
     const fps=qualityFrames/qualityTimer;qualityTimer=0;qualityFrames=0;
     const applyQuality=()=>{renderer.setPixelRatio(pixelRatioCap);
-      camera.far=[760,620,520,420][qualityLevel];camera.updateProjectionMatrix();
+      camera.far=[720,560,470,380][qualityLevel];camera.updateProjectionMatrix();
       sun.castShadow=qualityLevel<2;renderer.shadowMap.needsUpdate=true;
       const sr=qualityLevel>=1?44:58;sun.shadow.camera.left=-sr;sun.shadow.camera.right=sr;sun.shadow.camera.top=sr;sun.shadow.camera.bottom=-sr;sun.shadow.camera.updateProjectionMatrix();
       rainGeo.setDrawRange(0,Math.floor(rainCount*[1,.6,.35,.18][qualityLevel]));};
     // v55: blur was the old logic dropping pixel ratio to .45 and never
     // restoring it at qualityLevel 1. Now shadows/far/culling go first,
     // resolution only as a last resort (floor .8), and it recovers.
-    if(fps<42){
+    if(fps<46){
       if(qualityLevel<3)qualityLevel=Math.min(3,qualityLevel+(fps<24?2:1));
       else pixelRatioCap=Math.max(.8,pixelRatioCap-.1);
       stableFrames=0;applyQuality();}
@@ -10806,22 +10816,22 @@ function animateFrame(){
   }
   cullTimer-=dt;
   if(cullTimer<=0){cullTimer=.5;const cullScale=[1,.62,.42,.30][qualityLevel];
-    for(const ped of peds)ped.group.visible=ped.group.position.distanceToSquared(player.pos)<32400*cullScale; // visible <180m, less when quality drops
-    for(const cat of cats)cat.g.visible=cat.g.position.distanceToSquared(player.pos)<32400*cullScale;
+    for(const ped of peds)ped.group.visible=ped.group.position.distanceToSquared(player.pos)<25600*cullScale; // visible <160m, less when quality drops
+    for(const cat of cats)cat.g.visible=cat.g.position.distanceToSquared(player.pos)<25600*cullScale;
     for(const pg of pigeons)pg.g.visible=pg.g.position.distanceToSquared(player.pos)<25600||pg.state==='fly';
     for(const pb of parkedBikes)pb.visible=pb===player.bike?.g||pb.position.distanceToSquared(player.pos)<12100;
-    for(const dog of dogs)dog.g.visible=dog.g.position.distanceToSquared(player.pos)<32400*cullScale;
-    for(const cy of cyclists)if(cy.bike?.g)cy.bike.g.visible=cy.bike.g.position.distanceToSquared(player.pos)<48400*cullScale;
-    for(const f of fishermen)f.g.visible=f.g.position.distanceToSquared(player.pos)<48400*cullScale;
+    for(const dog of dogs)dog.g.visible=dog.g.position.distanceToSquared(player.pos)<25600*cullScale;
+    for(const cy of cyclists)if(cy.bike?.g)cy.bike.g.visible=cy.bike.g.position.distanceToSquared(player.pos)<36100*cullScale;
+    for(const f of fishermen)f.g.visible=f.g.position.distanceToSquared(player.pos)<36100*cullScale;
     for(const car of cars){
       const d2=car.group.position.distanceToSquared(player.pos);
-      car.group.visible=car===player.car||car.police||d2<48400*cullScale;
-      setCarDetail(car,car===player.car||d2<3025); // detail <55m
+      car.group.visible=car===player.car||car.police||d2<36100*cullScale;
+      setCarDetail(car,car===player.car||d2<2025); // detail <45m
     }
   }
   if(window.__water)window.__water.material.map.offset.y=(now*.012)%1;
   frameCount++;
-  if(qualityLevel<2&&frameCount%(qualityLevel>=1?3:2)===0)renderer.shadowMap.needsUpdate=true; // shadows at 1/2-1/3 rate
+  if(qualityLevel<2&&frameCount%(qualityLevel>=1?4:2)===0)renderer.shadowMap.needsUpdate=true; // shadows at 1/2-1/3 rate
   safe('hud',()=>updateHUD(dt));if(frameCount%3===0)safe('compass',()=>updateCompass());
   safe('render',()=>renderer.render(scene,camera));
 }
