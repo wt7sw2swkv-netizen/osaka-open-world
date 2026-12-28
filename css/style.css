@@ -93,3 +93,9 @@ button{touch-action:none;-webkit-user-select:none;user-select:none}
 #minimap{box-shadow:0 6px 22px rgba(0,0,0,.42),inset 0 0 0 1px rgba(255,255,255,.25)}
 #message{max-width:min(92vw,600px)}
 @media(max-width:560px){#sideButtons button{max-width:46vw;font-size:13px}}
+
+/* v15 HUD: steadier contrast in bright scenes, less accidental text selection */
+#status,#objective,#info{text-shadow:0 1px 3px rgba(0,0,0,.9)}
+#objective span{text-wrap:balance}
+#stick,#buttons,#sideButtons,#driveButtons{-webkit-touch-callout:none}
+@media(max-width:560px){#clock{font-size:11px}#place{font-size:13px}}
