@@ -1572,7 +1572,7 @@ function makeHuman(opts={}){
 
   // arms: shoulder ball, upper arm, elbow, forearm, wrist and detailed hand
   const rig={group,body,shadow,hips,spine,chest:chestRig,neck:neckRig,head:headRig,headMesh:head,torso:torsoMesh,pelvis,
-    detailList,mediumList,baseHipY:hipY,height,build,female,phaseSeed:rand(10),crouchAmt:0,fallSeed:rand(10)};
+    detailList,mediumList,baseHipY:hipY,height,build,female,phaseSeed:rand(10),crouchAmt:0,fallSeed:rand(10),hair,hairBaseY:headH*.36,gripRight:!!opts.gripRight,gaitRun:0};
   const longSleeve=style!=='dress'&&Math.random()<.72;
   for(const side of[-1,1]){
     const key=side<0?'L':'R';
@@ -1634,47 +1634,131 @@ function makeHuman(opts={}){
   activeHumanLists=previousLists;
   return rig;
 }
+const GAIT_KEYS={
+  // u=0 foot contact, .25 mid-stance, .5 toe-off, .75 swing-through.
+  // Angles are anatomical: hip flexion forward, knee flexion backward,
+  // ankle positive = plantar-flexion (toe down / push-off).
+  hipWalk:[.50,.28,-.08,-.34,.02,.34],
+  hipRun:[.86,.46,-.14,-.56,.30,.74],
+  kneeWalk:[.10,.16,.24,.48,.84,.30],
+  kneeRun:[.36,.44,.30,.78,1.88,.58],
+  ankleWalk:[-.10,.02,.18,.50,-.04,-.16],
+  ankleRun:[.16,.30,.34,.76,.02,-.10]
+};
+const GAIT_U=[0,.18,.38,.52,.68,.86,1];
+function smoothstep(a,b,v){const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);}
+function gaitKey(keys,u){
+  u=((u%1)+1)%1;
+  let i=0;while(i<GAIT_U.length-2&&u>GAIT_U[i+1])i++;
+  const t=(u-GAIT_U[i])/(GAIT_U[i+1]-GAIT_U[i]);
+  const e=t*t*(3-2*t); // smooth velocity at every key, no robotic snaps
+  return lerp(keys[i],keys[(i+1)%keys.length],e);
+}
 function poseHuman(rig,o={}){
   const phase=o.phase||0,speed=clamp(o.speed??0,0,1.35),moving=clamp(o.moving??speed,0,1);
   const crouch=clamp(o.crouch||0,0,1),handsUp=clamp(o.handsUp||0,0,1),aim=clamp(o.aim||0,0,1);
-  const fall=clamp(o.fall||0,0,1),idle=o.idle||0,lean=o.lean||0,stumble=o.stumble||0;
-  const swing=Math.sin(phase),swing2=Math.sin(phase+Math.PI);
-  const stride=(.34+speed*.48)*moving*(1-crouch*.72)*(1-fall);
+  const fall=clamp(o.fall||0,0,1),idle=o.idle||0,lean=o.lean||0,stumble=o.stumble||0,air=clamp(o.air||0,0,1);
+  // Blend walk -> run from actual speed (or an explicit smoothed amount).
+  // This avoids the old single sine cycle merely getting bigger/faster.
+  const runTarget=o.run!==undefined?clamp(o.run,0,1):smoothstep(.58,1.02,speed);
+  rig.gaitRun=o.dt?lerp(rig.gaitRun||0,runTarget,1-Math.exp(-5.5*o.dt)):runTarget;
+  const runAmt=rig.gaitRun*moving;
+  const strideScale=moving*clamp(.38+speed*.72,.38,1.08)*(1-crouch*.72)*(1-fall);
+  const swing=Math.sin(phase),cos2=Math.cos(phase*2);
   const breath=Math.sin(idle*1.65+rig.phaseSeed)*.012*(1-moving*.65);
   const weightShift=Math.sin(idle*.72+rig.phaseSeed)*.018*(1-moving);
+  // Vertical travel: lowest just after contact, highest in flight/passing.
+  // Contact is phase ~= PI/2 and 3PI/2, hence cos(2*phase).
+  const bobAmp=lerp(.020,.072,runAmt)*moving;
+  const flightLift=runAmt*.030*moving;
+  const forwardLean=(lerp(.025,.145,runAmt)*moving+lean)*(1-crouch*.35);
+  const pelvisYaw=swing*lerp(.075,.125,runAmt)*moving;
+  const chestYaw=-swing*lerp(.095,.175,runAmt)*moving;
+  const pelvisRoll=swing*lerp(.035,.052,runAmt)*moving;
+  const chestRoll=-swing*lerp(.025,.040,runAmt)*moving;
 
   rig.body.rotation.set(0,0,0);rig.body.position.set(0,0,0);
-  rig.hips.position.set(weightShift,rig.baseHipY-crouch*.34+Math.abs(Math.cos(phase))*.032*moving+breath*.35, -crouch*.10);
-  rig.hips.rotation.set(crouch*.34+lean+speed*.035*moving,swing*.10*moving,Math.sin(phase)*.055*moving+weightShift*.7);
-  rig.spine.rotation.set(crouch*.42+speed*.055*moving+breath,-swing*.13*moving,-Math.sin(phase)*.045*moving);
-  rig.chest.rotation.set(crouch*.18+breath*1.4,swing*.16*moving,Math.sin(phase)*.035*moving);
+  rig.hips.position.set(
+    weightShift-swing*lerp(.026,.014,runAmt)*moving,
+    rig.baseHipY-crouch*.34+flightLift+cos2*bobAmp+breath*.35-air*.025,
+    -crouch*.10+runAmt*.018*moving
+  );
+  rig.hips.rotation.set(crouch*.34+forwardLean*.42,pelvisYaw,pelvisRoll+weightShift*.7);
+  rig.spine.rotation.set(crouch*.42+forwardLean*.38+breath,chestYaw*.72,chestRoll);
+  rig.chest.rotation.set(crouch*.18+forwardLean*.28+breath*1.4,chestYaw,chestRoll*.8);
   rig.chest.scale.set(1+breath*.55,1,1+breath*.8);
-  rig.neck.rotation.set(-crouch*.38-speed*.035*moving+Math.sin(idle*.9+rig.phaseSeed)*.025,-swing*.10*moving+Math.sin(idle*.53+rig.phaseSeed)*.10*(1-moving),-Math.sin(phase)*.025*moving);
-  rig.head.rotation.set(Math.sin(phase*2)*.018*moving,-swing*.05*moving,Math.sin(phase)*.018*moving);
+  // Head/neck counter-rotate against pelvis, chest and bob so gaze stays stable.
+  rig.neck.rotation.set(
+    -crouch*.38-forwardLean*.72-cos2*bobAmp*.55+Math.sin(idle*.9+rig.phaseSeed)*.025*(1-moving),
+    -chestYaw*.72+Math.sin(idle*.53+rig.phaseSeed)*.10*(1-moving),
+    -chestRoll*.85
+  );
+  rig.head.rotation.set(
+    -forwardLean*.18-cos2*bobAmp*.35+Math.sin(phase*2)*.010*moving,
+    -chestYaw*.28,
+    -chestRoll*.45+swing*.010*moving
+  );
+  if(rig.hair){
+    // Slight delayed bounce; long hair/ponytails read as secondary motion,
+    // while short hair only moves a few millimetres.
+    rig.hair.rotation.x=Math.sin(phase*2-.65)*lerp(.008,.045,runAmt)*moving;
+    rig.hair.rotation.z=swing*lerp(.006,.028,runAmt)*moving;
+    rig.hair.position.y=(rig.hairBaseY||0)+Math.sin(phase*2-.8)*bobAmp*.18;
+  }
 
   for(const side of[-1,1]){
-    const key=side<0?'L':'R',sw=side<0?swing:swing2;
+    const key=side<0?'L':'R';
+    const legPhase=phase+(side<0?0:Math.PI);
+    const u=(legPhase-Math.PI/2)/(Math.PI*2);
+    const hipFlex=lerp(gaitKey(GAIT_KEYS.hipWalk,u),gaitKey(GAIT_KEYS.hipRun,u),runAmt)*strideScale;
+    const kneeFlex=lerp(gaitKey(GAIT_KEYS.kneeWalk,u),gaitKey(GAIT_KEYS.kneeRun,u),runAmt)*strideScale;
+    const ankleFlex=lerp(gaitKey(GAIT_KEYS.ankleWalk,u),gaitKey(GAIT_KEYS.ankleRun,u),runAmt)*strideScale;
     const hip=rig['hip'+key],knee=rig['knee'+key],ankle=rig['ankle'+key];
-    hip.rotation.set(-sw*stride-crouch*.92+fall*(side<0?.22:-.34),0,side*(.025+crouch*.10+fall*.16));
-    const kneeWalk=Math.max(0,Math.sin(phase+(side<0?0:Math.PI)-.85))*(.22+speed*.78)*moving;
-    knee.rotation.x=kneeWalk+crouch*1.72+fall*(side<0?.38:.16);
-    ankle.rotation.x=sw*stride*.52-kneeWalk*.34+crouch*.72+fall*(side<0?.55:-.25);
-    ankle.rotation.z=side*.018;
+    // Rotation.x is negative for a limb swung forward (+z-facing character).
+    hip.rotation.set(-hipFlex-crouch*.92+fall*(side<0?.22:-.34),side*runAmt*.018,side*(.022+crouch*.10+fall*.16-runAmt*.006));
+    knee.rotation.x=kneeFlex+crouch*1.72+fall*(side<0?.38:.16);
+    ankle.rotation.x=ankleFlex+crouch*.72+fall*(side<0?.55:-.25);
+    ankle.rotation.z=side*.014;
+    if(air>0){
+      // Jump: lead leg reaches, trailing leg extends, toes point.
+      const lead=side<0;
+      hip.rotation.x=lerp(hip.rotation.x,lead?-.62:.34,air);
+      knee.rotation.x=lerp(knee.rotation.x,lead?.72:.22,air);
+      ankle.rotation.x=lerp(ankle.rotation.x,lead?-.08:.58,air);
+    }
 
     const shoulder=rig['shoulder'+key],elbow=rig['elbow'+key],wrist=rig['wrist'+key];
-    const armSwing=sw*(.30+speed*.48)*moving;
-    let sx=armSwing-crouch*.55,sy=0,sz=side*(.085+speed*.035*moving),ex=-.18-Math.max(0,-sw)*(.28+speed*.38)*moving-crouch*.55;
+    // Arm swings opposite the same-side leg. Elbow stays bent while running:
+    // hand travels roughly cheek-to-hip instead of windmilling straight.
+    const armPhase=legPhase+Math.PI;
+    const armForward=(Math.sin(armPhase)+.16*Math.sin(armPhase*2))*lerp(.34,.58,runAmt)*strideScale;
+    const elbowBend=lerp(.30+Math.max(0,Math.sin(armPhase))*.22,1.28+Math.sin(armPhase-.45)*.20,runAmt)*moving
+      + .16*(1-moving);
+    let sx=-armForward-crouch*.55;
+    let sy=side*lerp(.025,.14,runAmt)*moving; // hands track inward, not across body
+    let sz=side*(lerp(.075,.125,runAmt)*moving+.035*(1-moving));
+    let ex=-elbowBend-crouch*.55;
     if(handsUp>0){
-      sx=lerp(sx,-2.78+side*.08,handsUp);sz=lerp(sz,side*.48,handsUp);ex=lerp(ex,-.32,handsUp);
+      sx=lerp(sx,-2.78+side*.08,handsUp);sy=lerp(sy,0,handsUp);sz=lerp(sz,side*.48,handsUp);ex=lerp(ex,-.32,handsUp);
     }
-    if(aim>0&&side>0){sx=lerp(sx,-1.42,aim);sz=lerp(sz,-.10,aim);ex=lerp(ex,-.10,aim);}
-    if(aim>0&&side<0){sx=lerp(sx,-1.18,aim);sz=lerp(sz,.30,aim);ex=lerp(ex,-.72,aim);}
+    if(aim>0&&side>0){sx=lerp(sx,-1.42,aim);sy=lerp(sy,-.06,aim);sz=lerp(sz,-.10,aim);ex=lerp(ex,-.10,aim);}
+    if(aim>0&&side<0){sx=lerp(sx,-1.18,aim);sy=lerp(sy,.10,aim);sz=lerp(sz,.30,aim);ex=lerp(ex,-.72,aim);}
+    if(air>0){
+      sx=lerp(sx,side<0?-1.85:-.55,air);sz=lerp(sz,side*.72,air);ex=lerp(ex,-.45,air);
+    }
     if(fall>0){
       sx=lerp(sx,side<0?-2.35:.55,fall);sz=lerp(sz,side*1.05,fall);ex=lerp(ex,side<0?-.25:-.85,fall);
     }
     shoulder.rotation.set(sx,sy,sz);
-    elbow.rotation.set(ex,0,side*.035);
-    wrist.rotation.set(-.10+sw*.12*moving-handsUp*.35-aim*.25,0,side*.05);
+    elbow.rotation.set(ex,side*runAmt*.05,side*.030);
+    wrist.rotation.set(lerp(-.08,-.28,runAmt)+Math.sin(armPhase)*.07*moving-handsUp*.35-aim*.25,0,side*.04);
+    // Relaxed fingers walking, loose fist running, grip only when aiming.
+    const hand=rig['hand'+key];
+    if(hand&&hand.fingers){
+      const curl=(aim>.35||rig.gripRight)&&side>0?1.55:lerp(.20,.92,runAmt)*moving+.14*(1-moving);
+      hand.fingers.forEach((finger,i)=>{finger.rotation.x=curl+i*.035;});
+      if(hand.thumb)hand.thumb.rotation.x=(aim>.35||rig.gripRight)&&side>0?.75:lerp(.28,.62,runAmt);
+    }
   }
   if(stumble>0){
     const wob=Math.sin(stumble*10+rig.phaseSeed)*stumble;
@@ -1691,15 +1775,14 @@ function poseHuman(rig,o={}){
     rig.shadow.scale.set(1+fall*.35,1+fall*1.55,1);
     rig.shadow.material=contactShadowMat;
   }else{
-    const air=clamp(o.air||0,0,1);
-    rig.shadow.scale.set(1-air*.28+crouch*.22,1-air*.28+crouch*.30,1);
+    rig.shadow.scale.set(1-air*.28+crouch*.22-runAmt*.08,1-air*.28+crouch*.30+runAmt*.10,1);
   }
 }
 function makePed(x,z){
   const rig=makeHuman({bag:Math.random()<.30,backpack:Math.random()<.16});
   const g=rig.group;g.position.set(x,0,z);scene.add(g);
   const ped={group:g,rig,angle:rand(Math.PI*2),speed:rand(1.05,1.95),phase:rand(10),dead:false,flee:0,panic:0,crouch:0,stumble:0,avoidT:0,
-    axis:Math.random()<.5?'x':'z',dir:Math.random()<.5?1:-1,fall:0,stride:rand(.78,1.18),lean:rand(-.025,.045),detail:0,shadowCast:true};
+    axis:Math.random()<.5?'x':'z',dir:Math.random()<.5?1:-1,fall:0,currentSpeed:0,stride:rand(.9,1.08),lean:rand(-.025,.045),detail:0,shadowCast:true};
   rig.torso.userData.ped=ped;rig.headMesh.userData.ped=ped;rig.pelvis.userData.ped=ped;
   shootables.push(rig.torso,rig.headMesh,rig.pelvis);peds.push(ped);return ped;
 }
@@ -1727,7 +1810,7 @@ for(const station of railStations.filter(st=>Math.hypot(st.x,st.z)<190).slice(0,
 const player={
   pos:new THREE.Vector3(0,0,34),yaw:0,pitch:-.08,vy:0,onGround:true,elevated:false,
   health:100,armor:35,wanted:0,money:3000,mode:'walk',car:null,ammo:12,reloading:0,lastCrime:-99,busted:0,dead:false,
-  view:'third',faceAngle:Math.PI,moveAmount:0,insideShop:-1,escapeTimer:0,seenByPolice:false,vel:new THREE.Vector3(),landDip:0,stamina:100,
+  view:'third',faceAngle:Math.PI,moveAmount:0,runAmount:0,stepSide:1,insideShop:-1,escapeTimer:0,seenByPolice:false,vel:new THREE.Vector3(),landDip:0,stamina:100,
   train:null,station:null,trainOffset:0,trainLateral:0
 };
 let started=false,lastShot=0,recoil=0,bob=0,shake=0,stepPhase=0,cameraPos=new THREE.Vector3(0,4,46),lookVel={x:0,y:0};
@@ -2279,13 +2362,14 @@ function updatePlayer(dt,now){
   if(player.mode==='train'&&player.train){
     const train=player.train,line=train.line;
     const run=keys.ShiftLeft||keys.ShiftRight||runHeld;
-    const localSpeed=run?3.4:2.05;
+    const localSpeed=run?3.15:1.85;
     // Stick up/down walks toward the front/rear of the train; left/right crosses the car.
     player.trainOffset=clamp(player.trainOffset-inputY*localSpeed*dt*train.dir,-38,38);
     player.trainLateral=clamp(player.trainLateral+inputX*localSpeed*.72*dt,-1.02,1.02);
     const moving=Math.hypot(inputX,inputY);
-    player.moveAmount=lerp(player.moveAmount,moving*(run?.55:.32),1-Math.exp(-8*dt));
-    if(moving>.12)bob+=dt*(run?8.5:6.2);
+    player.moveAmount=lerp(player.moveAmount,moving*(run?.62:.34),1-Math.exp(-8*dt));
+    player.runAmount=lerp(player.runAmount,run&&moving>.12?.42:0,1-Math.exp(-5*dt));
+    if(moving>.12)bob+=dt*Math.PI*lerp(2.05,2.75,player.runAmount)*clamp(moving,.45,1);
     const pt=pointAtDistance(line,train.s+player.trainOffset);
     const trackLateral=train.dir>0?2.25:-2.25;
     const sway=Math.sin(now*2.1+train.sway)*.018*clamp(train.speed/18,0,1);
@@ -2299,10 +2383,10 @@ function updatePlayer(dt,now){
     playerAvatar.visible=player.view!=='first';
     playerAvatar.position.copy(player.pos);
     playerAvatar.rotation.set(0,player.faceAngle,Math.sin(now*1.7+train.sway)*.008*clamp(train.speed/16,0,1));
-    poseHuman(playerRig,{phase:bob,speed:player.moveAmount,moving:clamp(player.moveAmount*2.2,0,1),aim:.12,idle:now});
+    poseHuman(playerRig,{phase:bob,speed:player.moveAmount,moving:clamp(player.moveAmount*2.2,0,1),run:player.runAmount,dt,aim:.08,idle:now});
     gun.visible=false;
     if(player.view==='first'){
-      camera.position.set(player.pos.x,player.pos.y+1.62+Math.sin(bob*2)*.018*player.moveAmount,player.pos.z);
+      camera.position.set(player.pos.x,player.pos.y+1.62+Math.cos(bob*2)*.014*player.moveAmount,player.pos.z);
       cameraPos.copy(camera.position);
     }else if(player.view==='far'){
       // Exterior chase view; third-person stays inside the carriage.
@@ -2330,27 +2414,34 @@ function updatePlayer(dt,now){
   }else if(player.mode==='walk'){
     const wantRun=keys.ShiftLeft||keys.ShiftRight||runHeld;
     const run=wantRun&&player.stamina>2;
-    player.stamina=clamp(player.stamina+(run&&player.vel.length()>4?-11*dt:8*dt),0,100);
+    player.stamina=clamp(player.stamina+(run&&player.vel.length()>3.4?-10*dt:8.5*dt),0,100);
     if(wantRun&&!run&&Math.random()<dt*.8)message('疲れた。少し歩いて回復',1.2);
-    const speed=run?8.4:5.0;
+    const speed=run?7.25:2.45;
     const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
     const r=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));
     const move=new THREE.Vector3().addScaledVector(f,-inputY).addScaledVector(r,inputX);
     if(move.lengthSq()>1)move.normalize();
     const moving=move.length();
     const desiredVel=move.clone().multiplyScalar(speed);
-    const accel=moving>.05?(run?7.5:10):12;
+    const accel=moving>.05?(run?4.8:7.5):9.5; // run builds up; stopping still feels planted
     player.vel.lerp(desiredVel,1-Math.exp(-accel*dt));
     if(player.vel.lengthSq()<.002&&moving<.05)player.vel.set(0,0,0);
-    player.moveAmount=clamp(player.vel.length()/8.4,0,1);
+    player.moveAmount=clamp(player.vel.length()/7.25,0,1);
+    const targetRun=clamp((player.vel.length()-2.75)/3.9,0,1);
+    player.runAmount=lerp(player.runAmount,targetRun,1-Math.exp(-4.6*dt));
     player.pos.addScaledVector(player.vel,dt);
     if(player.vel.length()>.35){
       const targetFace=firing?Math.atan2(f.x,f.z):Math.atan2(player.vel.x,player.vel.z);
-      player.faceAngle=angleLerp(player.faceAngle,targetFace,1-Math.pow(.00001,dt));
-      const prevStep=Math.sin(stepPhase);
-      bob+=dt*(4.2+player.vel.length()*1.05);stepPhase=bob;
-      if(prevStep>-.15&&Math.sin(stepPhase)<=-.15&&player.onGround){
-        noiseBurst(.055,run?.075:.045,520);beep(run?92:78,.045,'sine',.018,-18);
+      player.faceAngle=angleLerp(player.faceAngle,targetFace,1-Math.exp(-lerp(11,6.2,player.runAmount)*dt));
+      const prevBob=bob;
+      const cadence=lerp(2.12,3.28,player.runAmount)*clamp(player.vel.length()/lerp(2.45,7.25,player.runAmount),.48,1.04);
+      bob+=dt*Math.PI*cadence;stepPhase=bob;
+      // Foot contacts occur near phase PI/2 + n*PI; alternate feet/pitch.
+      const prevContact=Math.floor((prevBob-Math.PI/2)/Math.PI),nextContact=Math.floor((bob-Math.PI/2)/Math.PI);
+      if(nextContact>prevContact&&player.onGround){
+        player.stepSide*=-1;
+        const vol=lerp(.034,.082,player.runAmount),freq=lerp(430,610,player.runAmount)+(player.stepSide>0?24:-18);
+        noiseBurst(.052,vol,freq);beep(lerp(74,96,player.runAmount)+(player.stepSide>0?3:-3),.042,'sine',.014,-16);
       }
     }else bob=lerp(bob,Math.round(bob/Math.PI)*Math.PI,dt*7);
     const gy=player.insideShop>=0?0:groundHeight(player.pos,player.pos.y,player.elevated);
@@ -2380,13 +2471,13 @@ function updatePlayer(dt,now){
     playerAvatar.position.set(player.pos.x,player.pos.y-player.landDip,player.pos.z);
     playerAvatar.rotation.set(0,player.faceAngle,0);
     poseHuman(playerRig,{
-      phase:bob,speed:clamp(player.vel.length()/7.2,0,1.25),moving:clamp(player.moveAmount*1.55,0,1),
-      aim:firing?1:.28,idle:now,lean:player.moveAmount*(run?.055:.025),
+      phase:bob,speed:clamp(player.vel.length()/6.8,0,1.25),moving:clamp(player.vel.length()/1.65,0,1),
+      run:player.runAmount,dt,aim:firing?1:(player.reloading>0?.42:lerp(.20,.045,player.runAmount)),idle:now,lean:0,
       air:player.onGround?0:clamp(Math.abs(player.pos.y-(player.insideShop>=0?0:groundHeight(player.pos,player.pos.y,player.elevated)))/2.2,0,1)
     });
     gun.visible=player.view==='first';
     if(player.view==='first'){
-      camera.position.set(player.pos.x,player.pos.y+1.68+Math.sin(bob*2)*.026*player.moveAmount,player.pos.z);
+      camera.position.set(player.pos.x,player.pos.y+1.68+Math.cos(bob*2)*lerp(.012,.034,player.runAmount)*clamp(player.vel.length()/2.2,0,1),player.pos.z);
       cameraPos.copy(camera.position);
     }else{
       const dist=player.view==='far'?9.6:5.7;
@@ -2466,14 +2557,14 @@ function updatePlayer(dt,now){
     if(skidGain)skidGain.gain.value=(Math.abs(car.slip||0)>.16&&Math.abs(car.speed)>9)?.055:0;
     if(Math.abs(car.slip||0)>.2&&Math.abs(car.speed)>12&&Math.random()<dt*22)puff(car.group.position.clone().add(new THREE.Vector3(rand(-1,1),.25,rand(-1.6,1.6))),0xe8e8e8,1,1.1);
   }
-  const targetFov=72+(player.mode==='drive'&&player.car?clamp(Math.abs(player.car.speed)/46,0,1)*10:player.moveAmount*3.2);
+  const targetFov=72+(player.mode==='drive'&&player.car?clamp(Math.abs(player.car.speed)/46,0,1)*10:player.runAmount*4.2);
   if(Math.abs(camera.fov-targetFov)>.05){camera.fov=lerp(camera.fov,targetFov,dt*4);camera.updateProjectionMatrix();}
   recoil=Math.max(0,recoil-dt*7);muzzle.intensity=Math.max(0,muzzle.intensity-dt*260);
   shake=Math.max(0,shake-dt*2.4);
   camera.rotation.order='YXZ';
   camera.rotation.y=player.yaw+rand(-shake,shake)*.025;
   camera.rotation.x=player.pitch+recoil*.035+rand(-shake,shake)*.02;
-  camera.rotation.z=rand(-shake,shake)*.012;
+  camera.rotation.z=rand(-shake,shake)*.012+(player.mode==='walk'&&player.view==='first'?Math.sin(bob)*lerp(.004,.011,player.runAmount)*clamp(player.vel.length()/2.4,0,1):0);
   gun.position.set(.34,-.34+Math.sin(bob*.7)*.012,-.72+recoil*.09);
   gun.rotation.x=recoil*.16;
   player.health=clamp(player.health+dt*.45,0,100);
@@ -2621,18 +2712,22 @@ function updatePeds(dt){
       angle=ped.axis==='z'?(ped.dir>0?0:Math.PI):(ped.dir>0?Math.PI/2:-Math.PI/2);
       ped.angle=angle;
     }
+    const accelRate=speed>(ped.currentSpeed||0)?(ped.flee>0?4.6:2.4):6.5;
+    ped.currentSpeed=lerp(ped.currentSpeed||0,speed,1-Math.exp(-accelRate*dt));
+    if(speed===0&&ped.currentSpeed<.04)ped.currentSpeed=0;
+    speed=ped.currentSpeed;
     g.position.x+=Math.sin(angle)*speed*dt;g.position.z+=Math.cos(angle)*speed*dt;
     if(Math.abs(g.position.x)>445||Math.abs(g.position.z)>445){ped.dir*=-1;ped.angle+=Math.PI;g.position.x=clamp(g.position.x,-442,442);g.position.z=clamp(g.position.z,-442,442);}
     if(distSq>48400&&ped.flee<=0){continue;} // simplified far update beyond ~220m
     resolveCollisions(g.position,.55,false);
     g.rotation.y=angleLerp(g.rotation.y,angle,1-Math.exp(-(ped.flee>0?10:5)*dt));
     g.rotation.x=0;g.rotation.z=0;g.position.y=0;
-    ped.phase+=dt*(1.7+speed*1.55)*(ped.stride||1);
+    const pedRun=clamp((speed-2.45)/3.1,0,1);ped.phase+=dt*Math.PI*lerp(1.82,3.12,pedRun)*clamp(speed/lerp(1.55,5.9,pedRun),.35,1.05)*(ped.stride||1);
     ped.rig.crouchAmt=lerp(ped.rig.crouchAmt,ped.crouch>0?1:0,1-Math.exp(-8*dt));
     const handsUp=ped.panic>0&&ped.crouch>0?1:0;
     poseHuman(ped.rig,{
-      phase:ped.phase,speed:clamp(speed/5.4,0,1.2),moving:speed>.08?clamp(speed/2.2,.35,1):0,
-      crouch:ped.rig.crouchAmt,handsUp,lean:(ped.lean||0)+clamp(speed-2,0,4)*.018,
+      phase:ped.phase,speed:clamp(speed/5.6,0,1.2),moving:clamp(speed/1.35,0,1),run:pedRun,dt,
+      crouch:ped.rig.crouchAmt,handsUp,lean:ped.lean||0,
       stumble:ped.stumble>0?clamp(ped.stumble,0,1):0,idle:performance.now()/1000
     });
     // Run over by player's car
