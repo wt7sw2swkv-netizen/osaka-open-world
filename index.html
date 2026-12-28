@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#87b5d6">
 <title>なにわオープンワールド</title>
-<link rel="stylesheet" href="css/style.css?v=1">
+<link rel="stylesheet" href="css/style.css?v=2">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
 </script>
@@ -18,11 +18,15 @@
   <div id="status">
     <div id="stars">☆☆☆☆☆</div>
     <div class="bar"><i id="health"></i></div>
-    <div id="money">¥0</div>
+    <div class="bar armor"><i id="armor"></i></div>
+    <div id="money">¥3,000</div>
+    <div id="clock">10:00 晴れ</div>
   </div>
-  <canvas id="minimap" width="150" height="150"></canvas>
+  <div id="objective"><b>ミッション</b><span id="objectiveText">街を自由に歩こう</span><small id="objectiveDist"></small></div>
+  <canvas id="minimap" width="170" height="170"></canvas>
   <div id="info">
     <div id="place">ミナミ通り</div>
+    <div id="weapon">ピストル</div>
     <div id="ammo">12 / ∞</div>
     <div id="speed"></div>
   </div>
@@ -31,13 +35,19 @@
 
 <div id="touch">
   <div id="stick"><div id="knob"></div></div>
+  <div id="sideButtons">
+    <button id="btnView">視点</button>
+    <button id="btnInteract">調べる</button>
+  </div>
   <div id="buttons">
     <button id="btnFire" class="round big">撃つ</button>
     <button id="btnEnter" class="round">乗る</button>
     <button id="btnJump" class="round">跳ぶ</button>
+    <button id="btnRun" class="round">走る</button>
     <button id="btnReload" class="round small">装填</button>
   </div>
   <div id="driveButtons">
+    <button id="btnHand">サイド</button>
     <button id="btnBrake">ブレーキ</button>
     <button id="btnGas">アクセル</button>
   </div>
@@ -45,20 +55,21 @@
 
 <div id="start">
   <div class="panel">
-    <div class="eyebrow">OSAKA-LIKE OPEN WORLD</div>
+    <div class="eyebrow">OSAKA-LIKE OPEN WORLD v2</div>
     <h1>なにわ<br>オープンワールド</h1>
-    <p>川と高速道路のある大阪風の街を、一人称で歩いて、車に乗って走り回れる初版です。</p>
+    <p>大阪風の街を歩いて、車に乗って、店に入って、ミッションで稼げるオープンワールドです。</p>
     <div class="controls">
       <span>左スティック：移動・運転</span><span>画面ドラッグ：視点</span>
+      <span>視点：一人称／三人称</span><span>調べる：店・ミッション</span>
       <span>乗る：近くの車へ</span><span>撃つ：射撃</span>
     </div>
     <button id="startBtn">街へ出る</button>
-    <small>PC: WASD / マウス / F乗降 / Space跳躍 / R装填</small>
+    <small>PC: WASD / マウス / V視点 / E調べる / F乗降 / Shift走る</small>
   </div>
 </div>
 <div id="end" class="hidden">
   <div class="panel"><h1 id="endTitle">逮捕された</h1><p id="endText"></p><button id="restartBtn">もう一度</button></div>
 </div>
-<script type="module" src="js/main.js?v=1"></script>
+<script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>
