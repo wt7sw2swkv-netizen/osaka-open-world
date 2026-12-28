@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const $ = id => document.getElementById(id);
+function tapButton(id,fn){const el=$(id);if(!el)return;let at=0;const go=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();if(n-at<650)return;at=n;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),140);fn();};el.addEventListener('pointerdown',go);el.addEventListener('click',go);el.addEventListener('contextmenu',e=>e.preventDefault());}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
@@ -3012,6 +3013,7 @@ function refreshAreaUI(){
     const small=el.querySelector('small');if(small)small.textContent=DISTRICTS[i]===current?'現在地':DISTRICTS[i].desc;
   });
 }
+function anyPanelOpen(){return ['weaponWheel','areaPanel','menuPanel','mapPanel'].some(id=>!$(id)?.classList.contains('hidden'));}
 function toggleAreaPanel(force){
   const panel=$('areaPanel');if(!panel)return;
   const show=force!==undefined?force:panel.classList.contains('hidden');
@@ -3056,10 +3058,10 @@ function fastTravelDistrict(index){
     DISTRICTS.forEach((district,i)=>{
       const b=document.createElement('button');b.type='button';
       b.innerHTML=`${district.name}<small>${district.desc}</small>`;
-      b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();fastTravelDistrict(i);});
+      {let at=0;const go=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();if(n-at<650)return;at=n;fastTravelDistrict(i);};b.addEventListener('pointerdown',go);b.addEventListener('click',go);}
       grid.appendChild(b);
     });
-    $('areaClose')?.addEventListener('pointerdown',e=>{e.preventDefault();toggleAreaPanel(false);});
+    tapButton('areaClose',()=>toggleAreaPanel(false));
     panel.addEventListener('pointerdown',e=>{if(e.target===panel)toggleAreaPanel(false);});
   }
 }
@@ -3071,10 +3073,10 @@ syncLegacyAmmo();refreshWeaponUI();
     WEAPONS.forEach((w,i)=>{
       const b=document.createElement('button');b.type='button';
       b.innerHTML=`${i===9?'0':i===10?'-':i===11?'=':i+1}. ${w.name}<small>${weaponAmmoText(w,player.weaponAmmo[i])}</small>`;
-      b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();selectWeapon(i);wheel.classList.add('hidden');});
+      {let at=0;const go=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();if(n-at<650)return;at=n;selectWeapon(i);wheel.classList.add('hidden');};b.addEventListener('pointerdown',go);b.addEventListener('click',go);}
       grid.appendChild(b);
     });
-    $('weaponClose')?.addEventListener('pointerdown',e=>{e.preventDefault();wheel.classList.add('hidden');});
+    tapButton('weaponClose',()=>wheel.classList.add('hidden'));
     wheel.addEventListener('pointerdown',e=>{if(e.target===wheel)wheel.classList.add('hidden');});
   }
 }
@@ -4672,13 +4674,34 @@ function killPed(ped,cause){
 }
 
 // Collision / height helpers
+function railDeckHeight(pos,currentY){
+  // Walking on the track itself: the deck follows every line, so entering
+  // the tracks never drops the player through the world or traps them.
+  if(!(currentY>2.2||currentY<-2.2))return null;
+  let best=null,bd=5.6;
+  for(const line of railLines){
+    if(Math.abs(currentY-(line.y+.15))>3.4)continue;
+    for(const seg of line.segs){
+      const r=distToSegment(pos.x,pos.z,seg.a[0],seg.a[1],seg.b[0],seg.b[1]);
+      if(r.dist<bd){bd=r.dist;best=line.y+.15;}
+    }
+  }
+  return best;
+}
+function stationLocal(st,pos){
+  const dx=pos.x-st.x,dz=pos.z-st.z;
+  return {along:dx*st.tx+dz*st.tz,across:dx*st.nx+dz*st.nz};
+}
 function groundHeight(pos,currentY,elevated){
   if(typeof player!=='undefined'&&player.station&&pos===player.pos){
-    const st=player.station;
-    const dx=pos.x-st.x,dz=pos.z-st.z;
-    const along=dx*st.tx+dz*st.tz,across=dx*st.nx+dz*st.nz;
-    if(Math.abs(along)<29&&Math.abs(across)<8.6)return st.platformY;
+    const st=player.station,{along,across}=stationLocal(st,pos);
+    if(Math.abs(along)<34&&Math.abs(across)<8.6)return st.platformY;
+    const deck=railDeckHeight(pos,Math.abs(currentY-st.platformY)<3.4?st.line.y+.15:currentY);
+    if(deck!==null)return deck;
+    if(Math.abs(along)<60&&Math.abs(across)<5.6)return st.line.y+.15;
   }
+  const deck=railDeckHeight(pos,currentY);
+  if(deck!==null)return deck;
   const exp=expresswayInfo(pos.x,pos.z);
   if(exp.ramp.dist<11&&(elevated||Math.abs(currentY-exp.ramp.height)<3.6))return exp.ramp.height;
   if(elevated&&exp.deckDist<11)return EXP_H;
@@ -5580,8 +5603,14 @@ function interact(){
   if(player.mode==='train'){alightTrain();return;}
   if(player.mode==='walk'&&player.station){
     const station=player.station,train=stoppedTrainAt(station);
-    if(train){boardTrain(train);return;}
-    if(player.pos.distanceTo(station.exitPoint)<5){exitStation();return;}
+    const {along,across}=stationLocal(station,player.pos);
+    const onTrack=Math.abs(across)<4.2||Math.abs(along)>=29;
+    if(train&&!onTrack){boardTrain(train);return;}
+    if(player.pos.distanceTo(station.exitPoint)<6){exitStation();return;}
+    if(onTrack){ // always a way back from the tracks
+      player.pos.copy(station.platform);player.pos.y=station.platformY;player.vel.set(0,0,0);player.vy=0;player.onGround=true;
+      message(`${station.name}駅ホームに戻った。出口はホーム端の「駅を出る」`,2.6);beep(520,.09,'sine',.05);return;
+    }
     const info=nextTrainInfo(station);
     message(`${station.line.name} ${station.name}駅：次の電車まで約${info?Math.max(5,Math.round(info.dist/16)):30}秒。出口はホーム端`,3);return;
   }
@@ -5696,10 +5725,11 @@ function interactLabel(){
   if(player.mode==='bike')return 'ベル';
   if(player.mode==='train')return player.train.station?'降りる':'次は'+player.train.nextStation.name;
   if(player.mode==='walk'&&player.station){
+    const {along,across}=stationLocal(player.station,player.pos);
+    if(Math.abs(across)<4.2||Math.abs(along)>=29)return 'ホームに戻る';
+    if(player.pos.distanceTo(player.station.exitPoint)<6)return '駅を出る';
     if(stoppedTrainAt(player.station))return '電車に乗る';
     return '電車を待つ';
-    if(player.pos.distanceTo(player.station.exitPoint)<5)return '駅を出る';
-    return player.station.name+'駅';
   }
   if(player.insideHome){
     const pts=home.points;
@@ -5803,16 +5833,23 @@ addEventListener('pointercancel',()=>{lookPointer=null;firing=false;player.trigg
     const len=Math.hypot(dx,dy);if(len>1){dx/=len;dy/=len;}
     const dz=.12,mag=Math.hypot(dx,dy),scaled=mag<dz?0:(mag-dz)/(1-dz);joy.x=mag?dx/mag*scaled:0;joy.y=mag?dy/mag*scaled:0;setKnob(dx*38,dy*38);}
 }
-function holdButton(id,on,off){
+function holdButton(id,on,off,tap=false){
   const el=$(id);if(!el)return;
-  el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();try{el.setPointerCapture(e.pointerId);}catch(err){}el.classList.add('on');on();});
+  let lastPointerAt=0;
+  el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();lastPointerAt=performance.now();try{el.setPointerCapture(e.pointerId);}catch(err){}el.classList.add('on');on();});
   const end=e=>{e.preventDefault();el.classList.remove('on');off&&off();};
-  el.addEventListener('pointerup',end);el.addEventListener('pointerleave',end);el.addEventListener('pointercancel',end);
+  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+  if(tap){ // click fallback if iOS swallows the pointer event; guard vs double-fire
+    el.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();
+      if(performance.now()-lastPointerAt<650)return;lastPointerAt=performance.now();on();off&&off();});
+  }
 }
+
 holdButton('btnFire',()=>{firing=true;shoot(performance.now()/1000);},()=>{firing=false;player.triggerLatched=false;});
-holdButton('btnPunch',()=>punch());
-holdButton('btnWeapon',()=>{const w=$('weaponWheel');if(w){const show=w.classList.contains('hidden');refreshWeaponUI();toggleAreaPanel(false);toggleMenuPanel(false);toggleMapPanel(false);w.classList.toggle('hidden',!show);if(show)message('武器を選んでね',1.2);}});
-holdButton('btnArea',()=>{toggleAreaPanel();if(!$('areaPanel').classList.contains('hidden'))message('区を選ぶと飛べるよ',1.4);});
+holdButton('btnPunch',()=>punch(),null,true);
+tapButton('btnWeapon',()=>{const w=$('weaponWheel');if(w){const show=w.classList.contains('hidden');refreshWeaponUI();toggleAreaPanel(false);toggleMenuPanel(false);toggleMapPanel(false);w.classList.toggle('hidden',!show);if(show){message('武器を選んでね',1.2);beep(700,.06,'sine',.04);}}});
+tapButton('btnArea',()=>{toggleAreaPanel();if(!$('areaPanel').classList.contains('hidden')){message('区を選ぶと飛べるよ',1.4);beep(700,.06,'sine',.04);}});
 { // Menu: pointerdown for immediacy, click as a fallback if a browser
   // swallows the pointer event. The timestamp guard prevents double-toggle.
   let menuTapAt=0;
@@ -5822,28 +5859,28 @@ holdButton('btnArea',()=>{toggleAreaPanel();if(!$('areaPanel').classList.contain
   const menuBtn=$('btnMenu');
   if(menuBtn){menuBtn.addEventListener('pointerdown',openMenu);menuBtn.addEventListener('click',openMenu);}
 }
-holdButton('btnCallCar',()=>callOwnCar());
-$('menuClose')?.addEventListener('pointerdown',e=>{e.preventDefault();toggleMenuPanel(false);});
+tapButton('btnCallCar',()=>callOwnCar());
+tapButton('menuClose',()=>toggleMenuPanel(false));
 $('menuPanel')?.addEventListener('pointerdown',e=>{if(e.target===$('menuPanel'))toggleMenuPanel(false);});
-$('menuHomeReset')?.addEventListener('pointerdown',e=>{e.preventDefault();toggleMenuPanel(false);resetToHome();});
-$('minimap')?.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(started)toggleMapPanel(true);});
-$('mapClose')?.addEventListener('pointerdown',e=>{e.preventDefault();toggleMapPanel(false);});
+tapButton('menuHomeReset',()=>{toggleMenuPanel(false);resetToHome();});
+tapButton('minimap',()=>{if(started)toggleMapPanel(true);});
+tapButton('mapClose',()=>toggleMapPanel(false));
 $('mapPanel')?.addEventListener('pointerdown',e=>{if(e.target===$('mapPanel'))toggleMapPanel(false);});
 holdButton('btnLeft',()=>steerLeft=true,()=>steerLeft=false);
 holdButton('btnRight',()=>steerRight=true,()=>steerRight=false);
 holdButton('btnBoost',()=>boostHeld=true,()=>boostHeld=false);
-holdButton('btnEnter',()=>toggleEnter());
-holdButton('btnExitVehicle',()=>{if(player.mode==='drive'||player.mode==='fly'||player.mode==='boat')toggleEnter();});
+holdButton('btnEnter',()=>toggleEnter(),null,true);
+holdButton('btnExitVehicle',()=>{if(player.mode==='drive'||player.mode==='fly'||player.mode==='boat')toggleEnter();},null,true);
 holdButton('btnFlyUp',()=>flyUp=true,()=>flyUp=false);
 holdButton('btnFlyDown',()=>flyDown=true,()=>flyDown=false);
-holdButton('btnJump',()=>jump());
-holdButton('btnReload',()=>reload());
-holdButton('btnView',()=>toggleView());
-holdButton('btnInteract',()=>interact());
+holdButton('btnJump',()=>jump(),null,true);
+holdButton('btnReload',()=>reload(),null,true);
+holdButton('btnView',()=>toggleView(),null,true);
+holdButton('btnInteract',()=>interact(),null,true);
 holdButton('btnRun',()=>runHeld=true,()=>runHeld=false);
 holdButton('btnHand',()=>handbrake=true,()=>handbrake=false);
 holdButton('btnGas',()=>gas=true,()=>gas=false);
-holdButton('btnHorn',()=>honk());
+holdButton('btnHorn',()=>honk(),null,true);
 holdButton('btnBrake',()=>brake=true,()=>brake=false);
 { // Steering wheel: drag around the rim to rotate it; springs back on release.
   const wheelEl=$('wheelControl');
@@ -5896,8 +5933,8 @@ $('startBtn').addEventListener('pointerdown',e=>{e.preventDefault();startGame();
 $('startBtn').addEventListener('click',startGame);
 addEventListener('keydown',e=>{if(!started&&(e.code==='Enter'||e.code==='Space')){e.preventDefault();startGame();}});
 $('restartBtn').addEventListener('pointerdown',e=>{e.preventDefault();if(player.arrested)respawnAfterArrest();else location.reload();});
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&started)saveProgress();});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(pixelRatioCap);renderer.setSize(innerWidth,innerHeight);});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&started)saveProgress();else if(started)audioCtx?.resume();});
 addEventListener('pagehide',()=>{if(started)saveProgress();});
 addEventListener('beforeunload',()=>{if(started)saveProgress();});
 
@@ -6091,6 +6128,16 @@ function updatePlayer(dt,now){
         }
       }
     }else{
+      if(player.station){
+        const st=player.station,{along,across}=stationLocal(st,player.pos);
+        // Fell off the deck or wandered far along the line: never trap the
+        // player in station mode — hand them back at the entrance.
+        if(player.pos.y<st.platformY-4.5||Math.abs(along)>95||Math.abs(across)>26){
+          player.station=null;player.vel.set(0,0,0);player.vy=0;
+          player.pos.copy(st.entrance);player.pos.y=0;player.onGround=true;player.elevated=false;
+          message(`${st.name}駅の入口に戻った`,2.4);
+        }
+      }
       resolveCollisions(player.pos,.65,player.elevated&&onExpressway(player.pos.x,player.pos.z),true);
       for(const car of cars){
         const d=car.group.position.distanceTo(player.pos);
@@ -6761,7 +6808,8 @@ function updatePolice(dt,now){
   const inCapture=!sheltered&&player.wanted>0&&(nearestOfficer<captureRange||(nearestOfficer<5&&officersNear>=3));
   const slowEnough=player.mode==='drive'?playerSpeed<2.6:player.mode==='bike'?playerSpeed<2.2:playerSpeed<1.75;
   const partlySlow=player.mode==='drive'?playerSpeed<5.5:playerSpeed<3.1;
-  if(inCapture&&slowEnough){
+  if(anyPanelOpen()){/* choosing a weapon/ward: arrest meter holds still */}
+  else if(inCapture&&slowEnough){
     const rate=(.30+Math.min(.20,officersNear*.06)+player.wanted*.02)*(nearestOfficer<2.2?1.1:.82);
     player.busted+=dt*rate;
     if(player.busted>=1){arrestPlayer();return;}
@@ -8026,9 +8074,18 @@ function safe(name,fn){try{fn();}catch(err){if(!_errSeen.has(name)){_errSeen.add
 function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),.05),now=performance.now()/1000;
-  if(![player.pos.x,player.pos.y,player.pos.z].every(Number.isFinite)){player.pos.copy(home.entrance);player.vel.set(0,0,0);}
+  if(![player.pos.x,player.pos.y,player.pos.z].every(Number.isFinite)||player.pos.y<-14||Math.abs(player.pos.x)>WORLD+40||Math.abs(player.pos.z)>WORLD+40){
+    player.station=null;player.train=null;player.mode='walk';player.insideShop=-1;player.insideHome=false;
+    document.body.classList.remove('driving','cycling','train','flying','boating');
+    player.pos.copy(home.entrance);player.pos.y=0;player.vel.set(0,0,0);player.vy=0;player.onGround=true;player.elevated=false;
+    if(started)message('家の前に戻った',2.2);
+  }
   if(started&&!player.dead){
     safe('trains',()=>updateTrains(dt,now));safe('player',()=>updatePlayer(dt,now));
+    if(player.mode==='walk'&&player.station&&Math.abs(stationLocal(player.station,player.pos).across)<4.2){
+      const nearTrain=trains.find(t=>t.line===player.station.line&&Math.abs(t.speed)>3&&t.cars?.[0]&&t.cars[0].group.position.distanceTo(player.pos)<55);
+      if(nearTrain&&now>(player.trackWarnCd||0)){player.trackWarnCd=now+3.5;message('電車が来る！線路からホームへ戻って（「調べる」で戻れる）',2.8);beep(988,.16,'square',.06);setTimeout(()=>beep(988,.16,'square',.055),210);}
+    }
     safe('traffic',()=>updateTraffic(dt));safe('police',()=>updatePolice(dt,now));
     safe('heli',()=>updateHeli(dt,now));safe('peds',()=>updatePeds(dt));
     ambientTick++;const adt=dt*2;
@@ -8069,6 +8126,7 @@ function animate(){
     else if(fps>59&&qualityLevel>(innerWidth<900?1:0)){qualityLevel--;pixelRatioCap=Math.min(pixelRatioMax,pixelRatioCap+.04);renderer.setPixelRatio(pixelRatioCap);
       camera.far=[680,560,460,380][qualityLevel];camera.updateProjectionMatrix();
       sun.castShadow=qualityLevel<2;
+      const sr=qualityLevel>=1?44:58;sun.shadow.camera.left=-sr;sun.shadow.camera.right=sr;sun.shadow.camera.top=sr;sun.shadow.camera.bottom=-sr;sun.shadow.camera.updateProjectionMatrix();
       rainGeo.setDrawRange(0,Math.floor(rainCount*[1,.65,.4,.22][qualityLevel]));}
   }
   cullTimer-=dt;
