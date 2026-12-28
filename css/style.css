@@ -105,3 +105,11 @@ button{touch-action:none;-webkit-user-select:none;user-select:none}
 #message{font-size:15px}
 .round.on{box-shadow:0 0 0 2px rgba(255,210,63,.55),0 6px 18px rgba(0,0,0,.32)}
 @media(max-width:560px){#message{font-size:13.5px}}
+
+#compass{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);width:min(300px,44vw);height:26px;overflow:hidden;border-radius:999px;background:rgba(10,16,24,.42);backdrop-filter:blur(4px);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+#compassStrip{position:absolute;left:50%;top:0;height:100%;width:2160px;will-change:transform}
+#compassStrip span{position:absolute;top:4px;transform:translateX(-50%);font-size:12px;font-weight:900;letter-spacing:.05em}
+#compassStrip i{position:absolute;top:17px;width:2px;height:6px;background:rgba(255,255,255,.75);transform:translateX(-50%)}
+#compassMarker{position:absolute;left:50%;top:1px;transform:translateX(-50%);color:#ffd23f;font-size:11px;text-shadow:0 1px 3px #000}
+#compassNeedle{position:absolute;left:50%;top:0;width:2px;height:8px;background:#fff;transform:translateX(-50%);box-shadow:0 1px 3px #000}
+@media (max-width:700px){#compass{width:min(220px,40vw)}}
