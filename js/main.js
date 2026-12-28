@@ -3,6 +3,17 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const $ = id => document.getElementById(id);
 function tapButton(id,fn){const el=$(id);if(!el)return;el.type='button';let at=0;const go=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();if(n-at<380)return;at=n;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),160);try{fn();}catch(err){console.warn('[tap]',id,err);}};el.addEventListener('pointerdown',go);el.addEventListener('touchstart',go,{passive:false});el.addEventListener('click',go);el.addEventListener('contextmenu',e=>e.preventDefault());}
+// Button inside a scrollable grid: fire only on a tap (press + release
+// without dragging), so swiping to scroll the list does not trigger it.
+function scrollTapButton(el,fn){
+  let sx=0,sy=0,st=0,down=false,at=0,pointerAt=-1e9;
+  const fire=()=>{const n=performance.now();if(n-at<380)return;at=n;try{fn();}catch(err){console.warn('[scrollTap]',err);}};
+  el.addEventListener('pointerdown',e=>{down=true;sx=e.clientX;sy=e.clientY;st=performance.now();});
+  el.addEventListener('pointerup',e=>{pointerAt=performance.now();if(!down)return;down=false;
+    if(Math.hypot(e.clientX-sx,e.clientY-sy)<14&&performance.now()-st<700){e.preventDefault();e.stopPropagation();fire();}});
+  el.addEventListener('pointercancel',()=>{down=false;pointerAt=performance.now();});
+  el.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(performance.now()-pointerAt>700)fire();}); // keyboard / no-pointer fallback
+}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
@@ -3315,7 +3326,7 @@ function fastTravelDistrict(index){
     DISTRICTS.forEach((district,i)=>{
       const b=document.createElement('button');b.type='button';
       b.innerHTML=`${district.name}<small>${district.desc}</small>`;
-      {let at=0;const go=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();if(n-at<380)return;at=n;fastTravelDistrict(i);};b.addEventListener('pointerdown',go);b.addEventListener('touchstart',go,{passive:false});b.addEventListener('click',go);}
+      scrollTapButton(b,()=>fastTravelDistrict(i));
       grid.appendChild(b);
     });
     tapButton('areaClose',()=>toggleAreaPanel(false));
@@ -3329,7 +3340,7 @@ syncLegacyAmmo();refreshWeaponUI();
     WEAPONS.forEach((w,i)=>{
       const b=document.createElement('button');b.type='button';
       b.innerHTML=`${i===9?'0':i===10?'-':i===11?'=':i+1}. ${w.name}<small>${weaponAmmoText(w,player.weaponAmmo[i])}</small>`;
-      {let at=0;const go=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();if(n-at<380)return;at=n;selectWeapon(i);wheel.classList.add('hidden');};b.addEventListener('pointerdown',go);b.addEventListener('touchstart',go,{passive:false});b.addEventListener('click',go);}
+      scrollTapButton(b,()=>{selectWeapon(i);wheel.classList.add('hidden');});
       grid.appendChild(b);
     });
     tapButton('weaponClose',()=>wheel.classList.add('hidden'));
@@ -8010,6 +8021,12 @@ function updateCarCollisions(dt){
 }
 
 let hornCd=8;
+// Animals are not invincible: cats, dogs, pigeons and gulls share one
+// hit/flee/fall/respawn system with invisible raycast proxies.
+// Declared before the birds block below, which registers gulls at load:
+// registering before this const initialized threw a TDZ ReferenceError,
+// aborting module load before animate() (HUD only, black screen).
+const animals=[];
 // Gulls/pigeons circling the bay and rivers; simple two-triangle wings, no textures.
 const birds=[];
 {
@@ -8039,9 +8056,6 @@ function updateBirds(dt,now,day){
     b.wl.rotation.z=flap;b.wr.rotation.z=-flap;
   }
 }
-// Animals are not invincible: cats, dogs, pigeons and gulls share one
-// hit/flee/fall/respawn system with invisible raycast proxies.
-const animals=[];
 function registerAnimal(obj,kind,hp,height,home){
   const proxyMat=new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false});proxyMat.colorWrite=false;
   const proxy=new THREE.Mesh(new THREE.BoxGeometry(height*1.5,height*1.7,height*2.1),proxyMat);
@@ -9166,6 +9180,13 @@ const _errSeen=new Set();
 function safe(name,fn){try{fn();}catch(err){if(!_errSeen.has(name)){_errSeen.add(name);console.warn('[safe]',name,err);}}}
 function animate(){
   requestAnimationFrame(animate);
+  // A stray exception in one subsystem must never leave a black screen:
+  // HUD + render still run for that frame.
+  try{animateFrame();}
+  catch(err){if(!_errSeen.has('frame')){_errSeen.add('frame');console.warn('[safe] frame',err);}
+    safe('hud',()=>updateHUD(0));safe('render',()=>renderer.render(scene,camera));}
+}
+function animateFrame(){
   const dt=Math.min(clock.getDelta(),.05),now=performance.now()/1000;
   if(![player.pos.x,player.pos.y,player.pos.z].every(Number.isFinite)||player.pos.y<-14||(player.insideShop<0&&!player.insideHome&&(Math.abs(player.pos.x)>WORLD+40||Math.abs(player.pos.z)>WORLD+40))){
     player.station=null;player.train=null;player.mode='walk';player.insideShop=-1;player.insideHome=false;
