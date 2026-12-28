@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1d252d">
 <title>なにわオープンワールド</title>
-<link rel="stylesheet" href="css/style.css?v=64">
+<link rel="stylesheet" href="css/style.css?v=65">
 </head>
 <body>
 <div id="game"></div>
@@ -84,7 +84,7 @@
   <div class="menuCard">
     <div class="weaponWheelTitle">メニュー</div>
     <div class="menuHelp">
-      <p>家から出て、大阪市の街を自由に。24区・御堂筋・中央大通り・国道2号/43号・環状高速・近畿外環・なんば駅前・大阪城公園・あいりん地区まで、位置関係は実際の大阪市に合わせています（地図形状はOpenStreetMapを簡略化、© OpenStreetMap contributors / ODbL。航空写真は不使用）。歩く、運転する、電車に乗る、店やモールに入る、短いミッションで稼げます。区ごとに街並みが変わり（キタ・ミナミの繁華街、商店街、住宅街、団地、港の倉庫・コンテナ、城東の緑）、大通り沿いにはコンビニや地元の店・看板が並びます。入れるコンビニは各区方面に10店。天神橋筋・心斎橋筋・千日前などのアーケード商店街もあり、店先には商品ケース・のれん・メニュー看板・店員が並びます。建物は道路・線路・川の上に重ならないよう配置しています。</p>
+      <p>家から出て、大阪市の街を自由に。24区・御堂筋・中央大通り・国道2号/43号・環状高速・近畿外環・なんば駅前・大阪城公園・あいりん地区まで、位置関係は実際の大阪市に合わせています（地図形状はOpenStreetMapを簡略化、© OpenStreetMap contributors / ODbL。航空写真は不使用）。歩く、運転する、電車に乗る、店やモールに入る、短いミッションで稼げます。区ごとに街並みが変わり（キタ・ミナミの繁華街、商店街、住宅街、団地、港の倉庫・コンテナ、城東の緑）、大通り沿いにはコンビニや地元の店・看板が並びます。入れるコンビニは各区方面に10店。本屋・ジム・銭湯・クリニック・学校・オフィス・居酒屋・ホームセンター・ゲームセンターなど、入れる店・施設は全部で43か所（淀川北岸の西淀川・淀川・東淀川にも食堂・ホームセンター・薬局・スーパー）。建物は中心部から外周・淀川北岸まで増やし、区ごとにオフィス街／商店街・簡易宿／倉庫・町工場／団地／緑と住宅など街並みと店の種類が変わる。人は時間帯で出が変わる：朝は駅前・バス停、昼は商店街・中心部、夕方は帰宅・買い物、夜は繁華街・飲食店まわり、深夜は少なめでも中心部・駅前・コンビニまわりにはいる。天神橋筋・心斎橋筋・千日前などのアーケード商店街もあり、店先には商品ケース・のれん・メニュー看板・店員が並びます。建物は道路・線路・川の上に重ならないよう配置しています。</p>
       <span>左スティック：歩く／画面ドラッグ：視点</span>
       <span>運転：右ハンドルの手元ハンドルを回す・左のアクセル（緑）／ブレーキ（赤・バック）・ドリフト・ブースト。「車を降りる」はいつでも押せる</span>
       <span>調べる：家・店・モール・屋台・駅</span>
@@ -130,7 +130,7 @@
   <div class="panel">
     <h1>なにわオープンワールド</h1>
     <button id="startBtn">スタート</button>
-    <div id="versionBadge">v64</div>
+    <div id="versionBadge">v65</div>
   </div>
 </div>
 <div id="end" class="hidden">
@@ -155,7 +155,7 @@
   btn.addEventListener('touchstart',queue,{passive:false});
   btn.addEventListener('click',queue);
   function load(n){
-    import('./js/main.js?v=64'+(n?'&r='+Date.now():'')).catch(function(err){
+    import('./js/main.js?v=65'+(n?'&r='+Date.now():'')).catch(function(err){
       console.warn('[load]',err);
       if(n<1){setTimeout(function(){load(n+1);},800);return;}
       if(!window.__gameReady){window.__loadFailed=true;btn.textContent='再読み込み';}
