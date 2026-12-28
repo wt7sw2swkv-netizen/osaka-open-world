@@ -32,14 +32,14 @@ addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault();},{passive:false});
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x6f9fc4);
 scene.fog=new THREE.Fog(0xaebfca,210,640);
-const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.08,innerWidth<900?700:820);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.08,innerWidth<900?620:820);
 scene.add(camera);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',stencil:false});
 renderer.setSize(innerWidth,innerHeight);
-const pixelRatioMax=Math.min(devicePixelRatio||1,innerWidth<900?1.18:1.5);let pixelRatioCap=pixelRatioMax;let qualityLevel=innerWidth<900?1:0;
+const pixelRatioMax=Math.min(devicePixelRatio||1,innerWidth<900?1.0:1.35);let pixelRatioCap=innerWidth<900?.85:pixelRatioMax;let qualityLevel=innerWidth<900?1:0;
 renderer.setPixelRatio(pixelRatioCap);
 renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true; // refreshed every other frame in animateFrame
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.0;
@@ -47,8 +47,8 @@ $('game').appendChild(renderer.domElement);
 
 const hemi=new THREE.HemisphereLight(0xe6edf0,0x776c5c,1.55); scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff2d5,3.2);
-sun.castShadow=true; sun.shadow.mapSize.set(innerWidth<900?1024:1600,innerWidth<900?1024:1600);
-sun.shadow.camera.left=-58;sun.shadow.camera.right=58;sun.shadow.camera.top=58;sun.shadow.camera.bottom=-58;
+sun.castShadow=true; sun.shadow.mapSize.set(innerWidth<900?768:1400,innerWidth<900?768:1400);
+{const sr=innerWidth<900?44:58;sun.shadow.camera.left=-sr;sun.shadow.camera.right=sr;sun.shadow.camera.top=sr;sun.shadow.camera.bottom=-sr;}
 sun.shadow.camera.near=10;sun.shadow.camera.far=320;sun.shadow.bias=-0.00012;sun.shadow.normalBias=.022;sun.shadow.radius=1.35;
 scene.add(sun,sun.target);
 { // Image-based light for paint/glass/metal reflections (procedural room, no photo assets)
@@ -60,7 +60,7 @@ scene.add(sun,sun.target);
 function canvasTex(w,h,draw,rx=1,ry=1){
   const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
-  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(innerWidth<900?4:8,renderer.capabilities.getMaxAnisotropy());t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
 }
 function noise(ctx,w,h,n,alpha){for(let i=0;i<n;i++){ctx.fillStyle=`rgba(${srand(255)|0},${srand(255)|0},${srand(255)|0},${alpha})`;ctx.fillRect(srand(w),srand(h),srand(1,3),srand(1,3));}}
 const asphaltTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#33373c';x.fillRect(0,0,w,h);noise(x,w,h,5200,.010);noise(x,w,h,2600,.006);
@@ -5563,22 +5563,28 @@ function resolveCollisions(pos,radius,elevated,allowWater=false){
     const exp=expresswayInfo(pos.x,pos.z);
     const nearest=exp.ramp.dist<exp.deckDist?exp.ramp:exp.nearest;
     const dist=Math.min(exp.ramp.dist,exp.deckDist);
-    if(dist>10.6){
-      const pull=(dist-10.6)/dist;
+    if(dist>12.4){
+      const pull=(dist-12.4)/dist;
       pos.x+=(nearest.x-pos.x)*pull;pos.z+=(nearest.z-pos.z)*pull;
     }
     return;
   }
   const onPlatform=typeof player!=='undefined'&&pos===player.pos&&(player.station||player.train);
-  if(!onPlatform)for(const c of colliders){
-    const nx=clamp(pos.x,c.minX,c.maxX),nz=clamp(pos.z,c.minZ,c.maxZ);
+  // Loose collision: boxes are inset so alleys/gaps stay passable, and
+  // anything clearly above street level (jump / platform / low flight)
+  // is not blocked by ground-level walls. Two passes prevent corner traps.
+  if(!onPlatform&&(pos.y??0)<3.2)for(let pass=0;pass<2;pass++)for(const c of colliders){
+    const inset=Math.min(.38,(c.maxX-c.minX)*.18,(c.maxZ-c.minZ)*.18);
+    const minX=c.minX+inset,maxX=c.maxX-inset,minZ=c.minZ+inset,maxZ=c.maxZ-inset;
+    if(pos.x<minX-radius||pos.x>maxX+radius||pos.z<minZ-radius||pos.z>maxZ+radius)continue;
+    const nx=clamp(pos.x,minX,maxX),nz=clamp(pos.z,minZ,maxZ);
     const dx=pos.x-nx,dz=pos.z-nz,d2=dx*dx+dz*dz;
     if(d2<radius*radius){
       if(d2>0.0001){const d=Math.sqrt(d2);pos.x=nx+dx/d*radius;pos.z=nz+dz/d*radius;}
       else{
-        const left=Math.abs(pos.x-c.minX),right=Math.abs(c.maxX-pos.x),top=Math.abs(pos.z-c.minZ),bot=Math.abs(c.maxZ-pos.z);
+        const left=Math.abs(pos.x-minX),right=Math.abs(maxX-pos.x),top=Math.abs(pos.z-minZ),bot=Math.abs(maxZ-pos.z);
         const m=Math.min(left,right,top,bot);
-        if(m===left)pos.x=c.minX-radius;else if(m===right)pos.x=c.maxX+radius;else if(m===top)pos.z=c.minZ-radius;else pos.z=c.maxZ+radius;
+        if(m===left)pos.x=minX-radius;else if(m===right)pos.x=maxX+radius;else if(m===top)pos.z=minZ-radius;else pos.z=maxZ+radius;
       }
     }
   }
@@ -6851,7 +6857,7 @@ holdButton('btnBrake',()=>brake=true,()=>brake=false);
   if(wheelEl){
     const angleOf=e=>{const r=wheelEl.getBoundingClientRect();
       return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2));};
-    const applyWheel=()=>{wheelSteer=clamp(wheelAngle/2.35,-1,1);
+    const applyWheel=()=>{wheelSteer=clamp(-wheelAngle/2.35,-1,1); // left drag (wheelAngle<0) => steer+ => angle+ => screen-left
       wheelEl.style.setProperty('--wheel-rot',(wheelAngle*180/Math.PI)+'deg');};
     wheelEl.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();
       wheelPointer=e.pointerId;wheelLastAngle=angleOf(e);
@@ -6920,7 +6926,7 @@ function updatePlayer(dt,now){
   if(wheelPointer===null&&(wheelAngle!==0)){
     wheelAngle=lerp(wheelAngle,0,1-Math.exp(-7*dt));
     if(Math.abs(wheelAngle)<.002)wheelAngle=0;
-    wheelSteer=clamp(wheelAngle/2.35,-1,1);
+    wheelSteer=clamp(-wheelAngle/2.35,-1,1);
     const wheelEl=$('wheelControl');
     if(wheelEl)wheelEl.style.setProperty('--wheel-rot',(wheelAngle*180/Math.PI)+'deg');
   }
@@ -7057,8 +7063,8 @@ function updatePlayer(dt,now){
     }else{player.pos.y=gy;player.onGround=true;player.elevated=gy>4;}
     if(player.insideShop>=0){
       const shop=shops[player.insideShop],c=shop.interior,b=shop.bounds;
-      player.pos.x=clamp(player.pos.x,c.x-b.hx+.85,c.x+b.hx-.85);
-      player.pos.z=clamp(player.pos.z,c.z-b.hz+.85,c.z+b.hz-.85);
+      player.pos.x=clamp(player.pos.x,c.x-b.hx+.35,c.x+b.hx-.35);
+      player.pos.z=clamp(player.pos.z,c.z-b.hz+.35,c.z+b.hz-.35);
       if(shop.mall&&player.pos.y>2.6){
         const lx=player.pos.x-c.x,lz=player.pos.z-c.z;
         const onEscalator=lx>=6.8&&lx<=20.2&&Math.abs(Math.abs(lz)-2.6)<1.55;
@@ -7073,7 +7079,7 @@ function updatePlayer(dt,now){
           options.sort((a,b2)=>a.d-b2.d);player.pos.x=options[0].x;player.pos.z=options[0].z;
         }
       }else if(shop.landmark){
-        const lx=player.pos.x-c.x,lz=player.pos.z-c.z,r=.45;
+        const lx=player.pos.x-c.x,lz=player.pos.z-c.z,r=.24;
         for(const bl of shop.blockers||[]){
           if(player.pos.y<bl.y0-.6||player.pos.y>=bl.y1)continue;
           if(lx>bl.x1-r&&lx<bl.x2+r&&lz>bl.z1-r&&lz<bl.z2+r){
@@ -7106,7 +7112,7 @@ function updatePlayer(dt,now){
         [8.05,9.0,.2,2.9],                                // shoe storage
       ];
       for(const [minX,maxX,minZ,maxZ] of blockers){
-        const lx=player.pos.x-c.x,lz=player.pos.z-c.z,r=.42;
+        const lx=player.pos.x-c.x,lz=player.pos.z-c.z,r=.24;
         if(lx>minX-r&&lx<maxX+r&&lz>minZ-r&&lz<maxZ+r){
           const pushes=[
             {d:Math.abs(lx-(minX-r)),x:c.x+minX-r,z:player.pos.z},
@@ -7135,13 +7141,13 @@ function updatePlayer(dt,now){
           player.station=null;player.queuedBoard=null;$('btnEnter').textContent='乗る';
         }
       }
-      resolveCollisions(player.pos,.65,player.elevated&&onExpressway(player.pos.x,player.pos.z),true);
+      resolveCollisions(player.pos,.38,player.elevated&&onExpressway(player.pos.x,player.pos.z),true);
       for(const car of cars){
         const d=car.group.position.distanceTo(player.pos);
-        if(d<2.3&&Math.abs(car.group.position.y-player.pos.y)<2){
+        if(d<1.65&&Math.abs(car.group.position.y-player.pos.y)<2){
           const away=player.pos.clone().sub(car.group.position);away.y=0;
           if(away.lengthSq()<.01)away.set(1,0,0);away.normalize();
-          player.pos.addScaledVector(away,(2.3-d));
+          player.pos.addScaledVector(away,(1.65-d));
           if(Math.abs(car.speed)>8&&car.police){car.speed*=.35;message('警察車両が進路をふさいだ',1.4);}
         }
       }
@@ -7197,7 +7203,7 @@ function updatePlayer(dt,now){
     player.bikeSpeed-=player.bikeSpeed*(handbrake?.9:pedal>0?.035:.10)*dt; // coasts easily once rolling
     if(Math.abs(player.bikeSpeed)<.035&&pedal===0)player.bikeSpeed=0;
     player.bikeSpeed=clamp(player.bikeSpeed,-1.4,maxSpeed);
-    const steerTarget=clamp(((steerRight?1:0)-(steerLeft?1:0))+inputX,-1,1);player.bikeSteer=lerp(player.bikeSteer||0,steerTarget,1-Math.exp(-10*dt));const steer=player.bikeSteer;
+    const steerTarget=clamp(((steerLeft?1:0)-(steerRight?1:0))-inputX,-1,1);player.bikeSteer=lerp(player.bikeSteer||0,steerTarget,1-Math.exp(-10*dt));const steer=player.bikeSteer;
     if(Math.abs(player.bikeSpeed)>.25)
       player.bikeAngle+=steer*dt*clamp(Math.abs(player.bikeSpeed)/3.2,.55,1.75)*Math.sign(player.bikeSpeed)*(wet?.88:1);
     player.bikeLean=lerp(player.bikeLean,-steer*clamp(Math.abs(player.bikeSpeed)/9,0,1)*.20+Math.sin(now*2.2)*.008*clamp(Math.abs(player.bikeSpeed)/5,0,1),1-Math.exp(-7*dt));
@@ -7206,7 +7212,7 @@ function updatePlayer(dt,now){
     player.pos.addScaledVector(forward,player.bikeSpeed*dt);
     const gy=groundHeight(player.pos,player.pos.y,false);
     player.pos.y=lerp(player.pos.y,gy,1-Math.pow(.001,dt));player.elevated=gy>4;player.onGround=true;
-    resolveCollisions(player.pos,.55,false);
+    resolveCollisions(player.pos,.40,false);
     if(before.distanceTo(player.pos)<Math.abs(player.bikeSpeed)*dt*.25&&Math.abs(player.bikeSpeed)>5){
       damagePlayer(Math.abs(player.bikeSpeed)*.55,'自転車でぶつかった。');noiseBurst(.18,.2,620);shake=Math.min(1,shake+.35);player.bikeSpeed*=.25;
     }
@@ -7275,7 +7281,7 @@ function updatePlayer(dt,now){
     if(!Number.isFinite(air.speed))air.speed=0;
     if(!Number.isFinite(air.vy))air.vy=0;
     const throttle=clamp((gas||keys.KeyW?1:0)-(brake||keys.KeyS?1:0),-1,1);
-    const steerTarget=clamp(wheelSteer+(steerRight?1:0)-(steerLeft?1:0)+((keys.KeyD?1:0)-(keys.KeyA?1:0)),-1,1);
+    const steerTarget=clamp(wheelSteer+(steerLeft?1:0)-(steerRight?1:0)+((keys.KeyA?1:0)-(keys.KeyD?1:0)),-1,1); // steer+ = left
     air.steerInput=lerp(air.steerInput||0,steerTarget,1-Math.exp(-8*dt));
     const steer=air.steerInput,up=flyUp||keys.Space,down=flyDown||keys.KeyC;
     const baseY=air.kind==='plane'?1.55:1.35;
@@ -7322,7 +7328,7 @@ function updatePlayer(dt,now){
     // Low-altitude building collision; high flight passes over the city.
     if(g.position.y<30){
       const preX=g.position.x,preZ=g.position.z;
-      resolveCollisions(g.position,air.kind==='plane'?4.2:2.6,false,true);
+      resolveCollisions(g.position,air.kind==='plane'?3.0:1.9,false,true);
       const pushed=Math.hypot(g.position.x-preX,g.position.z-preZ);
       if(pushed>.3&&Math.abs(air.speed)>11&&now>(air.crashCd||0)){
         air.crashCd=now+1.2;
@@ -7380,7 +7386,7 @@ function updatePlayer(dt,now){
     const boat=player.boat,g=boat.group;
     if(!Number.isFinite(boat.speed))boat.speed=0;
     const throttle=clamp((gas||keys.KeyW?1:0)-(brake||keys.KeyS?1:0),-1,1);
-    const steerTarget=clamp(wheelSteer+(steerRight?1:0)-(steerLeft?1:0)+((keys.KeyD?1:0)-(keys.KeyA?1:0)),-1,1);
+    const steerTarget=clamp(wheelSteer+(steerLeft?1:0)-(steerRight?1:0)+((keys.KeyA?1:0)-(keys.KeyD?1:0)),-1,1); // steer+ = left
     boat.steerInput=lerp(boat.steerInput||0,steerTarget,1-Math.exp(-7*dt));const steer=boat.steerInput;
     if(throttle>0)boat.speed+=throttle*5.2*(1-Math.max(0,boat.speed)/17)*dt;
     else if(throttle<0)boat.speed+=throttle*(boat.speed>.5?6.5:3.2)*dt;
@@ -7442,7 +7448,7 @@ function updatePlayer(dt,now){
     if(!Number.isFinite(car.speed))car.speed=0;
     if(!Number.isFinite(car.angle))car.angle=car.group.rotation.y||0;
     const throttle=clamp((gas||keys.KeyW?1:0)-(brake||keys.KeyS?1:0),-1,1); // buttons only: stick is for walking
-    const steerTarget=clamp(wheelSteer+(steerRight?1:0)-(steerLeft?1:0)+((keys.KeyD?1:0)-(keys.KeyA?1:0)),-1,1);
+    const steerTarget=clamp(wheelSteer+(steerLeft?1:0)-(steerRight?1:0)+((keys.KeyA?1:0)-(keys.KeyD?1:0)),-1,1); // steer+ = left
     car.steerInput=lerp(car.steerInput||0,steerTarget,1-Math.exp(-11*dt));const steer=car.steerInput;
     const hand=handbrake||keys.Space;
     let boosting=false;
@@ -7472,7 +7478,7 @@ function updatePlayer(dt,now){
     car.group.position.y=lerp(car.group.position.y,gy,1-Math.pow(.001,dt));
     car.elevated=gy>4;
     const before=car.group.position.clone();
-    resolveCollisions(car.group.position,1.55,car.elevated&&onExpressway(car.group.position.x,car.group.position.z));
+    resolveCollisions(car.group.position,1.12,car.elevated&&onExpressway(car.group.position.x,car.group.position.z));
     if(before.distanceTo(car.group.position)>.25&&Math.abs(car.speed)>7){
       const impact=car.group.position.clone();impact.y+=.8;
       damagePlayer(Math.abs(car.speed)*.12,'車が大破した。');
@@ -7839,7 +7845,9 @@ function updatePolice(dt,now){
   }
 }
 
+let pedFrame=0;
 function updatePeds(dt){
+  pedFrame++;
   const nowSec=performance.now()/1000;reportCd=Math.max(0,reportCd-dt);recordCd=Math.max(0,recordCd-dt);
   for(const person of stationPeople){
     if(person.victim?.dead)continue; // updateVictims owns the fallen/gone state
@@ -7853,7 +7861,9 @@ function updatePeds(dt){
         if(!trainNear){person.rig.shoulderL.rotation.set(-.48,.10,-.16);person.rig.elbowL.rotation.set(-1.18,0,-.06);person.rig.wristL.rotation.set(-.25,0,0);}}
     }
   }
+  let pedIndex=0;
   for(const ped of peds){
+    pedIndex++;
     const g=ped.group;
     const distSq=g.position.distanceToSquared(player.pos);
     const lod=distSq<2025?2:distSq<8100?1:0; // detail <45m, medium <90m, silhouette beyond
@@ -7947,7 +7957,9 @@ function updatePeds(dt){
     const pedRun=clamp((speed-2.02)/2.58,0,1);ped.phase+=dt*Math.PI*gaitCadence(speed,pedRun)*(ped.stride||1);
     ped.rig.crouchAmt=lerp(ped.rig.crouchAmt,ped.crouch>0?1:0,1-Math.exp(-8*dt));
     const handsUp=ped.panic>0&&ped.crouch>0?1:0;
-    poseHuman(ped.rig,{
+    // Pose throttling: near people every frame, mid every 3rd, far every 6th.
+    const poseEvery=distSq<2025?1:distSq<8100?3:6;
+    if((pedFrame+pedIndex)%poseEvery===0)poseHuman(ped.rig,{
       phase:ped.phase,speed:clamp(speed/4.85,0,1.10),actualSpeed:speed,moving:clamp(speed/1.25,0,1),run:pedRun,dt,
       crouch:ped.rig.crouchAmt,handsUp,lean:ped.lean||0,accel:ped.accelLean||0,fatigue:ped.flee>0?.35:ped.panic>0?.18:0,lookYaw:(ped.waiting||ped.pause>0)?Math.sin(nowSec*1.7+ped.phase)*.55:(ped.panic>0||(player.mode==='walk'&&distSq<72))?clamp(((Math.atan2(player.pos.x-g.position.x,player.pos.z-g.position.z)-ped.moveAngle+Math.PI*3)%(Math.PI*2))-Math.PI,-.65,.65):0,
       stumble:ped.stumble>0?clamp(ped.stumble,0,1):0,idle:performance.now()/1000,talk:(ped.talkT||0)>0?1:0
@@ -8809,7 +8821,7 @@ function updateEnvironment(dt,now){
   const bot=ENV_C.tmpBot.copy(ENV_C.nightBot).lerp(ENV_C.dayBot,day).lerp(ENV_C.duskBot,dusk*.35);
   skyUniforms.top.value.copy(top);skyUniforms.mid.value.copy(mid);skyUniforms.bot.value.copy(bot);
   scene.background.copy(mid);scene.fog.color.copy(bot).lerp(mid,.55); // warm horizon haze, not a blue wash
-  const rainFog=worldState.rainAmount;scene.fog.near=lerp(120,250,day)*(1-cloud*.30)*(1-rainFog*.38);scene.fog.far=Math.min(lerp(460,780,day)*(1-cloud*.34)*(1-rainFog*.44),[760,650,540,440][qualityLevel]);
+  const rainFog=worldState.rainAmount;scene.fog.near=lerp(120,250,day)*(1-cloud*.30)*(1-rainFog*.38);scene.fog.far=Math.min(lerp(460,780,day)*(1-cloud*.34)*(1-rainFog*.44),[760,600,500,400][qualityLevel]);
   if(skyDome)skyDome.position.copy(camera.position);
   if(cloudGroup)cloudGroup.position.set(player.pos.x,0,player.pos.z);
   if(starField)starField.position.copy(camera.position);
@@ -9175,7 +9187,7 @@ function updateCompass(){
   marker.style.transform=`translateX(calc(-50% + ${px}px))`;
   marker.style.opacity=Math.abs(rel)>2.4?.35:1;
 }
-const clock=new THREE.Clock();let qualityTimer=0,qualityFrames=0,cullTimer=0;
+const clock=new THREE.Clock();let qualityTimer=0,qualityFrames=0,cullTimer=0,stableFrames=0,frameCount=0;
 const _errSeen=new Set();
 function safe(name,fn){try{fn();}catch(err){if(!_errSeen.has(name)){_errSeen.add(name);console.warn('[safe]',name,err);}}}
 function animate(){
@@ -9230,21 +9242,24 @@ function animateFrame(){
     else poseHuman(shops[player.insideShop].clerkRig,{phase:0,speed:0,moving:0,idle:now,aim:.07,talk:(talkSpeaker&&talkSpeaker.rig===shops[player.insideShop].clerkRig&&(talkSpeaker.talkT||0)>0)?1:0,crouch:cv&&cv.crouch>0?.72:0,handsUp:cv&&cv.panic>0?1:0,stumble:cv&&cv.stumble>0?clamp(cv.stumble,0,1):0});}
   qualityTimer+=dt;qualityFrames++;
   if(started&&Math.random()<dt*.2)safe('save',saveProgress);
-  if(qualityTimer>1.1){
+  if(qualityTimer>.6){
     const fps=qualityFrames/qualityTimer;qualityTimer=0;qualityFrames=0;
-    if(fps<52&&qualityLevel<3){qualityLevel++;pixelRatioCap=Math.max(.5,pixelRatioCap-(fps<30?.22:fps<42?.15:.09));renderer.setPixelRatio(pixelRatioCap);
-      camera.far=[820,700,580,470][qualityLevel];camera.updateProjectionMatrix();
-      sun.castShadow=qualityLevel<2;
-      if(qualityLevel>=1){sun.shadow.camera.left=-44;sun.shadow.camera.right=44;sun.shadow.camera.top=44;sun.shadow.camera.bottom=-44;sun.shadow.camera.updateProjectionMatrix();}
-      rainGeo.setDrawRange(0,Math.floor(rainCount*[1,.65,.4,.22][qualityLevel]));}
-    else if(fps>59&&qualityLevel>(innerWidth<900?1:0)){qualityLevel--;pixelRatioCap=Math.min(pixelRatioMax,pixelRatioCap+.04);renderer.setPixelRatio(pixelRatioCap);
-      camera.far=[820,700,580,470][qualityLevel];camera.updateProjectionMatrix();
-      sun.castShadow=qualityLevel<2;
+    const applyQuality=()=>{renderer.setPixelRatio(pixelRatioCap);
+      camera.far=[820,620,520,420][qualityLevel];camera.updateProjectionMatrix();
+      sun.castShadow=qualityLevel<2;renderer.shadowMap.needsUpdate=true;
       const sr=qualityLevel>=1?44:58;sun.shadow.camera.left=-sr;sun.shadow.camera.right=sr;sun.shadow.camera.top=sr;sun.shadow.camera.bottom=-sr;sun.shadow.camera.updateProjectionMatrix();
-      rainGeo.setDrawRange(0,Math.floor(rainCount*[1,.65,.4,.22][qualityLevel]));}
+      rainGeo.setDrawRange(0,Math.floor(rainCount*[1,.6,.35,.18][qualityLevel]));};
+    if(fps<45&&qualityLevel<3){ // drop fast; very slow frames drop two levels
+      qualityLevel=Math.min(3,qualityLevel+(fps<26?2:1));
+      pixelRatioCap=Math.max(.45,pixelRatioCap-(fps<26?.30:fps<36?.20:.12));stableFrames=0;applyQuality();}
+    else if(fps<45&&pixelRatioCap>.45){pixelRatioCap=Math.max(.45,pixelRatioCap-.08);stableFrames=0;applyQuality();}
+    else if(fps>58){stableFrames++;
+      if(stableFrames>=8&&qualityLevel>(innerWidth<900?1:0)){stableFrames=0;qualityLevel--;
+        pixelRatioCap=Math.min(pixelRatioMax,pixelRatioCap+.05);applyQuality();}}
+    else stableFrames=0;
   }
   cullTimer-=dt;
-  if(cullTimer<=0){cullTimer=.8;const cullScale=[1,.72,.50,.36][qualityLevel];
+  if(cullTimer<=0){cullTimer=.5;const cullScale=[1,.62,.42,.30][qualityLevel];
     for(const ped of peds)ped.group.visible=ped.group.position.distanceToSquared(player.pos)<32400*cullScale; // visible <180m, less when quality drops
     for(const cat of cats)cat.g.visible=cat.g.position.distanceToSquared(player.pos)<32400*cullScale;
     for(const pg of pigeons)pg.g.visible=pg.g.position.distanceToSquared(player.pos)<25600||pg.state==='fly';
@@ -9259,7 +9274,9 @@ function animateFrame(){
     }
   }
   if(window.__water)window.__water.material.map.offset.y=(now*.012)%1;
-  safe('hud',()=>updateHUD(dt));safe('compass',()=>updateCompass());
+  frameCount++;
+  if(frameCount%2===0)renderer.shadowMap.needsUpdate=true; // shadows at half rate
+  safe('hud',()=>updateHUD(dt));if(frameCount%3===0)safe('compass',()=>updateCompass());
   safe('render',()=>renderer.render(scene,camera));
 }
 if(!restoreSavedPosition()){
