@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#87b5d6">
 <title>なにわオープンワールド</title>
-<link rel="stylesheet" href="css/style.css?v=38">
+<link rel="stylesheet" href="css/style.css?v=39">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
 </script>
@@ -87,7 +87,8 @@
       <span>家：ベッド回復/セーブ・着替え・駐車スペース</span>
       <span>ランドマーク：北西ツインタワー／東の城公園／中央の川沿い繁華街／南の展望塔／南東の超高層／西のドーム／湾岸の水族館・観覧車</span>
       <span>昼夜：1日=実時間1時間。ボタンで昼/夕方/夜、天候は晴れ/曇り/雨</span>
-      <span>右上マップ：押すと全体マップ（区・ランドマーク・現在地・目的地）</span>
+      <span>右上マップ：押すと全体マップ。ピンチ／＋−ボタンでズーム、ドラッグで移動</span>
+      <span>自転車：左右ボタンで曲がる、「漕ぐ」で進む、「ブレーキ」で止まる、「全力」で加速</span>
       <span>セーブ：位置・向き・所持金・手配度などを自動保存し、次回は前回の場所から開始</span>
       <small>PC: WASD / マウス / V視点 / E調べる / F乗降 / Q殴る / Tab武器 / M区移動 / N全体マップ / T昼夜 / Y天候 / Esc閉じる</small>
     </div>
@@ -100,7 +101,8 @@
   <div class="mapCard">
     <div class="weaponWheelTitle">全体マップ</div>
     <canvas id="fullMap" width="900" height="900"></canvas>
-    <div class="mapLegend">白：現在地　黄：目的地／家　ピンク：ランドマーク　緑：店　水色：モール</div>
+    <div class="mapControls"><button id="mapZoomOut" aria-label="全体マップを縮小">−</button><button id="mapZoomReset">全体</button><button id="mapZoomIn" aria-label="全体マップを拡大">＋</button></div>
+    <div class="mapLegend">ピンチ／＋−：ズーム　ドラッグ：移動<br>白：現在地　黄：目的地／家　ピンク：ランドマーク　緑：店　水色：モール</div>
     <button id="mapClose">閉じる</button>
   </div>
 </div>
@@ -114,6 +116,6 @@
 <div id="end" class="hidden">
   <div class="panel"><h1 id="endTitle">逮捕された</h1><p id="endText"></p><button id="restartBtn">もう一度</button></div>
 </div>
-<script type="module" src="js/main.js?v=38"></script>
+<script type="module" src="js/main.js?v=39"></script>
 </body>
 </html>
