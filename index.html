@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#87b5d6">
 <title>なにわオープンワールド</title>
-<link rel="stylesheet" href="css/style.css?v=41">
+<link rel="stylesheet" href="css/style.css?v=42">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
 </script>
@@ -34,7 +34,7 @@
   </div>
   <div id="compass"><div id="compassStrip"></div><div id="compassMarker">◆</div><div id="compassNeedle"></div></div>
   <div id="policeAlert" class="hidden"><b id="policeAlertTitle">警察接近中</b><span id="policeAlertText">止まりなさい</span><div class="policeMeter"><i id="policeMeterFill"></i></div></div>
-  <div id="message"></div><div id="combo"></div><div id="hitmarker">✕</div>
+  <div id="message"></div><div id="subtitle" aria-live="polite"></div><div id="combo"></div><div id="hitmarker">✕</div>
 </div>
 
 <div id="touch">
@@ -101,6 +101,7 @@
       <span>ランドマーク：北西ツインタワー／東の城公園／中央の川沿い繁華街／南の展望塔／南東の超高層／西のドーム／湾岸の水族館・観覧車</span>
       <span>昼夜：1日=実時間1時間周期で自動で進む。天候は晴れ/曇り/雨</span>
       <span>空港：南西の湾岸「うみべ空港」。飛行機はアクセルで滑走→上昇、ヘリは上昇ボタンで離陸。ハンドルで向き、下降で着陸</span>
+      <span>音：街のざわめき・店内BGMとレジ・車と自転車・悲鳴・鳥や川の音まで合成音で再生。近くの人の会話は声と字幕で聞こえる</span>
       <span>倒れた人：起き上がってこない。しばらく倒れたまま消えて、離れた場所に新しい人が現れる</span>
       <span>車：スポーツ／マッスル／ピックアップ／バン／バス／トラック／タクシー／パトカーなど。ぶつけると煙→炎→爆発</span>
       <span>右上マップ：押すと全体マップ。ピンチ／＋−ボタンでズーム、ドラッグで移動</span>
@@ -132,6 +133,6 @@
 <div id="end" class="hidden">
   <div class="panel"><h1 id="endTitle">逮捕された</h1><p id="endText"></p><button id="restartBtn">もう一度</button></div>
 </div>
-<script type="module" src="js/main.js?v=41"></script>
+<script type="module" src="js/main.js?v=42"></script>
 </body>
 </html>
