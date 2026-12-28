@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
+// v58: tell the inline bootstrap the module graph loaded and world
+// generation is under way, so its watchdog never mistakes a slow
+// iPhone load for a failed one and flips スタート to 再読み込み.
+window.__moduleStarted=true;
+
 const $ = id => document.getElementById(id);
 function tapButton(id,fn){const el=$(id);if(!el)return;el.type='button';let at=0;const go=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();if(n-at<380)return;at=n;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),160);try{fn();}catch(err){console.warn('[tap]',id,err);}};el.addEventListener('pointerdown',go);el.addEventListener('touchstart',go,{passive:false});el.addEventListener('click',go);el.addEventListener('contextmenu',e=>e.preventDefault());}
 // Button inside a scrollable grid: fire only on a tap (press + release
@@ -10232,9 +10237,10 @@ try{syncLegacyAmmo();refreshWeaponUI();}catch(e){console.warn('[init-ui]',e);}
 playerAvatar.position.copy(player.pos);playerAvatar.rotation.set(0,player.faceAngle,0);
 camera.position.set(player.pos.x+Math.sin(player.yaw)*4.6,player.pos.y+2.1,player.pos.z+Math.cos(player.yaw)*4.6);cameraPos.copy(camera.position);
 animate();
-// v57: tell the inline bootstrap in index.html that loading finished.
-// A tap made while the module/world was still loading is queued there
-// and starts the game now instead of being silently lost.
-window.__gameReady=true;
+// v57/v58: tell the inline bootstrap in index.html that loading
+// finished. A tap made while the module/world was still loading is
+// queued there and starts the game now instead of being silently
+// lost. Clear any earlier failure flag so the button is スタート.
+window.__gameReady=true;window.__loadFailed=false;
 {const b=$('startBtn');if(b&&!started)b.textContent='スタート';}
 if(window.__startQueued){window.__startQueued=false;startGame();}
