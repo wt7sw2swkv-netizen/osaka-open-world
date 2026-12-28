@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#87b5d6">
 <title>なにわオープンワールド</title>
-<link rel="stylesheet" href="css/style.css?v=40">
+<link rel="stylesheet" href="css/style.css?v=41">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
 </script>
@@ -41,7 +41,7 @@
   <div id="stick"><div id="knob"></div></div>
   <div id="sideButtons">
     <button id="btnView">視点</button>
-    <button id="btnInteract">調べる</button><button id="btnWeapon">武器</button><button id="btnArea">区移動</button><button id="btnTime">夕方にする</button><button id="btnMenu">メニュー</button><button id="btnCallCar">車を呼ぶ</button>
+    <button id="btnInteract">調べる</button><button id="btnWeapon">武器</button><button id="btnArea">区移動</button><button type="button" id="btnMenu" aria-label="メニューを開く">メニュー</button><button id="btnCallCar">車を呼ぶ</button>
   </div>
   <div id="buttons">
     <button id="btnFire" class="round big">撃つ</button><button id="btnPunch" class="round">殴る</button>
@@ -54,12 +54,22 @@
     <button id="btnLeft" aria-label="左へ曲がる">◀</button>
     <button id="btnRight" aria-label="右へ曲がる">▶</button>
   </div>
+  <div id="wheelControl" aria-label="ハンドルを回して曲がる"><div id="wheelRim"><i class="spoke left"></i><i class="spoke right"></i><i class="spoke down"></i><b></b></div><span>ハンドル</span></div>
   <div id="driveButtons">
-    <button id="btnHorn">クラクション</button>
-    <button id="btnBoost">ブースト</button>
-    <button id="btnHand">ドリフト</button>
-    <button id="btnBrake">ブレーキ</button>
-    <button id="btnGas">アクセル</button>
+    <div id="driveSub">
+      <button id="btnExitVehicle">降りる</button>
+      <button id="btnHorn">クラクション</button>
+      <button id="btnBoost">ブースト</button>
+      <button id="btnHand">ドリフト</button>
+    </div>
+    <div id="flyButtons">
+      <button id="btnFlyDown">下降</button>
+      <button id="btnFlyUp">上昇</button>
+    </div>
+    <div id="pedals">
+      <button id="btnBrake">ブレーキ<small>バック</small></button>
+      <button id="btnGas">アクセル</button>
+    </div>
   </div>
 </div>
 <div id="weaponWheel" class="hidden" aria-label="武器切替">
@@ -78,21 +88,25 @@
     <div class="menuHelp">
       <p>家から出て、大阪型の街を自由に。歩く、運転する、電車に乗る、店やモールに入る、短いミッションで稼げます。</p>
       <span>左スティック：歩く／画面ドラッグ：視点</span>
-      <span>運転：左右・アクセル・ブレーキ・ドリフト・ブースト</span>
+      <span>運転：ハンドルを回す・アクセル・ブレーキ（バック）・ドリフト・ブースト。「降りる」はいつでも押せる</span>
       <span>調べる：家・店・モール・屋台・駅</span>
-      <span>乗る：車を奪う・電車・自転車</span>
-      <span>武器：拳・バット・ナイフ・銃・ロケット・手榴弾など</span>
+      <span>乗る：全ての車を奪う（パトカーも）・電車・自転車・飛行機・ヘリ</span>
+      <span>武器：最初から全12種そろっている（拳・バット・ナイフ・ピストル・SMG・SG・AR・SR・ロケット・手榴弾・火炎瓶・火炎放射器）。弾も無制限</span>
+      <span>区移動：店・家・駅・電車・車・飛行中など、どこにいても使える</span>
       <span>撃つ／殴る：店・電車内でもOK</span>
-      <span>警察：追跡→包囲→警告→逮捕。信号無視・速度超過は注意のみ（星なし）。車を奪う・殴る・撃つ・轢く・警官攻撃で星が増え、視界を切れば下がる</span>
+      <span>警察：目撃者・通報・警察の視界でだけ手配が付く。誰も見ていなければ星なし（銃声など音で気づかれると通報される）。信号無視・速度超過は注意のみ。追跡→包囲→警告→逮捕、視界を切れば下がる</span>
       <span>車を呼ぶ：自分の車を近くの道路へいつでも呼べる</span>
       <span>川・湾：泳いで渡れる（ゆっくり）</span>
       <span>家：ベッド回復/セーブ・着替え・駐車スペース</span>
       <span>ランドマーク：北西ツインタワー／東の城公園／中央の川沿い繁華街／南の展望塔／南東の超高層／西のドーム／湾岸の水族館・観覧車</span>
-      <span>昼夜：1日=実時間1時間。ボタンで昼/夕方/夜、天候は晴れ/曇り/雨</span>
+      <span>昼夜：1日=実時間1時間周期で自動で進む。天候は晴れ/曇り/雨</span>
+      <span>空港：南西の湾岸「うみべ空港」。飛行機はアクセルで滑走→上昇、ヘリは上昇ボタンで離陸。ハンドルで向き、下降で着陸</span>
+      <span>倒れた人：起き上がってこない。しばらく倒れたまま消えて、離れた場所に新しい人が現れる</span>
+      <span>車：スポーツ／マッスル／ピックアップ／バン／バス／トラック／タクシー／パトカーなど。ぶつけると煙→炎→爆発</span>
       <span>右上マップ：押すと全体マップ。ピンチ／＋−ボタンでズーム、ドラッグで移動</span>
       <span>自転車：左右ボタンで曲がる、「漕ぐ」で進む、「ブレーキ」で止まる、「全力」で加速</span>
       <span>セーブ：位置・向き・所持金などを自動保存し、次回は前回の場所から開始（手配度はリセット）</span>
-      <small>PC: WASD / マウス / V視点 / E調べる / F乗降 / Q殴る / Tab武器 / M区移動 / N全体マップ / T昼夜 / Y天候 / Esc閉じる</small>
+      <small>PC: WASD / マウス / V視点 / E調べる / F乗降 / Q殴る / Tab武器 / M区移動 / N全体マップ / Y天候 / Space上昇 / C下降 / Esc閉じる</small>
     </div>
     <button id="menuHomeReset">家に戻る（リセット）</button>
     <button id="menuClose">閉じる</button>
@@ -118,6 +132,6 @@
 <div id="end" class="hidden">
   <div class="panel"><h1 id="endTitle">逮捕された</h1><p id="endText"></p><button id="restartBtn">もう一度</button></div>
 </div>
-<script type="module" src="js/main.js?v=40"></script>
+<script type="module" src="js/main.js?v=41"></script>
 </body>
 </html>
