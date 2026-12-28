@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1d252d">
 <title>なにわオープンワールド</title>
-<link rel="stylesheet" href="css/style.css?v=62">
+<link rel="stylesheet" href="css/style.css?v=64">
 </head>
 <body>
 <div id="game"></div>
@@ -96,7 +96,7 @@
       <span>区移動：大阪市24区へ。店・家・駅・電車・車・飛行中など、どこにいても使える。高速入口は環状・近畿外環・湾岸の各所にある</span>
       <span>撃つ／殴る：店・電車内・バス内でもOK</span>
       <span>警察：目撃者・通報・警察の視界でだけ手配が付く。誰も見ていなければ星なし（銃声など音で気づかれると通報される）。信号無視・速度超過は注意のみ。追跡→包囲→警告→逮捕、視界を切れば下がる</span>
-      <span>車を呼ぶ：自分の車を近くの道路へいつでも呼べる</span>
+      <span>車を呼ぶ：自分のスポーツカー（全車種で一番速い）を近くの道路へいつでも呼べる。家の駐車スペースの車も同じ</span>
       <span>川・湾：泳いで渡れる（ゆっくり）。桟橋のボートは「乗る」で操船、ハンドルで舵、アクセル／ブレーキ（バック）、汽笛、「船を降りる」</span>
       <span>家：ベッド回復/セーブ・着替え・駐車スペース</span>
       <span>ランドマーク：全部中に入れる。黄色いリングの入口で「調べる」。ツインタワー空中庭園／城の天守展示と最上階／どうとん川アーケード／展望塔／そらまち60F展望台／ドーム球場のスタンド観戦／水族館の大水槽と2Fデッキ／観覧車のゴンドラ。エレベーター・階段・カウンター・スタッフと客、施設ごとの音付き</span>
@@ -104,7 +104,7 @@
       <span>空港：南西の湾岸「うみべ空港」。飛行機はアクセルで滑走→上昇、ヘリは上昇ボタンで離陸。ハンドルで向き、下降で着陸</span>
       <span>音：街のざわめき・店内BGMとレジ・車と自転車・悲鳴・鳥や川の音まで合成音で再生。近くの人の会話は声と字幕で聞こえる</span>
       <span>倒れた人：起き上がってこない。しばらく倒れたまま消えて、離れた場所に新しい人が現れる</span>
-      <span>車：スポーツ／マッスル／ピックアップ／バン／バス／トラック／タクシー／パトカーなど。ぶつけると煙→炎→爆発</span>
+      <span>車：スポーツカーが最速で、次いでマッスル／オープン／パトカー／タクシー／セダン。軽・バン・トラック・バス・リムジンは遅め。加速・最高速・ブレーキ・ハンドリングが車種ごとに違う（速度表示に車種名）。ぶつけると煙→炎→爆発</span>
       <span>右上マップ：押すと全体マップ。ピンチ／＋−ボタンでズーム、ドラッグで移動</span>
       <span>ナビ：目的地まで道路に沿った青いルートをミニマップ／全体マップに表示。運転・自転車では「○○m先、右方向です」のようにカーナビ風の音声と字幕で案内し、外れたら再検索する</span>
       <span>自転車：左右ボタンで曲がる、「漕ぐ」で進む、「ブレーキ」で止まる、「全力」で加速、「ベル」は一つだけ、右上の「降りる」はいつでも押せる（走行中は飛び降り）</span>
@@ -130,7 +130,7 @@
   <div class="panel">
     <h1>なにわオープンワールド</h1>
     <button id="startBtn">スタート</button>
-    <div id="versionBadge">v62</div>
+    <div id="versionBadge">v64</div>
   </div>
 </div>
 <div id="end" class="hidden">
@@ -155,7 +155,7 @@
   btn.addEventListener('touchstart',queue,{passive:false});
   btn.addEventListener('click',queue);
   function load(n){
-    import('./js/main.js?v=62'+(n?'&r='+Date.now():'')).catch(function(err){
+    import('./js/main.js?v=64'+(n?'&r='+Date.now():'')).catch(function(err){
       console.warn('[load]',err);
       if(n<1){setTimeout(function(){load(n+1);},800);return;}
       if(!window.__gameReady){window.__loadFailed=true;btn.textContent='再読み込み';}
