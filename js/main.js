@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const $ = id => document.getElementById(id);
-function tapButton(id,fn){const el=$(id);if(!el)return;let at=0;const go=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();if(n-at<650)return;at=n;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),140);fn();};el.addEventListener('pointerdown',go);el.addEventListener('click',go);el.addEventListener('contextmenu',e=>e.preventDefault());}
+function tapButton(id,fn){const el=$(id);if(!el)return;el.type='button';let at=0;const go=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();if(n-at<380)return;at=n;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),160);try{fn();}catch(err){console.warn('[tap]',id,err);}};el.addEventListener('pointerdown',go);el.addEventListener('touchstart',go,{passive:false});el.addEventListener('click',go);el.addEventListener('contextmenu',e=>e.preventDefault());}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
@@ -13,8 +13,8 @@ const schoice=a=>a[Math.floor(srand(a.length))];
 // while leaving in-game pointer drag for looking around fully working.
 for(const type of ['contextmenu','selectstart','dragstart','gesturestart','gesturechange','gestureend'])
   document.addEventListener(type,e=>e.preventDefault(),{passive:false});
-document.addEventListener('touchmove',e=>{if(e.target.closest?.('#menuPanel .menuHelp'))return;e.preventDefault();},{passive:false});
-document.addEventListener('touchstart',e=>{if(e.touches.length>1)e.preventDefault();},{passive:false});
+document.addEventListener('touchmove',e=>{if(e.target.closest?.('#menuPanel .menuHelp,#areaGrid,#weaponGrid'))return;e.preventDefault();},{passive:false});
+document.addEventListener('touchstart',e=>{if(e.touches.length>1&&!e.target.closest?.('button,#sideButtons,#buttons,#stick,#weaponWheel,#areaPanel,#menuPanel,#mapPanel,#minimap'))e.preventDefault();},{passive:false});
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
 addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault();},{passive:false});
 
@@ -1302,7 +1302,7 @@ function updateTrain(train,dt,now){
     if(train.dwell<3&&!train.doorWarned){train.doorWarned=true;if(player.train===train||player.station===train.station){message('ドアが閉まります',1.6);beep(988,.12,'sine',.045);setTimeout(()=>beep(988,.12,'sine',.045),220);showSubtitle('駅放送「ドアが閉まります」',1.9);voiceAt(player.pos,{female:true,pitch:232,dur:1.0,vol:.04,maxDist:30});}}
     train.doorOpen=clamp(train.doorOpen+(train.dwell<3?-dt*1.5:dt*2.6),0,1); // doors open wide, close slowly after warning
     // If the player is on this platform, hold the train a while so boarding is easy (capped).
-    if(typeof player!=='undefined'&&player.station===train.station&&train.dwell<7&&(train.holdForPlayer||0)<16){train.dwell=7;train.holdForPlayer=(train.holdForPlayer||0)+dt;train.doorWarned=false;}
+    if(typeof player!=='undefined'&&player.station===train.station&&train.dwell<9&&(train.holdForPlayer||0)<30){train.dwell=9;train.holdForPlayer=(train.holdForPlayer||0)+dt;train.doorWarned=false;}
     if(train.dwell<=0){
       train.station=null;
       const idx=line.stations.indexOf(train.nextStation);
@@ -1325,9 +1325,10 @@ function updateTrain(train,dt,now){
     if(line.loop)train.s=((train.s%line.total)+line.total)%line.total;
     else train.s=clamp(train.s,0,line.total);
     if(dist<1.6&&train.speed<2.2){
-      train.s=train.nextStation.s;train.speed=0;train.accel=0;train.dwell=16;train.holdForPlayer=0;train.station=train.nextStation;train.doorWarned=false;train.approachAnnounced=false;
-      if(player.train===train||player.station===train.station){
-        message(player.station===train.station?`${line.name} ${train.station.name}駅に到着。ドアが開いたら「乗る」ボタンで乗車`:`${line.name} ${train.station.name}駅に到着`,3.6);
+      train.s=train.nextStation.s;train.speed=0;train.accel=0;train.dwell=20;train.holdForPlayer=0;train.station=train.nextStation;train.doorWarned=false;train.approachAnnounced=false;
+      if(player.queuedBoard===train&&player.station===train.station){player.queuedBoard=null;boardTrain(train);}
+      else if(player.train===train||player.station===train.station){
+        message(player.station===train.station?`${line.name} ${train.station.name}駅に到着。「電車に乗る」ボタンで乗車`:`${line.name} ${train.station.name}駅に到着`,3.6);
         beep(784,.16,'sine',.055);setTimeout(()=>beep(1047,.2,'sine',.05),170);
       }
     }
@@ -1374,7 +1375,7 @@ function updateTrains(dt,now){
     }
   }
 }
-function nearestStationEntrance(maxDist=11){
+function nearestStationEntrance(maxDist=16){
   let best=null,bd=maxDist;
   for(const st of railStations){
     const d=Math.hypot(player.pos.x-st.entrance.x,player.pos.z-st.entrance.z);
@@ -1383,7 +1384,16 @@ function nearestStationEntrance(maxDist=11){
   return best;
 }
 function stoppedTrainAt(station){
-  return trains.find(t=>t.station===station&&t.dwell>0.15)||null;
+  return trains.find(t=>t.station===station&&t.dwell>0)||null;
+}
+function arrivingTrainAt(station,maxDist=55){
+  let best=null,bd=maxDist;
+  for(const train of trains){
+    if(train.line!==station.line||train.nextStation!==station||train.station)continue;
+    const d=trainStationDistance(train);
+    if(d>=-2&&d<bd){bd=d;best=train;}
+  }
+  return best;
 }
 function nextTrainInfo(station){
   let best=null,bd=1e9;
@@ -3058,11 +3068,11 @@ function fastTravelDistrict(index){
     DISTRICTS.forEach((district,i)=>{
       const b=document.createElement('button');b.type='button';
       b.innerHTML=`${district.name}<small>${district.desc}</small>`;
-      {let at=0;const go=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();if(n-at<650)return;at=n;fastTravelDistrict(i);};b.addEventListener('pointerdown',go);b.addEventListener('click',go);}
+      {let at=0;const go=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();if(n-at<380)return;at=n;fastTravelDistrict(i);};b.addEventListener('pointerdown',go);b.addEventListener('touchstart',go,{passive:false});b.addEventListener('click',go);}
       grid.appendChild(b);
     });
     tapButton('areaClose',()=>toggleAreaPanel(false));
-    panel.addEventListener('pointerdown',e=>{if(e.target===panel)toggleAreaPanel(false);});
+    panel.addEventListener('pointerdown',e=>{if(e.target===panel)toggleAreaPanel(false);});panel.addEventListener('touchstart',e=>{if(e.target===panel){e.preventDefault();toggleAreaPanel(false);}},{passive:false});
   }
 }
 syncLegacyAmmo();refreshWeaponUI();
@@ -3073,11 +3083,11 @@ syncLegacyAmmo();refreshWeaponUI();
     WEAPONS.forEach((w,i)=>{
       const b=document.createElement('button');b.type='button';
       b.innerHTML=`${i===9?'0':i===10?'-':i===11?'=':i+1}. ${w.name}<small>${weaponAmmoText(w,player.weaponAmmo[i])}</small>`;
-      {let at=0;const go=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();if(n-at<650)return;at=n;selectWeapon(i);wheel.classList.add('hidden');};b.addEventListener('pointerdown',go);b.addEventListener('click',go);}
+      {let at=0;const go=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();if(n-at<380)return;at=n;selectWeapon(i);wheel.classList.add('hidden');};b.addEventListener('pointerdown',go);b.addEventListener('touchstart',go,{passive:false});b.addEventListener('click',go);}
       grid.appendChild(b);
     });
     tapButton('weaponClose',()=>wheel.classList.add('hidden'));
-    wheel.addEventListener('pointerdown',e=>{if(e.target===wheel)wheel.classList.add('hidden');});
+    wheel.addEventListener('pointerdown',e=>{if(e.target===wheel)wheel.classList.add('hidden');});wheel.addEventListener('touchstart',e=>{if(e.target===wheel){e.preventDefault();wheel.classList.add('hidden');}},{passive:false});
   }
 }
 syncLegacyAmmo();refreshWeaponUI();
@@ -5261,11 +5271,11 @@ function stationLocal(st,pos){
 }
 function groundHeight(pos,currentY,elevated){
   if(typeof player!=='undefined'&&player.station&&pos===player.pos){
-    const st=player.station,{along,across}=stationLocal(st,pos);
-    if(Math.abs(along)<34&&Math.abs(across)<8.6)return st.platformY;
-    const deck=railDeckHeight(pos,Math.abs(currentY-st.platformY)<3.4?st.line.y+.15:currentY);
-    if(deck!==null)return deck;
-    if(Math.abs(along)<60&&Math.abs(across)<5.6)return st.line.y+.15;
+    const st=player.station,{along,across}=stationLocal(st,pos),aa=Math.abs(across),al=Math.abs(along);
+    if(al<=29.5&&aa>=3.2&&aa<=8.9)return st.platformY; // platform strip (both sides)
+    if(aa<=5.0)return st.line.y+.15; // track deck, any distance along the line
+    if(st.line.type==='subway')return st.platformY; // tunnel walls (clamped in update)
+    return 0; // jumped off the elevated platform side/end: fall to the street
   }
   const deck=railDeckHeight(pos,currentY);
   if(deck!==null)return deck;
@@ -5653,16 +5663,18 @@ function enterStation(station){
   player.pos.copy(station.platform);player.pos.y=station.platformY;player.onGround=true;player.vy=0;
   player.yaw=station.angle+Math.PI;player.faceAngle=station.angle;
   const train=stoppedTrainAt(station),info=nextTrainInfo(station);
-  message(train?`${station.line.name} ${station.name}駅ホーム：電車が停車中。ドアが開いたら「乗る」ボタンで乗車（長めに停車）`:
-    `${station.line.name} ${station.name}駅ホーム：次の電車まで約${info?Math.max(5,Math.round(info.dist/11)):40}秒。電車が止まってドアが開いたら「乗る」ボタン`,4.2);
+  $('btnEnter').textContent=train?'電車に乗る':'電車を待つ';
+  message(train?`${station.line.name} ${station.name}駅ホーム：電車が停車中。「電車に乗る」ボタンで乗車（長めに停車）`:
+    `${station.line.name} ${station.name}駅ホーム：次の電車まで約${info?Math.max(5,Math.round(info.dist/9)):40}秒。来たら「電車に乗る」ボタン（先に押すと予約乗車）`,4.2);
   beep(660,.1,'sine',.055);noiseBurst(.06,.045,900);
 }
 function exitStation(){
   const station=player.station;if(!station)return;
-  player.station=null;player.vel.set(0,0,0);player.pos.copy(station.entrance);player.pos.y=0;player.onGround=true;player.elevated=false;
+  player.station=null;player.queuedBoard=null;$('btnEnter').textContent='乗る';player.vel.set(0,0,0);player.pos.copy(station.entrance);player.pos.y=0;player.onGround=true;player.elevated=false;
   message(`${station.name}駅を出た`);beep(330,.08,'sine',.05);
 }
 function boardTrain(train){
+  if(!train)return;train.doorOpen=1;player.queuedBoard=null;
   ensureTrainPassengers(train);
   const fare=240;
   if(player.money>=fare)player.money-=fare;
@@ -5677,7 +5689,7 @@ function boardTrain(train){
 }
 function alightTrain(){
   const train=player.train;if(!train)return;
-  if(!train.station||train.dwell<=0.15){
+  if(!train.station||train.dwell<=0){
     message(`走行中は降りられない。次は ${train.nextStation.name}駅`,2.4);beep(220,.1,'square',.045);return;
   }
   const station=train.station;
@@ -5696,8 +5708,17 @@ function toggleEnter(){
   if(player.mode==='walk'&&player.station){
     const train=stoppedTrainAt(player.station);
     if(train){boardTrain(train);return;}
+    const arriving=arrivingTrainAt(player.station,80);
+    if(arriving){player.queuedBoard=arriving;message('電車が来たら自動で乗るよ（予約乗車）',2.6);beep(784,.1,'sine',.05);return;}
     const info=nextTrainInfo(player.station);
-    message(`電車を待っている。次の電車まで約${info?Math.max(5,Math.round(info.dist/11)):40}秒。止まってドアが開いたら「乗る」`,3);return;
+    message(`電車を待っている。次の電車まで約${info?Math.max(5,Math.round(info.dist/9)):40}秒。近づいたら「電車に乗る」で予約できる`,3);return;
+  }
+  // Stopped train nearby even if not in station mode (tracks / entrance / street):
+  if(player.mode==='walk'&&player.insideShop<0&&!player.insideHome){
+    for(const st of railStations){
+      const t=stoppedTrainAt(st);
+      if(t&&Math.hypot(player.pos.x-st.x,player.pos.z-st.z)<48){player.station=st;boardTrain(t);return;}
+    }
   }
   const stationNear=player.mode==='walk'&&player.insideShop<0&&!player.insideHome?nearestStationEntrance():null;
   if(stationNear){enterStation(stationNear);return;}
@@ -6171,15 +6192,17 @@ function interact(){
   if(player.mode==='walk'&&player.station){
     const station=player.station,train=stoppedTrainAt(station);
     const {along,across}=stationLocal(station,player.pos);
-    const onTrack=Math.abs(across)<4.2||Math.abs(along)>=29;
-    if(train&&!onTrack){boardTrain(train);return;}
-    if(player.pos.distanceTo(station.exitPoint)<6){exitStation();return;}
+    const onTrack=Math.abs(across)<4.6&&Math.abs(along)<40;
+    if(train){boardTrain(train);return;}
     if(onTrack){ // always a way back from the tracks
       player.pos.copy(station.platform);player.pos.y=station.platformY;player.vel.set(0,0,0);player.vy=0;player.onGround=true;
       message(`${station.name}駅ホームに戻った。出口はホーム端の「駅を出る」`,2.6);beep(520,.09,'sine',.05);return;
     }
+    if(player.pos.distanceTo(station.exitPoint)<11||along>20){exitStation();return;}
+    const arriving=arrivingTrainAt(station,80);
+    if(arriving){player.queuedBoard=arriving;message('電車が来たら自動で乗るよ（予約乗車）',2.6);beep(784,.1,'sine',.05);return;}
     const info=nextTrainInfo(station);
-    message(`${station.line.name} ${station.name}駅：次の電車まで約${info?Math.max(5,Math.round(info.dist/16)):30}秒。出口はホーム端`,3);return;
+    message(`${station.line.name} ${station.name}駅：次の電車まで約${info?Math.max(5,Math.round(info.dist/9)):30}秒。出口はホーム端、飛び降りても出られる`,3);return;
   }
   if(player.insideHome){
     const pts=home.points;
@@ -6321,9 +6344,10 @@ function interactLabel(){
   if(player.mode==='train')return player.train.station?'降りる':'次は'+player.train.nextStation.name;
   if(player.mode==='walk'&&player.station){
     const {along,across}=stationLocal(player.station,player.pos);
-    if(Math.abs(across)<4.2||Math.abs(along)>=29)return 'ホームに戻る';
-    if(player.pos.distanceTo(player.station.exitPoint)<6)return '駅を出る';
     if(stoppedTrainAt(player.station))return '電車に乗る';
+    if(Math.abs(across)<4.6&&Math.abs(along)<40)return 'ホームに戻る';
+    if(player.pos.distanceTo(player.station.exitPoint)<11||along>20)return '駅を出る';
+    if(arrivingTrainAt(player.station,80))return player.queuedBoard?'乗車予約中':'電車に乗る';
     return '電車を待つ';
   }
   if(player.insideHome){
@@ -6430,15 +6454,21 @@ addEventListener('pointercancel',()=>{lookPointer=null;firing=false;player.trigg
     const dz=.12,mag=Math.hypot(dx,dy),scaled=mag<dz?0:(mag-dz)/(1-dz);joy.x=mag?dx/mag*scaled:0;joy.y=mag?dy/mag*scaled:0;setKnob(dx*38,dy*38);}
 }
 function holdButton(id,on,off,tap=false){
-  const el=$(id);if(!el)return;
-  let lastPointerAt=0;
-  el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();lastPointerAt=performance.now();try{el.setPointerCapture(e.pointerId);}catch(err){}el.classList.add('on');on();});
-  const end=e=>{e.preventDefault();el.classList.remove('on');off&&off();};
+  const el=$(id);if(!el)return;el.type='button';
+  let lastAt=0,active=false;
+  const start=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();
+    if(tap&&n-lastAt<380)return;lastAt=n;
+    if(e.pointerId!==undefined){try{el.setPointerCapture(e.pointerId);}catch(err){}}
+    el.classList.add('on');if(!active||tap){active=true;try{on();}catch(err){console.warn('[hold]',id,err);}}};
+  const end=e=>{e.preventDefault();e.stopPropagation();el.classList.remove('on');if(active){active=false;off&&off();}};
+  el.addEventListener('pointerdown',start);
+  el.addEventListener('touchstart',start,{passive:false});
   el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+  el.addEventListener('touchend',end,{passive:false});el.addEventListener('touchcancel',end,{passive:false});
   el.addEventListener('contextmenu',e=>e.preventDefault());
-  if(tap){ // click fallback if iOS swallows the pointer event; guard vs double-fire
+  if(tap){ // click fallback if iOS swallows pointer/touch; guard vs double-fire
     el.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();
-      if(performance.now()-lastPointerAt<650)return;lastPointerAt=performance.now();on();off&&off();});
+      if(performance.now()-lastAt<380)return;lastAt=performance.now();try{on();}catch(err){}off&&off();});
   }
 }
 
@@ -6453,15 +6483,15 @@ tapButton('btnArea',()=>{toggleAreaPanel();if(!$('areaPanel').classList.contains
     const now=performance.now();if(now-menuTapAt<450)return;menuTapAt=now;
     toggleMenuPanel();beep(660,.06,'sine',.04);};
   const menuBtn=$('btnMenu');
-  if(menuBtn){menuBtn.addEventListener('pointerdown',openMenu);menuBtn.addEventListener('click',openMenu);}
+  if(menuBtn){menuBtn.type='button';menuBtn.addEventListener('pointerdown',openMenu);menuBtn.addEventListener('touchstart',openMenu,{passive:false});menuBtn.addEventListener('click',openMenu);}
 }
 tapButton('btnCallCar',()=>callOwnCar());
 tapButton('menuClose',()=>toggleMenuPanel(false));
-$('menuPanel')?.addEventListener('pointerdown',e=>{if(e.target===$('menuPanel'))toggleMenuPanel(false);});
+$('menuPanel')?.addEventListener('pointerdown',e=>{if(e.target===$('menuPanel'))toggleMenuPanel(false);});$('menuPanel')?.addEventListener('touchstart',e=>{if(e.target===$('menuPanel')){e.preventDefault();toggleMenuPanel(false);}},{passive:false});
 tapButton('menuHomeReset',()=>{toggleMenuPanel(false);resetToHome();});
 tapButton('minimap',()=>{if(started)toggleMapPanel(true);});
 tapButton('mapClose',()=>toggleMapPanel(false));
-$('mapPanel')?.addEventListener('pointerdown',e=>{if(e.target===$('mapPanel'))toggleMapPanel(false);});
+$('mapPanel')?.addEventListener('pointerdown',e=>{if(e.target===$('mapPanel'))toggleMapPanel(false);});$('mapPanel')?.addEventListener('touchstart',e=>{if(e.target===$('mapPanel')){e.preventDefault();toggleMapPanel(false);}},{passive:false});
 holdButton('btnLeft',()=>steerLeft=true,()=>steerLeft=false);
 holdButton('btnRight',()=>steerRight=true,()=>steerRight=false);
 holdButton('btnBoost',()=>boostHeld=true,()=>boostHeld=false);
@@ -6525,10 +6555,10 @@ function callOwnCar(){
   saveProgress();
 }
 function startGame(){if(started)return;started=true;initAudio();audioCtx?.resume();$('start').style.display='none';message(savedProgress&&savedProgress.pos?'前回の場所からスタート。右上マップで全体マップ、メニューで家リセット':'家からスタート。玄関から外へ、駐車スペースに車。ベッド回復/セーブ、クローゼット着替え',4.2);saveProgress();}
-$('startBtn').addEventListener('pointerdown',e=>{e.preventDefault();startGame();});
+$('startBtn').addEventListener('pointerdown',e=>{e.preventDefault();startGame();});$('startBtn').addEventListener('touchstart',e=>{e.preventDefault();startGame();},{passive:false});
 $('startBtn').addEventListener('click',startGame);
 addEventListener('keydown',e=>{if(!started&&(e.code==='Enter'||e.code==='Space')){e.preventDefault();startGame();}});
-$('restartBtn').addEventListener('pointerdown',e=>{e.preventDefault();if(player.arrested)respawnAfterArrest();else location.reload();});
+{let at=0;const go=e=>{e.preventDefault();const n=performance.now();if(n-at<500)return;at=n;if(player.arrested)respawnAfterArrest();else location.reload();};$('restartBtn').addEventListener('pointerdown',go);$('restartBtn').addEventListener('touchstart',go,{passive:false});$('restartBtn').addEventListener('click',go);}
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(pixelRatioCap);renderer.setSize(innerWidth,innerHeight);});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started)saveProgress();else if(started)audioCtx?.resume();});
 addEventListener('pagehide',()=>{if(started)saveProgress();});
@@ -6673,7 +6703,8 @@ function updatePlayer(dt,now){
     if(swimming&&player.vel.length()>0.6&&Math.random()<dt*7){ripple(player.pos.x,-.34,player.pos.z);puff(new THREE.Vector3(player.pos.x,-.25,player.pos.z),0xd7e8f2,2,1.0);}
     if(player.pos.y>gy+.02||!player.onGround){
       player.vy-=18*dt;player.pos.y+=player.vy*dt;
-      if(player.pos.y<=gy){player.pos.y=gy;player.landDip=clamp(-player.vy/22,0,.32);player.vy=0;player.onGround=true;player.elevated=gy>4;noiseBurst(.07,.06,420);}
+      if(player.pos.y<=gy){const impact=-player.vy;player.pos.y=gy;player.landDip=clamp(impact/22,0,.32);player.vy=0;player.onGround=true;player.elevated=gy>4;noiseBurst(.07,.06,420);
+        if(impact>11&&!swimming){const dmg=clamp((impact-11)*1.1,1,18);damagePlayer(dmg,'高いところから落ちた。');message('着地した（少しダメージ）',1.8);}}
     }else{player.pos.y=gy;player.onGround=true;player.elevated=gy>4;}
     if(player.insideShop>=0){
       const shop=shops[player.insideShop],c=shop.interior,b=shop.bounds;
@@ -6739,12 +6770,20 @@ function updatePlayer(dt,now){
     }else{
       if(player.station){
         const st=player.station,{along,across}=stationLocal(st,player.pos);
-        // Fell off the deck or wandered far along the line: never trap the
-        // player in station mode — hand them back at the entrance.
-        if(player.pos.y<st.platformY-4.5||Math.abs(along)>95||Math.abs(across)>26){
-          player.station=null;player.vel.set(0,0,0);player.vy=0;
-          player.pos.copy(st.entrance);player.pos.y=0;player.onGround=true;player.elevated=false;
-          message(`${st.name}駅の入口に戻った`,2.4);
+        if(st.line.type==='subway'&&Math.abs(along)<=34){
+          // tunnel walls: keep the player inside the station box
+          const lim=8.4;
+          if(Math.abs(across)>lim){const d=(Math.abs(across)-lim)*Math.sign(across);
+            player.pos.x-=st.nx*d;player.pos.z-=st.nz*d;}
+        }else if(player.pos.y<st.platformY-2.5&&(Math.abs(across)>9.2||Math.abs(along)>33)){
+          // Jumped off the platform / deck: leave station mode mid-fall and
+          // land on the street where you jumped (light fall damage).
+          player.station=null;player.queuedBoard=null;$('btnEnter').textContent='乗る';
+          message(`${st.name}駅ホームから飛び降りた`,2.2);
+        }else if(Math.abs(along)>110){
+          // Walked far along the tracks: just leave station mode in place;
+          // the deck still holds you and you can walk back or jump off.
+          player.station=null;player.queuedBoard=null;$('btnEnter').textContent='乗る';
         }
       }
       resolveCollisions(player.pos,.65,player.elevated&&onExpressway(player.pos.x,player.pos.z),true);
@@ -8631,9 +8670,9 @@ function toggleMapPanel(force){
   const endPointer=e=>{pointers.delete(e.pointerId);if(pointers.size<2){pinchDist=0;lastMid=null;}};
   c?.addEventListener('pointerup',endPointer);c?.addEventListener('pointercancel',endPointer);
   c?.addEventListener('wheel',e=>{e.preventDefault();e.stopPropagation();zoomAt(e.deltaY<0?1.18:1/1.18,e.clientX,e.clientY);},{passive:false});
-  $('mapZoomIn')?.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();zoomAt(1.45);});
-  $('mapZoomOut')?.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();zoomAt(1/1.45);});
-  $('mapZoomReset')?.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();fullMapView.zoom=1;fullMapView.cx=0;fullMapView.cz=0;redraw();});
+  {let at=0;const go=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();if(n-at<300)return;at=n;zoomAt(1.45);};$('mapZoomIn')?.addEventListener('pointerdown',go);$('mapZoomIn')?.addEventListener('touchstart',go,{passive:false});$('mapZoomIn')?.addEventListener('click',go);}
+  {let at=0;const go=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();if(n-at<300)return;at=n;zoomAt(1/1.45);};$('mapZoomOut')?.addEventListener('pointerdown',go);$('mapZoomOut')?.addEventListener('touchstart',go,{passive:false});$('mapZoomOut')?.addEventListener('click',go);}
+  {let at=0;const go=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();if(n-at<300)return;at=n;fullMapView.zoom=1;fullMapView.cx=0;fullMapView.cz=0;redraw();};$('mapZoomReset')?.addEventListener('pointerdown',go);$('mapZoomReset')?.addEventListener('touchstart',go,{passive:false});$('mapZoomReset')?.addEventListener('click',go);}
 }
 let hudCd=0,minimapTick=0;
 function updateHUD(dt){
@@ -8651,9 +8690,11 @@ function updateHUD(dt){
   const timeLeft=missionTimeLeft();
   $('objectiveDist').textContent=player.insideHome?'家の中（拠点）':player.insideShop>=0?(shops[player.insideShop].landmark?shops[player.insideShop].name+'の中':shops[player.insideShop].mall?'モールの中':'店の中'):mission.kind==='escape'?(player.wanted?'警察の視界を切ろう':'手配度が付いたら逃げ切ろう'):`目的地まで ${Math.round(player.pos.distanceTo(missionTarget()))}m${mission.needCar&&player.mode!=='drive'?'（車で）':mission.needBike&&player.mode!=='bike'?'（自転車で）':mission.kind==='train'?'（駅入口へ）':''} ${(()=>{const t=missionTarget(),a=Math.atan2(-(t.x-player.pos.x),-(t.z-player.pos.z))-player.yaw;const n=((a+Math.PI*3)%(Math.PI*2))-Math.PI;return ['↑','↗','→','↘','↓','↙','←','↖'][Math.round(n/(Math.PI/4)+8)%8];})()}${timeLeft!==null?` ／ 残り${Math.ceil(timeLeft)}秒`:''}${mission.need?` ／ 進捗 ${missionProgress}/${mission.need}`:''}${mission.kind==='collect'?` ／ ${missionCheckpoint}/${mission.targets.length}`:''}${mission.reward?` ／ 報酬¥${mission.reward.toLocaleString('ja-JP')}`:''}`;
   const interactText=interactLabel();$('btnInteract').textContent=interactText;
-  if(player.mode==='walk'&&player.station)$('btnEnter').textContent=stoppedTrainAt(player.station)?'電車に乗る':'電車を待つ';
+  if(player.mode==='walk'&&player.station){const bt=stoppedTrainAt(player.station),at2=arrivingTrainAt(player.station,80);
+    $('btnEnter').textContent=bt||at2?'電車に乗る':'電車を待つ';
+    $('btnEnter').classList.toggle('actionable',!!bt);}
   else if(player.mode==='walk'&&nearestStationEntrance())$('btnEnter').textContent='駅に入る';
-  else if(player.mode==='walk')$('btnEnter').textContent='乗る';$('btnInteract').classList.toggle('actionable',interactText!=='調べる'&&player.mode==='walk');
+  else if(player.mode==='walk'){$('btnEnter').textContent='乗る';$('btnEnter').classList.remove('actionable');}$('btnInteract').classList.toggle('actionable',interactText!=='調べる'&&player.mode==='walk');
   $('money').textContent='¥'+player.money.toLocaleString('ja-JP');
   $('place').textContent=placeName();
   $('weapon').textContent=player.mode==='boat'?'ボート':player.mode==='bike'?'自転車':player.mode==='drive'?'運転中':player.mode==='fly'&&player.aircraft?player.aircraft.name:currentWeapon().name;
