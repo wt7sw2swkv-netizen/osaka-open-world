@@ -2394,6 +2394,22 @@ const GAIT_KEYS={
 const GAIT_U_WALK=[0,.15,.36,.60,.76,.90,1];
 const GAIT_U_RUN=[0,.09,.20,.34,.56,.80,1];
 function smoothstep(a,b,v){const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);}
+// One punch, four beats: raise the guard, coil/wind up, strike fast with a
+// brief hold at full extension, then recover to the guard before relaxing.
+// The old single sine made the arm snap out and back in ~0.3s with the hit
+// landing before the fist arrived, which read as a weird twitch.
+function punchCurve(age,dur){
+  if(!(age>=0)||!(dur>0)||age>dur)return{guard:0,windup:0,extend:0,phase:1};
+  const p=age/dur;
+  const guard=smoothstep(0,.16,p)*(1-smoothstep(.82,1,p));
+  const windup=p<.30?smoothstep(0,.30,p):1-smoothstep(.30,.50,p);
+  let extend;
+  if(p<.30)extend=0;
+  else if(p<.50){const t=(p-.30)/.20;extend=1-Math.pow(1-t,3);} // fast strike, decelerates into the target
+  else if(p<.60)extend=1; // short hold so the hit reads
+  else extend=1-smoothstep(.60,.94,p); // slower recovery to guard
+  return{guard,windup,extend,phase:p};
+}
 function gaitKey(keys,u,times=GAIT_U_WALK){
   u=((u%1)+1)%1;
   let i=0;while(i<times.length-2&&u>times[i+1])i++;
@@ -2415,7 +2431,20 @@ function poseHuman(rig,o={}){
   const fatigue=clamp(o.fatigue||0,0,1); // low stamina: drooped shoulders/head, smaller arm swing
   const turnStep=clamp(o.turnStep||0,0,1)*(1-moving)*(1-crouch)*(1-fall)*(1-air); // shuffling feet while turning on the spot
   const land=clamp(o.land||0,0,1)*(1-air)*(1-fall)*(1-crouch); // knees/hips absorb a landing instead of a rigid dip
-  const punch=clamp(o.punch||0,0,1),punchSide=o.punchSide||1; // 0..1 jab extension
+  const punchSide=o.punchSide||1;
+  const pc=o.punchPhase!==undefined?punchCurve(o.punchPhase,1)
+    :{guard:clamp(o.punch||0,0,1),windup:0,extend:clamp(o.punch||0,0,1)};
+  if(o.punchGuardFloor)pc.guard=Math.max(pc.guard,clamp(o.punchGuardFloor,0,1));
+  const punch=pc.extend,pGuard=pc.guard*(1-fall)*(1-handsUp),pWind=pc.windup*(1-fall),pExt=pc.extend*(1-fall);
+  // Hit reaction stored on the rig by hitPed/hitVictim/hitOfficer: head and
+  // torso snap away from the blow, arms come up, then it settles. Replaces
+  // the old sinusoidal stumble wobble with flailing arms.
+  let flinch=0,flinchSide=1;
+  if(rig.hitReactAt!==undefined){
+    const age=performance.now()/1000-rig.hitReactAt,dur=rig.hitReactDur||.55;
+    if(age>=0&&age<dur){const t=age/dur;flinch=Math.pow(1-t,1.35)*(rig.hitReactAmt||1);flinchSide=rig.hitReactSide||1;}
+  }
+  flinch*=(1-fall);
   // Blend walk -> run from actual speed (or an explicit smoothed amount).
   // This avoids the old single sine cycle merely getting bigger/faster.
   const runTarget=o.run!==undefined?clamp(o.run,0,1):smoothstep(.58,1.02,speed);
@@ -2439,23 +2468,26 @@ function poseHuman(rig,o={}){
   rig.body.rotation.set(0,0,0);rig.body.position.set(0,0,0);
   rig.hips.position.set(
     weightShift-swing*lerp(.034,.024,runAmt)*moving+turnLean*.10,
-    rig.baseHipY-crouch*.34-land*.15+flightLift+cos2*bobAmp+breath*.35-air*.025,
-    -crouch*.10+runAmt*.030*moving+accelLean*.030*moving
+    rig.baseHipY-crouch*.34-land*.15+flightLift+cos2*bobAmp+breath*.35-air*.025-pGuard*.045-pWind*.02+flinch*.02,
+    -crouch*.10+runAmt*.030*moving+accelLean*.030*moving+pExt*.055-pWind*.030-flinch*.075
   );
-  rig.hips.rotation.set(crouch*.34+forwardLean*.42+land*.20,pelvisYaw,pelvisRoll+weightShift*.7+turnLean*.45);
-  rig.spine.rotation.set(crouch*.42+forwardLean*.38+breath+land*.16,chestYaw*.72,chestRoll+turnLean*.72);
-  rig.chest.rotation.set(crouch*.18+forwardLean*.28+breath*1.4+land*.10+punch*.10,chestYaw-punch*punchSide*.42,chestRoll*.8+turnLean*.55);
+  // Coil away from the target while winding up, rotate the punching shoulder
+  // through on the strike; pelvis leads, chest follows further.
+  const coil=punchSide*(pWind*.17-pExt*.30+pGuard*.05);
+  rig.hips.rotation.set(crouch*.34+forwardLean*.42+land*.20+pExt*.07-flinch*.10,pelvisYaw+coil*.55,pelvisRoll+weightShift*.7+turnLean*.45);
+  rig.spine.rotation.set(crouch*.42+forwardLean*.38+breath+land*.16+pExt*.09-flinch*.14,chestYaw*.72+coil*.78,chestRoll+turnLean*.72);
+  rig.chest.rotation.set(crouch*.18+forwardLean*.28+breath*1.4+land*.10+pExt*.12-pWind*.03-flinch*.17,chestYaw+coil,chestRoll*.8+turnLean*.55+flinch*flinchSide*.10);
   rig.chest.scale.set(1+breath*.55,1,1+breath*.8);
   // Head/neck counter-rotate against pelvis, chest and bob so gaze stays stable.
   rig.neck.rotation.set(
-    -crouch*.38-forwardLean*.72+fatigue*.10+lookPitch*.55-cos2*bobAmp*.55+Math.sin(idle*.9+rig.phaseSeed)*.025*(1-moving),
-    -chestYaw*.72+lookYaw*.62-turnLean*1.15*moving+Math.sin(idle*.53+rig.phaseSeed)*.10*(1-moving),
-    -chestRoll*.85
+    -crouch*.38-forwardLean*.72+fatigue*.10+lookPitch*.55-cos2*bobAmp*.55+Math.sin(idle*.9+rig.phaseSeed)*.025*(1-moving)+pGuard*.10-flinch*.30,
+    -chestYaw*.72+lookYaw*.62-turnLean*1.15*moving+Math.sin(idle*.53+rig.phaseSeed)*.10*(1-moving)-coil*.55+flinch*flinchSide*.34,
+    -chestRoll*.85+flinch*flinchSide*.14
   );
   rig.head.rotation.set(
-    -forwardLean*.18+lookPitch*.30-cos2*bobAmp*.35+Math.sin(phase*2)*.010*moving,
-    -chestYaw*.28+lookYaw*.38-turnLean*.55*moving,
-    -chestRoll*.45+swing*.010*moving
+    -forwardLean*.18+lookPitch*.30-cos2*bobAmp*.35+Math.sin(phase*2)*.010*moving+pGuard*.06-flinch*.22,
+    -chestYaw*.28+lookYaw*.38-turnLean*.55*moving-coil*.30+flinch*flinchSide*.26,
+    -chestRoll*.45+swing*.010*moving+flinch*flinchSide*.10
   );
   const talk=clamp(o.talk||0,0,1);
   if(rig.mouth){const open=talk*(.35+.65*Math.abs(Math.sin(idle*11+rig.phaseSeed*3)));rig.mouth.scale.y=.002+open*.011;rig.mouth.scale.x=.036-open*.006;
@@ -2488,6 +2520,18 @@ function poseHuman(rig,o={}){
     knee.rotation.x=kneeFlex+crouch*1.72+land*.78+fall*(side<0?.38:.16);
     ankle.rotation.x=ankleFlex+crouch*.72-land*.34+fall*(side<0?.55:-.25);
     if(turnStep>0){const lift=Math.sin(idle*9.5+(side<0?0:Math.PI)+rig.phaseSeed);hip.rotation.x-=Math.max(0,lift)*.20*turnStep;knee.rotation.x+=Math.max(0,lift)*.42*turnStep;ankle.rotation.x-=Math.max(0,lift)*.18*turnStep;}
+    if(pGuard>0&&air<=0&&fall<=0){
+      const stance=pGuard*(1-runAmt*.55);
+      // Boxing stance under the gait: lead foot (opposite the punching hand)
+      // steps in and plants, rear leg drives with the heel lifting on the
+      // strike, knees stay soft. Fades with the guard so walking resumes.
+      const lead=side!==punchSide;
+      hip.rotation.x+=stance*(lead?-.30-pExt*.10:.20+pExt*.16);
+      knee.rotation.x+=stance*(lead?.34+pWind*.10:.22+pWind*.12);
+      ankle.rotation.x+=stance*(lead?-.16:.10+pExt*.38);
+      hip.rotation.y+=stance*punchSide*.10;
+    }
+    if(flinch>0&&air<=0){knee.rotation.x+=flinch*.30;hip.rotation.x+=flinch*.12;ankle.rotation.x-=flinch*.14;}
     ankle.rotation.y=side*(.028-runAmt*.012);ankle.rotation.z=side*.006;
     // Foot stays planted with slight outward yaw in stance, toes turn in during swing.
     const stanceYaw=side*lerp(.012,.045,1-smoothstep(0,lerp(.60,.34,runAmt),((u%1)+1)%1));
@@ -2519,8 +2563,26 @@ function poseHuman(rig,o={}){
     }
     if(aim>0&&side>0){sx=lerp(sx,-1.42,aim);sy=lerp(sy,-.06,aim);sz=lerp(sz,-.10,aim);ex=lerp(ex,-.10,aim);}
     if(aim>0&&side<0){sx=lerp(sx,-1.18,aim);sy=lerp(sy,.10,aim);sz=lerp(sz,.30,aim);ex=lerp(ex,-.72,aim);}
-    if(punch>0&&side===punchSide){sx=lerp(sx,-1.52,punch);sy=lerp(sy,side*-.10,punch);sz=lerp(sz,side*.02,punch);ex=lerp(ex,-.04,punch);}
-    else if(punch>0){sx=lerp(sx,-.72,punch);sy=lerp(sy,side*.16,punch);sz=lerp(sz,side*.28,punch);ex=lerp(ex,-1.65,punch);}
+    if(pGuard>0){
+      // Both hands up to the chin first (guard), so the punch starts from a
+      // stance instead of teleporting out of the walk swing.
+      sx=lerp(sx,-.82,pGuard);sy=lerp(sy,-side*.20,pGuard);sz=lerp(sz,side*.20,pGuard);ex=lerp(ex,-1.98,pGuard);
+      if(side===punchSide){
+        // Windup: fist pulls back toward the cheek/shoulder, elbow cocked.
+        const w=pWind*(1-pExt);
+        sx=lerp(sx,-.55,w);sy=lerp(sy,-side*.05,w);sz=lerp(sz,side*.34,w);ex=lerp(ex,-2.22,w);
+        // Strike: shoulder rolls forward, arm extends to the centre line,
+        // elbow nearly straight but not locked, fist pronates (wrist below).
+        sx=lerp(sx,-1.50,pExt);sy=lerp(sy,-side*.30,pExt);sz=lerp(sz,side*.03,pExt);ex=lerp(ex,-.07,pExt);
+      }else{
+        // Guard hand tucks tighter to the chin while the other hand strikes.
+        sx=lerp(sx,-.92,pExt);sy=lerp(sy,-side*.30,pExt);sz=lerp(sz,side*.14,pExt);ex=lerp(ex,-2.12,pExt);
+      }
+    }
+    if(flinch>0){
+      // Hands fly up to protect the face as the head snaps back.
+      sx=lerp(sx,-1.05,flinch);sy=lerp(sy,-side*.16,flinch);sz=lerp(sz,side*.30,flinch);ex=lerp(ex,-1.85,flinch);
+    }
     if(air>0){
       sx=lerp(sx,side<0?-1.85:-.55,air);sz=lerp(sz,side*.72,air);ex=lerp(ex,-.45,air);
     }
@@ -2528,21 +2590,23 @@ function poseHuman(rig,o={}){
       sx=lerp(sx,side<0?-2.35:.55,fall);sz=lerp(sz,side*1.05,fall);ex=lerp(ex,side<0?-.25:-.85,fall);
     }
     shoulder.rotation.set(sx,sy,sz);
-    if(rig['shoulderBaseY'+key]!==undefined)shoulder.position.y=rig['shoulderBaseY'+key]-fatigue*.020*(1-handsUp)-Math.max(0,swing*side)*lerp(.010,.022,runAmt)*moving;
+    if(rig['shoulderBaseY'+key]!==undefined)shoulder.position.y=rig['shoulderBaseY'+key]-fatigue*.020*(1-handsUp)-Math.max(0,swing*side)*lerp(.010,.022,runAmt)*moving+pGuard*.018;
+    shoulder.position.z=(side===punchSide?pExt*.075-pWind*.030:0)-flinch*.02; // shoulder protracts into the punch
     elbow.rotation.set(ex,side*runAmt*.08,side*(.025+runAmt*.045));
-    wrist.rotation.set(lerp(-.08,-.28,runAmt)+Math.sin(armPhase)*.07*moving-handsUp*.35-aim*.25,0,side*.04);
+    wrist.rotation.set(lerp(-.08,-.28,runAmt)+Math.sin(armPhase)*.07*moving-handsUp*.35-aim*.25-(side===punchSide?pExt*.30:0),0,side*.04+(side===punchSide?pExt*side*.55:0));
     // Relaxed fingers walking, loose fist running, grip only when aiming.
     const hand=rig['hand'+key];
     if(hand&&hand.fingers){
-      const curl=punch>.08?1.65:(aim>.35||rig.gripRight)&&side>0?1.55:lerp(.20,.92,runAmt)*moving+.14*(1-moving);
+      const curl=pGuard>.08||flinch>.08?1.65:(aim>.35||rig.gripRight)&&side>0?1.55:lerp(.20,.92,runAmt)*moving+.14*(1-moving);
       hand.fingers.forEach((finger,i)=>{finger.rotation.x=curl+i*.035;});
       if(hand.thumb)hand.thumb.rotation.x=(aim>.35||rig.gripRight)&&side>0?.75:lerp(.28,.62,runAmt);
     }
   }
-  if(stumble>0){
-    const wob=Math.sin(stumble*10+rig.phaseSeed)*stumble;
-    rig.body.rotation.z+=wob*.13;rig.spine.rotation.x+=Math.abs(wob)*.16;
-    rig.shoulderL.rotation.z+=.55*stumble;rig.shoulderR.rotation.z-=.55*stumble;
+  if(stumble>0&&flinch<=0){
+    // Generic stagger (car bump etc.): a short lean-and-recover, no arm flail.
+    const wob=Math.sin(clamp(stumble,0,1)*Math.PI);
+    rig.body.rotation.z+=wob*.07;rig.spine.rotation.x+=wob*.10;
+    rig.shoulderL.rotation.z+=.22*wob;rig.shoulderR.rotation.z-=.22*wob;
   }
   if(fall>0){
     const e=1-Math.pow(1-fall,3),bounce=Math.sin(Math.min(1,fall)*Math.PI)*.035*(1-fall);
@@ -2649,7 +2713,7 @@ const player={
   pos:new THREE.Vector3(0,0,34),yaw:0,pitch:-.08,vy:0,onGround:true,elevated:false,
   health:100,armor:35,wanted:0,money:3000,mode:'walk',car:null,ammo:12,reloading:0,lastCrime:-99,busted:0,dead:false,
   view:'third',faceAngle:Math.PI,moveAmount:0,runAmount:0,stepSide:1,insideShop:-1,escapeTimer:0,seenByPolice:false,vel:new THREE.Vector3(),landDip:0,stamina:100,
-  train:null,station:null,aircraft:null,boat:null,trainOffset:0,trainLateral:0,turnLean:0,prevFaceAngle:Math.PI,bike:null,bikeSpeed:0,bikeAngle:0,bikePhase:0,bikeLean:0,punchT:0,punchSide:1,punchCd:0,combo:0,comboTimer:0,carjack:null,boost:100,weaponIndex:3,weaponAmmo:WEAPONS.map(w=>({mag:w.mag||0,reserve:w.reserve??0})),reloadingWeapon:-1,triggerLatched:false,swingT:0,policeStage:'none',policeWarned:false,policeWarnCd:0,resistCd:0,resistTimer:0,arrested:false,arrestFine:0,insideHome:false,shopFloor:0,outfitIndex:0
+  train:null,station:null,aircraft:null,boat:null,trainOffset:0,trainLateral:0,turnLean:0,prevFaceAngle:Math.PI,bike:null,bikeSpeed:0,bikeAngle:0,bikePhase:0,bikeLean:0,punchT:0,punchSide:1,punchCd:0,punchAge:9,punchDur:.46,punchGuardFloor:0,punchStepX:0,punchStepZ:0,punchStepDist:0,combo:0,comboTimer:0,carjack:null,boost:100,weaponIndex:3,weaponAmmo:WEAPONS.map(w=>({mag:w.mag||0,reserve:w.reserve??0})),reloadingWeapon:-1,triggerLatched:false,swingT:0,policeStage:'none',policeWarned:false,policeWarnCd:0,resistCd:0,resistTimer:0,arrested:false,arrestFine:0,insideHome:false,shopFloor:0,outfitIndex:0
 };
 let started=false,lastShot=0,recoil=0,recoilPitch=0,recoilYaw=0,bob=0,shake=0,stepPhase=0,cameraPos=new THREE.Vector3(0,4,46),lookVel={x:0,y:0},firing=false;
 const keys={};let joy={x:0,y:0,active:false};let gas=false,brake=false,runHeld=false,handbrake=false,steerLeft=false,steerRight=false,boostHeld=false,flyUp=false,flyDown=false;
@@ -2990,9 +3054,24 @@ function updateWeaponVisibility(){
   const inHand=(player.mode==='walk'||player.mode==='train')&&started&&!player.dead;
   gunModels.forEach((model,i)=>model.visible=i===player.weaponIndex&&w.id!=='fist');
   if(playerRig.weaponModels)playerRig.weaponModels.forEach((model,i)=>model.visible=i===player.weaponIndex&&w.id!=='fist');
-  gun.visible=inHand&&player.view==='first'&&w.id!=='fist'&&(player.punchT<.25||melee);
-  fist.visible=inHand&&player.view==='first'&&(w.id==='fist'||player.punchT>=.05);
-  if(playerRig.handGun)playerRig.handGun.visible=inHand&&player.view!=='first'&&w.id!=='fist'&&(firing||player.reloading>0||player.runAmount<.45||melee)&&player.punchT<.25;
+  const punching=player.punchAge<player.punchDur;
+  gun.visible=inHand&&player.view==='first'&&w.id!=='fist'&&(!punching||melee);
+  fist.visible=inHand&&player.view==='first'&&(w.id==='fist'||punching);
+  if(playerRig.handGun)playerRig.handGun.visible=inHand&&player.view!=='first'&&w.id!=='fist'&&(firing||player.reloading>0||player.runAmount<.45||melee)&&!punching;
+}
+function poseFirstPersonFist(){
+  // Guard at the lower corner, pull back on the windup, thrust to the centre
+  // of the screen at full extension, then recover along the same path.
+  const pc=punchCurve(player.punchAge,player.punchDur),side=player.punchSide;
+  const gx=side*.27,gy=-.29,gz=-.44;
+  const wx=side*.33,wy=-.24,wz=-.35;
+  const ex=side*.06,ey=-.17,ez=-.80;
+  const w=pc.windup*(1-pc.extend);
+  fist.position.set(
+    lerp(lerp(gx,wx,w),ex,pc.extend),
+    lerp(lerp(gy,wy,w),ey,pc.extend),
+    lerp(lerp(gz,wz,w),ez,pc.extend));
+  fist.rotation.set(-.2-pc.extend*.25,side*-.15*(1-pc.extend),side*pc.extend*.7);
 }
 function refreshWeaponUI(){
   const w=currentWeapon();
@@ -5421,8 +5500,15 @@ function hitPed(ped,amount,cause='gun',fromPos=player.pos){
   if(!ped||ped.dead)return false;
   if(cause==='gun')amount*=1.75; // a solid gun hit drops a person
   ped.hp=(ped.hp??100)-amount;ped.stumble=1.15;ped.panic=3.2;
+  ped.rig.hitReactAt=performance.now()/1000;ped.rig.hitReactDur=cause==='punch'||cause==='blade'?.62:.5;
+  ped.rig.hitReactAmt=cause==='blast'?1.15:cause==='punch'||cause==='blade'?1:.8;
+  ped.rig.hitReactSide=Math.random()<.5?-1:1;
   const away=ped.group.position.clone().sub(fromPos);away.y=0;
-  if(away.lengthSq()>.01){away.normalize();ped.group.position.addScaledVector(away,cause==='blast'?1.45:cause==='punch'||cause==='blade'?.9:.38);
+  if(away.lengthSq()>.01){away.normalize();
+    // Stagger back under knockback velocity (decays in updatePeds) instead
+    // of teleporting ~1m in one frame.
+    const kb=cause==='blast'?5.2:cause==='punch'?2.9:cause==='blade'?2.3:1.5;
+    ped.kbX=(ped.kbX||0)+away.x*kb;ped.kbZ=(ped.kbZ||0)+away.z*kb;
     ped.fleeAngle=Math.atan2(away.x,away.z)+rand(-.4,.4);ped.angle=ped.fleeAngle;ped.flee=3.6;}
   puff(ped.group.position.clone().add(new THREE.Vector3(0,1.15,0)),0x9e2a2a,cause==='punch'?5:16,2.6);if(cause==='punch'||cause==='blade')gaspAt(ped.group.position,!!ped.rig.female);else screamAt(ped.group.position,!!ped.rig.female,1);
   noiseBurst(.12,.2,cause==='punch'?520:900);
@@ -5437,6 +5523,9 @@ function hitVictim(v,amount,cause='gun',fromPos=player.pos){
   if(!v||v.dead)return false;
   if(cause==='gun')amount*=1.75; // a solid gun hit drops a person
   v.hp-=amount;v.stumble=1.2;v.panic=3.4;v.crouch=.8;
+  v.rig.hitReactAt=performance.now()/1000;v.rig.hitReactDur=cause==='punch'||cause==='blade'?.62:.5;
+  v.rig.hitReactAmt=cause==='blast'?1.15:cause==='punch'||cause==='blade'?1:.8;
+  v.rig.hitReactSide=Math.random()<.5?-1:1;
   const wp=victimWorldPos(v);
   puff(wp.clone().add(new THREE.Vector3(0,1.15,0)),0x9e2a2a,cause==='punch'?5:14,2.4);if(cause==='punch'||cause==='blade')gaspAt(wp,!!v.rig.female);else screamAt(wp,!!v.rig.female,1);
   noiseBurst(.12,.2,cause==='punch'?520:900);
@@ -5834,20 +5923,25 @@ function meleeAttack(weapon){
   const now=performance.now()/1000;
   if(now<(player.punchCd||0))return;
   player.punchCd=now+weapon.rate;player.punchSide*=-1;player.punchT=1;player.swingT=1;
-  noiseBurst(.07,.10,weapon.sound[1]);beep(weapon.sound[0],.08,'square',.04,-50);
+  // Animation beats (see punchCurve): guard+windup, strike, hold, recover.
+  // The hit lands at full extension, not on the button press.
+  player.punchGuardFloor=punchCurve(player.punchAge,player.punchDur).guard; // combo: guard stays up
+  player.punchAge=0;
+  player.punchDur=weapon.id==='bat'?.62:weapon.id==='knife'?.42:.46;
+  const impactMs=(weapon.id==='bat'?.30:weapon.id==='knife'?.20:.22)*1000;
+  // Whoosh as the strike launches, after the windup.
+  setTimeout(()=>{if(started&&!player.dead){noiseBurst(.09,.09,weapon.sound[1]);beep(weapon.sound[0],.07,'square',.03,-50);}},impactMs*.55);
   const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
-  if(player.mode==='walk'){player.vel.addScaledVector(f,weapon.id==='bat'?1.15:1.65);player.faceAngle=Math.atan2(f.x,f.z);}
   const cause=weapon.type==='blade'?'blade':'punch';
-  let best=null,bd=weapon.range+.45;
+  let best=null,bd=weapon.range+.45,bestPos=null;
   const consider=(pos,fn)=>{
     const to=pos.clone().sub(player.pos);to.y=0;const d=to.length();
-    if(d<bd&&d>.01&&to.normalize().dot(f)>.24){bd=d;best=fn;}
+    if(d<bd&&d>.01&&to.normalize().dot(f)>.24){bd=d;best=fn;bestPos=pos.clone();}
   };
   for(const ped of peds)if(!ped.dead)consider(ped.group.position,()=>{
     const point=ped.group.position.clone().add(new THREE.Vector3(0,1.22,0));
     spawnImpact({point,face:{normal:f.clone().multiplyScalar(-1)},object:{userData:{ped},matrixWorld:new THREE.Matrix4()}},weapon,weapon.type==='blade'?1.15:.72);
     hitPed(ped,weapon.damage,cause);noteMissionEvent('fight');
-    ped.group.position.addScaledVector(f,.38*weapon.knock);
   });
   for(const v of victims)if(!v.dead)consider(victimWorldPos(v),()=>{
     const point=victimWorldPos(v).add(new THREE.Vector3(0,1.22,0));
@@ -5869,17 +5963,35 @@ function meleeAttack(weapon){
     spawnImpact({point,face:{normal:f.clone().multiplyScalar(-1)},object:{userData:{kind:'car',car,decalParent:car.bodyGroup},matrixWorld:new THREE.Matrix4()}},weapon,1.05);
     damageCar(car,weapon.damage*.62,point,cause);crimeWanted('property',1,2,9,point,{sound:26,label:'車を壊すところ',excludeCar:car});noteMissionEvent('fight');
   });
-  if(best){setTimeout(()=>{if(started&&!player.dead)best();},78);shake=Math.min(1,shake+.13*weapon.knock);return;}
-  // Swing at a wall / shop / train side: still leave a visible mark.
+  // Face the target (soft lock) and step in with the strike instead of an
+  // instant velocity lunge. The step is applied during the strike window
+  // in updatePlayer, so feet and fist arrive together.
+  if(player.mode==='walk'){
+    const aimPos=bestPos||player.pos.clone().addScaledVector(f,3);
+    const targetFace=Math.atan2(aimPos.x-player.pos.x,aimPos.z-player.pos.z);
+    let diff=targetFace-player.faceAngle;
+    while(diff>Math.PI)diff-=Math.PI*2;while(diff<-Math.PI)diff+=Math.PI*2;
+    player.faceAngle+=clamp(diff,-.85,.85)*.8;
+    const stepDir=new THREE.Vector3(Math.sin(player.faceAngle),0,Math.cos(player.faceAngle));
+    player.punchStepX=stepDir.x;player.punchStepZ=stepDir.z;
+    player.punchStepDist=player.onGround?(best?(bd>1.35?.36:.14):.20):0;
+    if(weapon.id==='bat')player.punchStepDist*=.7;
+  }else player.punchStepDist=0;
+  if(best){setTimeout(()=>{if(started&&!player.dead){best();shake=Math.min(1,shake+.13*weapon.knock);}},impactMs);return;}
+  // Swing at a wall / shop / train side: still leave a visible mark, when
+  // the fist/weapon actually arrives.
   const origin=player.pos.clone().add(new THREE.Vector3(0,1.35,0));
   raycaster.set(origin,aimDirection(0));raycaster.far=weapon.range+.7;
   const hits=raycaster.intersectObjects(shootables,false).filter(validHit);
   if(hits.length){
     const hit=hits[0],u=hit.object.userData;
-    spawnImpact(hit,weapon,.82);
-    if(u.kind==='train')damageTrain(u.train,weapon.damage,hit.point);
-    if(u.kind==='glass'||u.kind==='carGlass')crimeWanted('property',1,2,9,hit.point,{sound:30,label:'ガラスを割るところ'});
-    noiseBurst(.09,.14,760);shake=Math.min(1,shake+.08);
+    setTimeout(()=>{
+      if(!started||player.dead)return;
+      spawnImpact(hit,weapon,.82);
+      if(u.kind==='train')damageTrain(u.train,weapon.damage,hit.point);
+      if(u.kind==='glass'||u.kind==='carGlass')crimeWanted('property',1,2,9,hit.point,{sound:30,label:'ガラスを割るところ'});
+      noiseBurst(.09,.14,760);shake=Math.min(1,shake+.08);
+    },impactMs);
   }
 }
 function punch(){
@@ -6072,8 +6184,13 @@ function hitOfficer(officer,amount,cause='gun',fromPos=player.pos){
   if(!officer||officer.dead)return false;
   if(cause==='gun')amount*=1.75; // a solid gun hit drops a person
   officer.hp-=amount;officer.stumble=1.15;officer.warnPose=1;
+  officer.rig.hitReactAt=performance.now()/1000;officer.rig.hitReactDur=cause==='punch'||cause==='blade'?.58:.5;
+  officer.rig.hitReactAmt=cause==='blast'?1.1:cause==='punch'||cause==='blade'?.92:.75;
+  officer.rig.hitReactSide=Math.random()<.5?-1:1;
   const away=officer.group.position.clone().sub(fromPos);away.y=0;
-  if(away.lengthSq()>.01){away.normalize();officer.group.position.addScaledVector(away,cause==='blast'?1.5:cause==='punch'||cause==='blade'?.85:.35);}
+  if(away.lengthSq()>.01){away.normalize();
+    const kb=cause==='blast'?4.8:cause==='punch'?2.5:cause==='blade'?2.0:1.3;
+    officer.kbX=(officer.kbX||0)+away.x*kb;officer.kbZ=(officer.kbZ||0)+away.z*kb;}
   puff(officer.group.position.clone().add(new THREE.Vector3(0,1.18,0)),0x9e2a2a,cause==='punch'?5:12,2.0);
   noiseBurst(.12,.2,cause==='punch'?520:900);
   player.resistCd=performance.now()/1000+6;player.busted=Math.max(0,player.busted-.5);
@@ -6609,6 +6726,7 @@ function updatePlayer(dt,now){
     if(wheelEl)wheelEl.style.setProperty('--wheel-rot',(wheelAngle*180/Math.PI)+'deg');
   }
   player.punchT=Math.max(0,(player.punchT||0)-dt*3.4);player.swingT=Math.max(0,(player.swingT||0)-dt*3.0);if(!firing)player.triggerLatched=false;
+  player.punchAge=(player.punchAge??9)+dt;
   if(player.combo>0){player.comboTimer-=dt;if(player.comboTimer<=0){player.combo=0;const el=$('combo');if(el)el.style.opacity=0;}}
   if(player.carjack){updateCarjack(dt,now);return;}
   if(player.reloading>0){player.reloading-=dt;if(player.reloading<=0)finishReload();}
@@ -6643,9 +6761,9 @@ function updatePlayer(dt,now){
     playerAvatar.visible=player.view!=='first';
     playerAvatar.position.copy(player.pos);
     playerAvatar.rotation.set(0,player.faceAngle,Math.sin(now*1.7+train.sway)*.008*clamp(train.speed/16,0,1));
-    poseHuman(playerRig,{phase:bob,speed:player.moveAmount,actualSpeed:localSpeed*moving,moving:clamp(player.moveAmount*2.2,0,1),run:player.runAmount,dt,aim:firing?1:.08,idle:now,punch:Math.sin(clamp(player.punchT,0,1)*Math.PI),punchSide:player.punchSide});
+    poseHuman(playerRig,{phase:bob,speed:player.moveAmount,actualSpeed:localSpeed*moving,moving:clamp(player.moveAmount*2.2,0,1),run:player.runAmount,dt,aim:firing?1:.08,idle:now,punchPhase:player.punchAge/player.punchDur,punchSide:player.punchSide,punchGuardFloor:player.punchGuardFloor*(1-clamp(player.punchAge/player.punchDur,0,1))});
     updateWeaponVisibility();
-    if(fist.visible){const k=Math.sin(clamp(player.punchT,0,1)*Math.PI);fist.position.set(player.punchSide*.30,-.30,-.48-k*.34);fist.rotation.set(-.2,player.punchSide*-.15,0);}
+    if(fist.visible)poseFirstPersonFist();
     if(player.view==='first'){
       camera.position.set(player.pos.x,player.pos.y+1.62+Math.cos(bob*2)*.014*player.moveAmount,player.pos.z);
       cameraPos.copy(camera.position);
@@ -6696,6 +6814,16 @@ function updatePlayer(dt,now){
     const accelNow=clamp(((player.vel.x-prevVelX)*faceDirX+(player.vel.z-prevVelZ)*faceDirZ)/Math.max(dt,.001)/5.5,-1,1);
     player.accelLean=lerp(player.accelLean||0,player.vel.length()>.25?accelNow:0,1-Math.exp(-6*dt));
     if(player.vel.lengthSq()<.002&&moving<.05)player.vel.set(0,0,0);
+    // Punch step-in: body weight travels forward with the strike beat
+    // (phase .30-.50), then plants. Distance was set in meleeAttack.
+    if(player.punchStepDist>0&&player.punchAge<player.punchDur){
+      const ph=player.punchAge/player.punchDur;
+      if(ph>=.30&&ph<.52){
+        const stepSpeed=player.punchStepDist/(player.punchDur*.22);
+        player.pos.x+=player.punchStepX*stepSpeed*dt;
+        player.pos.z+=player.punchStepZ*stepSpeed*dt;
+      }
+    }
     player.moveAmount=clamp(player.vel.length()/5.35,0,1);
     const targetRun=clamp((player.vel.length()-2.55)/2.55,0,1);
     player.runAmount=lerp(player.runAmount,targetRun,1-Math.exp(-4.6*dt));
@@ -6840,10 +6968,10 @@ function updatePlayer(dt,now){
       phase:bob,speed:clamp(player.vel.length()/5.35,0,1.12),actualSpeed:player.vel.length(),moving:clamp(player.vel.length()/1.35,0,1),
       run:player.runAmount,dt,aim:firing?1:(player.reloading>0?.42:lerp(.20,.045,player.runAmount)),handsUp:(!firing&&player.wanted>0&&player.busted>.10&&player.vel.length()<1.75)?clamp(player.busted*1.6,0,1):0,idle:now,lean:0,
       turn:player.turnLean,accel:player.accelLean||0,fatigue:clamp((38-player.stamina)/38,0,1),lookYaw:firing?0:lookYaw,lookPitch:firing?0:clamp(-player.pitch*.55,-.4,.4),
-      air:player.onGround?0:clamp(Math.abs(player.pos.y-(player.insideShop>=0?shopFloorY(shops[player.insideShop],player.pos,player.pos.y):player.insideHome?home.interior.y:groundHeight(player.pos,player.pos.y,player.elevated)))/2.2,0,1),turnStep:player.turnStepAmt||0,land:clamp(player.landDip*3.4,0,1),punch:Math.sin(clamp(player.punchT,0,1)*Math.PI),punchSide:player.punchSide
+      air:player.onGround?0:clamp(Math.abs(player.pos.y-(player.insideShop>=0?shopFloorY(shops[player.insideShop],player.pos,player.pos.y):player.insideHome?home.interior.y:groundHeight(player.pos,player.pos.y,player.elevated)))/2.2,0,1),turnStep:player.turnStepAmt||0,land:clamp(player.landDip*3.4,0,1),punchPhase:player.punchAge/player.punchDur,punchSide:player.punchSide,punchGuardFloor:player.punchGuardFloor*(1-clamp(player.punchAge/player.punchDur,0,1))
     });
     updateWeaponVisibility();
-    if(fist.visible){const k=Math.sin(clamp(player.punchT,0,1)*Math.PI);fist.position.set(player.punchSide*.30,-.30,-.48-k*.34);fist.rotation.set(-.2,player.punchSide*-.15,0);}
+    if(fist.visible)poseFirstPersonFist();
     if(player.view==='first'){
       camera.position.set(player.pos.x,player.pos.y+1.68+Math.cos(bob*2)*lerp(.007,.020,player.runAmount)*clamp(player.vel.length()/2.0,0,1),player.pos.z);
       cameraPos.copy(camera.position);
@@ -7217,10 +7345,19 @@ function updatePlayer(dt,now){
   camera.rotation.x=player.pitch+recoil*.035+recoilPitch+rand(-shake,shake)*.02;
   camera.rotation.z=rand(-shake,shake)*.012+(player.mode==='bike'?player.bikeLean*.35:0)+(player.mode==='walk'&&player.view==='first'?Math.sin(bob)*lerp(.004,.011,player.runAmount)*clamp(player.vel.length()/2.4,0,1):0);
   {const wp=currentWeapon(),pose=wp.pose||[.34,-.34,-.72],rot=wp.rot||[0,-.04,0];
-   const swing=Math.sin(clamp(player.swingT||0,0,1)*Math.PI),meleePose=wp.type==='melee'||wp.type==='blade';
+   const meleePose=wp.type==='melee'||wp.type==='blade';
+   const pc=meleePose?punchCurve(player.punchAge,player.punchDur):{guard:0,windup:0,extend:0};
    const reloadDip=player.reloading>0?Math.sin(clamp(player.reloading,0,1)*Math.PI)*.13:0;
-   gun.position.set(pose[0]+(meleePose?swing*.10*player.punchSide:0),pose[1]+Math.sin(bob*.7)*.009-reloadDip+(meleePose?swing*.12:0),pose[2]+recoil*.09-(meleePose?swing*.34:0));
-   gun.rotation.set(rot[0]+recoil*.16+(meleePose?-swing*.85:reloadDip*1.4),rot[1]+(meleePose?swing*.35*player.punchSide:0),rot[2]+(meleePose?-swing*.45:0));}
+   // Windup lifts/pulls the weapon back; the strike drives it forward and
+   // across; recovery returns along the same arc (no sine snap).
+   gun.position.set(
+     pose[0]+pc.windup*.10*player.punchSide-pc.extend*.16*player.punchSide,
+     pose[1]+Math.sin(bob*.7)*.009-reloadDip+pc.windup*.13-pc.extend*.05,
+     pose[2]+recoil*.09+pc.windup*.12-pc.extend*.36);
+   gun.rotation.set(
+     rot[0]+recoil*.16-pc.windup*.55-pc.extend*.95+(meleePose?0:reloadDip*1.4),
+     rot[1]+pc.windup*.30*player.punchSide-pc.extend*.38*player.punchSide,
+     rot[2]+pc.windup*.35-pc.extend*.55);}
   player.health=clamp(player.health+dt*.45,0,100);
   if(player.wanted>0){
     if(player.seenByPolice)player.escapeTimer=0;
@@ -7408,6 +7545,8 @@ function updatePolice(dt,now){
     }
     if(officer.stumble>0)targetSpeed*=.25;
     officer.speed=lerp(officer.speed,targetSpeed,1-Math.exp(-5.2*dt));
+    g.position.x+=(officer.kbX||0)*dt;g.position.z+=(officer.kbZ||0)*dt;
+    const okbDecay=Math.exp(-6.5*dt);officer.kbX=(officer.kbX||0)*okbDecay;officer.kbZ=(officer.kbZ||0)*okbDecay;
     if(slotDist>.05&&officer.speed>.03){
       const dir=toSlot.normalize();
       g.position.addScaledVector(dir,officer.speed*dt);
@@ -7431,7 +7570,7 @@ function updatePolice(dt,now){
       moving:clamp(officer.speed/1.3,0,1),run:runAmt,dt,idle:now+officer.phase,aim:warn*.28,
       stumble:officer.stumble>0?clamp(officer.stumble,0,1):0,
       lookYaw:clamp(((Math.atan2(toPlayer.x,toPlayer.z)-officer.angle+Math.PI*3)%(Math.PI*2))-Math.PI,-.55,.55)});
-    if(warn>0&&officer.speed<1.2){
+    if(warn>0&&officer.speed<1.2&&officer.stumble<=0){
       // One palm-out warning gesture while the other hand stays low.
       officer.rig.shoulderR.rotation.set(-1.28,0,.18);
       officer.rig.elbowR.rotation.set(-.12,0,.05);
@@ -7580,7 +7719,13 @@ function updatePeds(dt){
     if(speed===0&&ped.currentSpeed<.04)ped.currentSpeed=0;
     speed=ped.currentSpeed;
     ped.moveAngle=angleLerp(ped.moveAngle??angle,angle,1-Math.exp(-(ped.flee>0?7:3.6)*dt));
-    g.position.x+=Math.sin(ped.moveAngle)*speed*dt;g.position.z+=Math.cos(ped.moveAngle)*speed*dt;
+    // Just punched: stagger in place for a beat, then flee. Knockback
+    // velocity carries the body back smoothly and decays.
+    const reactAge=ped.rig.hitReactAt!==undefined?performance.now()/1000-ped.rig.hitReactAt:9;
+    const stagger=reactAge<.38?clamp(reactAge/.38,0,1):1;
+    g.position.x+=Math.sin(ped.moveAngle)*speed*stagger*dt+(ped.kbX||0)*dt;
+    g.position.z+=Math.cos(ped.moveAngle)*speed*stagger*dt+(ped.kbZ||0)*dt;
+    const kbDecay=Math.exp(-6.5*dt);ped.kbX=(ped.kbX||0)*kbDecay;ped.kbZ=(ped.kbZ||0)*kbDecay;
     // Gentle separation so pedestrians do not walk through each other/player.
     if(distSq<625){
       for(const other of peds){
