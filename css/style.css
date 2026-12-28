@@ -340,3 +340,8 @@ body.driving #objective,body.flying #objective{max-width:min(300px,48vw)}
 #weaponWheel,#areaPanel{z-index:38}
 #mapPanel{z-index:39}
 #message,#combo,#policeAlert{pointer-events:none}
+
+/* v42 conversation subtitle */
+#subtitle{position:absolute;left:50%;bottom:17%;transform:translateX(-50%);max-width:min(92vw,620px);padding:7px 14px;border-radius:10px;background:rgba(0,0,0,.62);color:#fff;font-size:15px;font-weight:700;line-height:1.4;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;text-shadow:0 1px 3px #000}
+@media(max-width:560px){#subtitle{bottom:21%;font-size:13.5px}}
+@media(max-height:500px){#subtitle{bottom:12%;font-size:13px}}
