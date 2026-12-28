@@ -2031,8 +2031,18 @@ const missionDefs=[
   {kind:'delivery',title:'淀川北岸の商店街へ配達する',target:new THREE.Vector3(270,0,-405),reward:8600},
   {kind:'collect',title:'湾岸と運河の配達バッグを集める',targets:[new THREE.Vector3(-360,0,-180),new THREE.Vector3(360,0,-180),new THREE.Vector3(180,0,270)],reward:10100},
   {kind:'photo',title:'夕日の湾が見える場所で立つ',target:new THREE.Vector3(-398,0,90),reward:6600,hold:3},
+  {kind:'delivery',title:'城公園方面へ荷物を届ける',target:new THREE.Vector3(-270,0,-180),reward:7400},
+  {kind:'collect',title:'湾岸・駅・商店街の配達バッグを集める',targets:[new THREE.Vector3(-360,0,0),new THREE.Vector3(118,0,24),new THREE.Vector3(-90,0,90)],reward:10400},
+  {kind:'race',title:'大和川沿いを東へ急げ（車で）',target:new THREE.Vector3(360,0,360),reward:14600,needCar:true,timeLimit:92},
 ];
 let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWanted=false;
+// Persist cash / mission progress / condition on this device only.
+function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({money:player.money,missionIndex,health:player.health,armor:player.armor}));}catch(e){}}
+try{const saved=JSON.parse(localStorage.getItem('naniwa-open-world-v1')||'null');
+  if(saved){if(Number.isFinite(saved.money))player.money=clamp(saved.money,0,9999999);
+    if(Number.isFinite(saved.missionIndex))missionIndex=Math.max(0,Math.floor(saved.missionIndex));
+    if(Number.isFinite(saved.health)&&saved.health>0)player.health=clamp(saved.health,1,100);
+    if(Number.isFinite(saved.armor))player.armor=clamp(saved.armor,0,100);}}catch(e){}
 function currentMission(){return missionDefs[missionIndex%missionDefs.length];}
 function missionTarget(){const m=currentMission();return m.targets?m.targets[Math.min(missionCheckpoint,m.targets.length-1)]:m.target;}
 function missionTimeLeft(){const m=currentMission();return m.timeLimit?Math.max(0,m.timeLimit-missionTimer):null;}
@@ -2041,7 +2051,7 @@ function completeMission(){
   const m=currentMission();
   if(m.reward){player.money+=m.reward;message(`ミッション完了 ¥${m.reward.toLocaleString('ja-JP')}`,3);beep(880,.16,'sine',.09);setTimeout(()=>beep(1320,.2,'sine',.08),130);}
   else message('次の目的地へ',2);
-  missionIndex++;resetMissionState();
+  missionIndex++;resetMissionState();saveProgress();
 }
 function failMission(reason){message(reason,3);beep(220,.25,'sawtooth',.07,-80);resetMissionState();}
 function updateMission(dt){
@@ -2863,6 +2873,16 @@ function updatePeds(dt){
       angle=ped.axis==='z'?(ped.dir>0?0:Math.PI):(ped.dir>0?Math.PI/2:-Math.PI/2);
       ped.angle=angle;
     }
+    // Wait at the kerb while cross traffic has green, looking left/right.
+    ped.waiting=false;
+    if(ped.flee<=0&&ped.panic<=0&&ped.crouch<=0&&distSq<40000){
+      const phase=signalPhase(nowSec);
+      const crossAxis=ped.axis==='z'?'ew':'ns';
+      const coord=ped.axis==='z'?g.position.z:g.position.x;
+      let nearestRoad=1e9,roadDiff=0;for(const r of ROADS){const d=r-coord;if(Math.abs(d)<nearestRoad){nearestRoad=Math.abs(d);roadDiff=d;}}
+      const headingToRoad=roadDiff*ped.dir>0;
+      if(nearestRoad>11.5&&nearestRoad<16.5&&phase[crossAxis]!=='red'&&headingToRoad){speed=0;ped.waiting=true;}
+    }
     const prevPedSpeed=ped.currentSpeed||0;
     const accelRate=speed>prevPedSpeed?(ped.flee>0?4.6:2.4):6.5;
     ped.currentSpeed=lerp(prevPedSpeed,speed,1-Math.exp(-accelRate*dt));
@@ -2891,7 +2911,7 @@ function updatePeds(dt){
     const handsUp=ped.panic>0&&ped.crouch>0?1:0;
     poseHuman(ped.rig,{
       phase:ped.phase,speed:clamp(speed/4.85,0,1.10),actualSpeed:speed,moving:clamp(speed/1.25,0,1),run:pedRun,dt,
-      crouch:ped.rig.crouchAmt,handsUp,lean:ped.lean||0,accel:ped.accelLean||0,fatigue:ped.flee>0?.35:ped.panic>0?.18:0,lookYaw:(ped.panic>0||(player.mode==='walk'&&distSq<72))?clamp(((Math.atan2(player.pos.x-g.position.x,player.pos.z-g.position.z)-ped.moveAngle+Math.PI*3)%(Math.PI*2))-Math.PI,-.65,.65):0,
+      crouch:ped.rig.crouchAmt,handsUp,lean:ped.lean||0,accel:ped.accelLean||0,fatigue:ped.flee>0?.35:ped.panic>0?.18:0,lookYaw:ped.waiting?Math.sin(nowSec*1.7+ped.phase)*.55:(ped.panic>0||(player.mode==='walk'&&distSq<72))?clamp(((Math.atan2(player.pos.x-g.position.x,player.pos.z-g.position.z)-ped.moveAngle+Math.PI*3)%(Math.PI*2))-Math.PI,-.65,.65):0,
       stumble:ped.stumble>0?clamp(ped.stumble,0,1):0,idle:performance.now()/1000
     });
     if(ped.phone){
@@ -2941,6 +2961,34 @@ function updateCarCollisions(dt){
 }
 
 let hornCd=8;
+// Gulls/pigeons circling the bay and rivers; simple two-triangle wings, no textures.
+const birds=[];
+{
+  const birdMat=new THREE.MeshBasicMaterial({color:0xf2f4f2,side:THREE.DoubleSide});
+  const wingGeo=new THREE.BufferGeometry();
+  wingGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array([0,0,.28, 1.15,0,-.18, 0,0,-.30]),3));
+  wingGeo.computeVertexNormals();
+  const centers=[[-405,42,-120],[-398,52,150],[40,46,-382],[-160,40,398],[292,44,-40]];
+  for(let i=0;i<22;i++){
+    const g=new THREE.Group();
+    const wl=new THREE.Mesh(wingGeo,birdMat),wr=new THREE.Mesh(wingGeo,birdMat);
+    wr.scale.x=-1;g.add(wl,wr);scene.add(g);
+    const c=centers[i%centers.length];
+    birds.push({g,wl,wr,cx:c[0]+rand(-25,25),cy:c[1]+rand(-7,9),cz:c[2]+rand(-25,25),r:rand(24,68),a:rand(Math.PI*2),speed:rand(.10,.22)*(Math.random()<.5?1:-1),flap:rand(7,10),phase:rand(10)});
+  }
+}
+function updateBirds(dt,now,day){
+  const visible=day>.28&&worldState.rainAmount<.45;
+  for(const b of birds){
+    b.g.visible=visible;if(!visible)continue;
+    b.a+=dt*b.speed;
+    const x=b.cx+Math.cos(b.a)*b.r,z=b.cz+Math.sin(b.a)*b.r;
+    b.g.position.set(x,b.cy+Math.sin(now*.7+b.phase)*2.2,z);
+    b.g.rotation.y=Math.atan2(-Math.sin(b.a)*Math.sign(b.speed),Math.cos(b.a)*Math.sign(b.speed))+Math.PI/2;
+    const flap=Math.sin(now*b.flap+b.phase)*.62;
+    b.wl.rotation.z=flap;b.wr.rotation.z=-flap;
+  }
+}
 function updateEnvironment(dt,now){
   worldState.hour=(worldState.hour+dt/45)%24;
   worldState.weatherTimer-=dt;
@@ -2973,6 +3021,7 @@ function updateEnvironment(dt,now){
   starMat.opacity=clamp(.75-day,0,.8)*(1-cloud*.85);
   if(window.__cloudMat)window.__cloudMat.opacity=lerp(.88,.45,cloud);
   if(window.__puddleMat)window.__puddleMat.opacity=worldState.rainAmount*.44;
+  updateBirds(dt,now,day);
   const night=clamp(1-day*1.35,0,1);
   headlight.intensity=started?night*(player.mode==='drive'?260:55):0;
   if(player.mode==='drive'&&player.car){const c=player.car.group.position,f=new THREE.Vector3(Math.sin(player.car.angle),0,Math.cos(player.car.angle));
@@ -3172,6 +3221,7 @@ function animate(){
   ferris.rotation.z+=dt*.12;updateSignals(dt,now);updateEnvironment(dt,now);updateShopDoors(dt,now);
   if(player.insideShop>=0&&shops[player.insideShop].clerkRig)poseHuman(shops[player.insideShop].clerkRig,{phase:0,speed:0,moving:0,idle:now,aim:.07});
   qualityTimer+=dt;qualityFrames++;
+  if(started&&Math.random()<dt*.2)saveProgress();
   if(qualityTimer>2.0){
     const fps=qualityFrames/qualityTimer;qualityTimer=0;qualityFrames=0;
     if(fps<46&&pixelRatioCap>1){pixelRatioCap=Math.max(1,pixelRatioCap-.12);renderer.setPixelRatio(pixelRatioCap);rainGeo.setDrawRange(0,Math.floor(rainCount*clamp(pixelRatioCap/1.35,.55,1)));}
