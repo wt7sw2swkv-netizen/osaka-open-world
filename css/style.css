@@ -120,3 +120,9 @@ button{touch-action:none;-webkit-user-select:none;user-select:none}
 /* v27: horn button in the driving cluster */
 #driveButtons #btnHorn{width:64px;height:88px;align-self:flex-end;font-size:13px}
 @media(max-width:560px){#driveButtons #btnHorn{width:56px}}
+
+/* v29: bicycle controls reuse the round cluster (bell / sprint / dismount) */
+body.cycling #btnFire,body.cycling #btnJump,body.cycling #btnReload{display:none}
+body.cycling #btnRun{width:72px;height:72px;font-size:15px}
+body.cycling.first #crosshair{display:none}
+@media(max-width:560px){body.cycling #btnRun{width:68px;height:68px}}
