@@ -126,3 +126,6 @@ body.cycling #btnFire,body.cycling #btnJump,body.cycling #btnReload{display:none
 body.cycling #btnRun{width:72px;height:72px;font-size:15px}
 body.cycling.first #crosshair{display:none}
 @media(max-width:560px){body.cycling #btnRun{width:68px;height:68px}}
+
+/* v31: actionable interact button stands out without covering the view */
+#sideButtons button.actionable{background:rgba(255,210,63,.88);color:#151515;border-color:rgba(255,255,255,.9);box-shadow:0 6px 18px rgba(0,0,0,.32)}
