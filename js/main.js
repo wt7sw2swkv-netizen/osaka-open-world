@@ -12,7 +12,7 @@ const schoice=a=>a[Math.floor(srand(a.length))];
 // while leaving in-game pointer drag for looking around fully working.
 for(const type of ['contextmenu','selectstart','dragstart','gesturestart','gesturechange','gestureend'])
   document.addEventListener(type,e=>e.preventDefault(),{passive:false});
-document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(e.target.closest?.('#menuPanel .menuHelp'))return;e.preventDefault();},{passive:false});
 document.addEventListener('touchstart',e=>{if(e.touches.length>1)e.preventDefault();},{passive:false});
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
 addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault();},{passive:false});
@@ -48,7 +48,7 @@ scene.add(sun,sun.target);
 function canvasTex(w,h,draw,rx=1,ry=1){
   const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
-  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
 }
 function noise(ctx,w,h,n,alpha){for(let i=0;i<n;i++){ctx.fillStyle=`rgba(${srand(255)|0},${srand(255)|0},${srand(255)|0},${alpha})`;ctx.fillRect(srand(w),srand(h),srand(1,3),srand(1,3));}}
 const asphaltTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#303439';x.fillRect(0,0,w,h);noise(x,w,h,340,.0022);
@@ -105,9 +105,9 @@ function buildingFaceMat(index,width,height){
   const mat=base.clone();mat.map=tex;mat.bumpMap=tex;mat.emissiveMap=tex;mat.bumpScale=.003;
   buildingFaceCache.set(key,mat);buildingMats.push(mat);return mat;
 }
-const roadMat=new THREE.MeshStandardMaterial({map:asphaltTex,bumpMap:asphaltTex,bumpScale:.0007,roughness:.985,metalness:.002,envMapIntensity:.13,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+const roadMat=new THREE.MeshStandardMaterial({map:asphaltTex,bumpMap:asphaltTex,bumpScale:.00035,roughness:.985,metalness:.002,envMapIntensity:.13,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
 const segmentAsphaltTex=asphaltTex.clone();segmentAsphaltTex.repeat.set(10,2);segmentAsphaltTex.needsUpdate=true;
-const segmentRoadMat=new THREE.MeshStandardMaterial({map:segmentAsphaltTex,bumpMap:segmentAsphaltTex,bumpScale:.0007,roughness:.985,metalness:.002,envMapIntensity:.13,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+const segmentRoadMat=new THREE.MeshStandardMaterial({map:segmentAsphaltTex,bumpMap:segmentAsphaltTex,bumpScale:.00035,roughness:.985,metalness:.002,envMapIntensity:.13,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
 const groundMat=new THREE.MeshStandardMaterial({map:groundTex,bumpMap:groundTex,bumpScale:.003,roughness:.995,envMapIntensity:.08});
 const segmentRoadMats=[segmentRoadMat],segmentRoadCache=new Map();
 function segmentRoadMaterial(len,width){
@@ -1946,12 +1946,12 @@ const GAIT_KEYS={
   // Angles are anatomical: hip flexion forward, knee flexion backward,
   // ankle positive = plantar-flexion (toe down / push-off). Amplitudes are
   // matched to the actual travel speed below so the planted foot does not skate.
-  hipWalk:[.47,.34,.04,-.35,-.10,.34],
-  hipRun:[.64,.47,.05,-.50,-.08,.52],
-  kneeWalk:[.06,.18,.10,.38,.78,.18],
-  kneeRun:[.34,.52,.38,.58,1.28,.34],
-  ankleWalk:[-.12,-.02,.08,.42,.02,-.14],
-  ankleRun:[-.08,.16,.24,.52,.04,-.10]
+  hipWalk:[.42,.30,.02,-.30,-.08,.30],
+  hipRun:[.56,.42,.03,-.42,-.06,.46],
+  kneeWalk:[.05,.15,.08,.32,.66,.15],
+  kneeRun:[.28,.44,.30,.50,1.08,.28],
+  ankleWalk:[-.10,-.02,.06,.36,.02,-.12],
+  ankleRun:[-.06,.12,.20,.44,.03,-.08]
 };
 // Walk stance lasts ~60% of the cycle; running stance only ~34%, followed by
 // flight. Sharing one timing made the planted foot drag/skate while running.
@@ -1967,7 +1967,7 @@ function gaitKey(keys,u,times=GAIT_U_WALK){
 }
 function gaitCadence(speed,runAmt=0){
   // Steps/sec from speed: ~0.84m steps walking, ~1.62m steps running.
-  const walk=clamp(1.62+speed*.16,1.62,1.94),run=clamp(2.48+speed*.082,2.48,2.96);
+  const walk=clamp(1.66+speed*.14,1.66,1.92),run=clamp(2.40+speed*.09,2.40,2.86);
   return lerp(walk,run,clamp(runAmt,0,1));
 }
 function poseHuman(rig,o={}){
@@ -1992,11 +1992,11 @@ function poseHuman(rig,o={}){
   const weightShift=Math.sin(idle*.72+rig.phaseSeed)*.018*(1-moving);
   // Vertical travel: lowest just after contact, highest in flight/passing.
   // Contact is phase ~= PI/2 and 3PI/2, hence cos(2*phase).
-  const bobAmp=lerp(.016,.040,runAmt)*moving;
-  const flightLift=runAmt*.026*moving;
-  const forwardLean=((rig.posture||0)*(1-moving*.35)+lerp(.045,.135,runAmt)*moving+lean+accelLean*.045*moving+fatigue*.055*moving)*(1-crouch*.35);
-  const pelvisYaw=swing*lerp(.065,.095,runAmt)*moving;
-  const chestYaw=-swing*lerp(.082,.118,runAmt)*moving;
+  const bobAmp=lerp(.013,.032,runAmt)*moving;
+  const flightLift=runAmt*.018*moving;
+  const forwardLean=((rig.posture||0)*(1-moving*.35)+lerp(.038,.112,runAmt)*moving+lean+accelLean*.045*moving+fatigue*.055*moving)*(1-crouch*.35);
+  const pelvisYaw=swing*lerp(.050,.075,runAmt)*moving;
+  const chestYaw=-swing*lerp(.064,.094,runAmt)*moving;
   const pelvisRoll=swing*lerp(.032,.047,runAmt)*moving;
   const chestRoll=-swing*lerp(.026,.040,runAmt)*moving;
 
@@ -2067,8 +2067,8 @@ function poseHuman(rig,o={}){
     // Arm swings opposite the same-side leg. Elbow stays bent while running:
     // hand travels roughly cheek-to-hip instead of windmilling straight.
     const armPhase=legPhase+Math.PI-.10; // arms lag the legs slightly, less metronome-like
-    const armForward=(Math.sin(armPhase)+.035*Math.sin(armPhase*2))*lerp(.34,.58,runAmt)*strideScale*(side<0?1:.96)*(1+Math.max(0,accelLean)*.10)*(1-fatigue*.30);
-    const elbowBend=lerp(.38+Math.max(0,Math.sin(armPhase))*.22,1.02+Math.sin(armPhase-.45)*.16,runAmt)*moving
+    const armForward=(Math.sin(armPhase)+.035*Math.sin(armPhase*2))*lerp(.28,.46,runAmt)*strideScale*(side<0?1:.96)*(1+Math.max(0,accelLean)*.10)*(1-fatigue*.30);
+    const elbowBend=lerp(.34+Math.max(0,Math.sin(armPhase))*.18,.88+Math.sin(armPhase-.45)*.13,runAmt)*moving
       + .18*(1-moving);
     let sx=-armForward-crouch*.55+land*.30+Math.sin(idle*9.5+(side<0?Math.PI:0)+rig.phaseSeed)*.10*turnStep; // arms trail on landing, counter-swing while turn-stepping
     let sy=side*lerp(.035,.115,runAmt)*moving; // hands track inward, not across body
@@ -2404,7 +2404,13 @@ function refreshAreaUI(){
 function toggleAreaPanel(force){
   const panel=$('areaPanel');if(!panel)return;
   const show=force!==undefined?force:panel.classList.contains('hidden');
-  if(show){refreshAreaUI();$('weaponWheel')?.classList.add('hidden');}
+  if(show){refreshAreaUI();$('weaponWheel')?.classList.add('hidden');$('menuPanel')?.classList.add('hidden');}
+  panel.classList.toggle('hidden',!show);
+}
+function toggleMenuPanel(force){
+  const panel=$('menuPanel');if(!panel)return;
+  const show=force!==undefined?force:panel.classList.contains('hidden');
+  if(show){$('weaponWheel')?.classList.add('hidden');$('areaPanel')?.classList.add('hidden');}
   panel.classList.toggle('hidden',!show);
 }
 function fastTravelDistrict(index){
@@ -4668,7 +4674,7 @@ addEventListener('keydown',e=>{keys[e.code]=true;
   if(/^Digit[0-9]$/.test(e.code))selectWeapon(e.code==='Digit0'?9:Number(e.code.slice(5))-1);
   if(e.code==='Minus')selectWeapon(10);if(e.code==='Equal')selectWeapon(11);
   if(e.code==='KeyF')toggleEnter();if(e.code==='KeyR')reload();
-  if(e.code==='KeyV')toggleView();if(e.code==='KeyE')interact();if(e.code==='KeyH')honk();if(e.code==='KeyQ')punch();if(e.code==='KeyT')toggleDayNight();if(e.code==='KeyY')cycleWeather();if(e.code==='KeyM')toggleAreaPanel();if(e.code==='Escape'){toggleAreaPanel(false);$('weaponWheel')?.classList.add('hidden');}
+  if(e.code==='KeyV')toggleView();if(e.code==='KeyE')interact();if(e.code==='KeyH')honk();if(e.code==='KeyQ')punch();if(e.code==='KeyT')toggleDayNight();if(e.code==='KeyY')cycleWeather();if(e.code==='KeyM')toggleAreaPanel();if(e.code==='Escape'){toggleAreaPanel(false);toggleMenuPanel(false);$('weaponWheel')?.classList.add('hidden');}
   if(e.code==='Space'){e.preventDefault();jump();}
 });
 addEventListener('keyup',e=>keys[e.code]=false);
@@ -4695,8 +4701,8 @@ addEventListener('pointermove',e=>{
   if(e.pointerId!==lookPointer)return;
   e.preventDefault();
   const dx=e.clientX-lastLook.x,dy=e.clientY-lastLook.y;
-  player.yaw-=dx*.0056;player.pitch=clamp(player.pitch-dy*.0048,-1.2,1.2);
-  lookVel.x=-dx*.0018;lookVel.y=-dy*.0015;
+  player.yaw-=dx*.0046;player.pitch=clamp(player.pitch-dy*.0040,-1.2,1.2);
+  lookVel.x=-dx*.0012;lookVel.y=-dy*.0010;
   lastLook={x:e.clientX,y:e.clientY};
 });
 addEventListener('pointerup',e=>{if(e.pointerId===lookPointer)lookPointer=null;if(e.pointerType==='mouse'){firing=false;player.triggerLatched=false;}});
@@ -4722,8 +4728,11 @@ function holdButton(id,on,off){
 holdButton('btnFire',()=>{firing=true;shoot(performance.now()/1000);},()=>{firing=false;player.triggerLatched=false;});
 holdButton('btnPunch',()=>punch());
 holdButton('btnTime',()=>toggleDayNight());
-holdButton('btnWeapon',()=>{const w=$('weaponWheel');if(w){refreshWeaponUI();toggleAreaPanel(false);w.classList.toggle('hidden');}});
+holdButton('btnWeapon',()=>{const w=$('weaponWheel');if(w){refreshWeaponUI();toggleAreaPanel(false);toggleMenuPanel(false);w.classList.toggle('hidden');}});
 holdButton('btnArea',()=>toggleAreaPanel());
+holdButton('btnMenu',()=>toggleMenuPanel());
+$('menuClose')?.addEventListener('pointerdown',e=>{e.preventDefault();toggleMenuPanel(false);});
+$('menuPanel')?.addEventListener('pointerdown',e=>{if(e.target===$('menuPanel'))toggleMenuPanel(false);});
 holdButton('btnLeft',()=>steerLeft=true,()=>steerLeft=false);
 holdButton('btnRight',()=>steerRight=true,()=>steerRight=false);
 holdButton('btnBoost',()=>boostHeld=true,()=>boostHeld=false);
@@ -4737,8 +4746,11 @@ holdButton('btnHand',()=>handbrake=true,()=>handbrake=false);
 holdButton('btnGas',()=>gas=true,()=>gas=false);
 holdButton('btnHorn',()=>honk());
 holdButton('btnBrake',()=>brake=true,()=>brake=false);
-$('startBtn').addEventListener('click',()=>{started=true;initAudio();audioCtx?.resume();$('start').style.display='none';message('家からスタート。玄関から外へ、駐車スペースに車。ベッド回復/セーブ、クローゼット着替え',4.2);});
-$('restartBtn').addEventListener('click',()=>{if(player.arrested)respawnAfterArrest();else location.reload();});
+function startGame(){if(started)return;started=true;initAudio();audioCtx?.resume();$('start').style.display='none';message('家からスタート。玄関から外へ、駐車スペースに車。ベッド回復/セーブ、クローゼット着替え',4.2);}
+$('startBtn').addEventListener('pointerdown',e=>{e.preventDefault();startGame();});
+$('startBtn').addEventListener('click',startGame);
+addEventListener('keydown',e=>{if(!started&&(e.code==='Enter'||e.code==='Space')){e.preventDefault();startGame();}});
+$('restartBtn').addEventListener('pointerdown',e=>{e.preventDefault();if(player.arrested)respawnAfterArrest();else location.reload();});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started)saveProgress();});
 
@@ -4947,7 +4959,7 @@ function updatePlayer(dt,now){
     while(lookYaw>Math.PI)lookYaw-=Math.PI*2;while(lookYaw<-Math.PI)lookYaw+=Math.PI*2;
     poseHuman(playerRig,{
       phase:bob,speed:clamp(player.vel.length()/4.85,0,1.12),actualSpeed:player.vel.length(),moving:clamp(player.vel.length()/1.35,0,1),
-      run:player.runAmount,dt,aim:firing?1:(player.reloading>0?.42:lerp(.20,.045,player.runAmount)),idle:now,lean:0,
+      run:player.runAmount,dt,aim:firing?1:(player.reloading>0?.42:lerp(.20,.045,player.runAmount)),handsUp:(!firing&&player.wanted>0&&player.busted>.10&&player.vel.length()<1.75)?clamp(player.busted*1.6,0,1):0,idle:now,lean:0,
       turn:player.turnLean,accel:player.accelLean||0,fatigue:clamp((38-player.stamina)/38,0,1),lookYaw:firing?0:lookYaw,lookPitch:firing?0:clamp(-player.pitch*.55,-.4,.4),
       air:player.onGround?0:clamp(Math.abs(player.pos.y-(player.insideShop>=0?shopFloorY(shops[player.insideShop],player.pos,player.pos.y):player.insideHome?home.interior.y:groundHeight(player.pos,player.pos.y,player.elevated)))/2.2,0,1),turnStep:player.turnStepAmt||0,land:clamp(player.landDip*3.4,0,1),punch:Math.sin(clamp(player.punchT,0,1)*Math.PI),punchSide:player.punchSide
     });
@@ -5247,7 +5259,9 @@ function updatePolice(dt,now){
     }
     const slotCount=Math.max(3,policeCars.length);
     const baseAngle=playerSpeed>3?Math.atan2(playerVel.x,playerVel.z):player.faceAngle;
-    const slotAngle=baseAngle+(idx-(slotCount-1)/2)*.78+(idx%2?.28:-.28);
+    const rawSlotAngle=baseAngle+(idx-(slotCount-1)/2)*.78+(idx%2?.28:-.28);
+    car.slotAngle=car.slotAngle===undefined?rawSlotAngle:angleLerp(car.slotAngle,rawSlotAngle,1-Math.exp(-1.6*dt));
+    const slotAngle=car.slotAngle;
     const ringRadius=player.mode==='drive'?(playerSpeed>16?27:15):11.5;
     const slot=player.pos.clone().add(new THREE.Vector3(Math.sin(slotAngle)*ringRadius,0,Math.cos(slotAngle)*ringRadius));
     const intercept=player.pos.clone().addScaledVector(playerVel,clamp(dist/58,0,1.05));
@@ -5314,7 +5328,9 @@ function updatePolice(dt,now){
     const alive=officers.filter(o=>!o.dead);
     const slotIndex=Math.max(0,alive.indexOf(officer));
     const baseAngle=playerSpeed>3?Math.atan2(playerVel.x,playerVel.z):player.faceAngle;
-    const slotAngle=baseAngle+(slotIndex-(alive.length-1)/2)*.92;
+    const rawSlotAngle=baseAngle+(slotIndex-(alive.length-1)/2)*.92;
+    officer.slotAngle=officer.slotAngle===undefined?rawSlotAngle:angleLerp(officer.slotAngle,rawSlotAngle,1-Math.exp(-2.2*dt));
+    const slotAngle=officer.slotAngle;
     const closing=player.wanted>=3||playerSpeed<3.2||dist<15;
     const ringRadius=sheltered?13:closing?(player.mode==='drive'?4.6:2.35):6.8;
     const slot=player.pos.clone().add(new THREE.Vector3(Math.sin(slotAngle)*ringRadius,0,Math.cos(slotAngle)*ringRadius));
@@ -5322,7 +5338,7 @@ function updatePolice(dt,now){
     const slotDist=toSlot.length();
     let targetSpeed=0;
     if(!sheltered&&slotDist>.35){
-      targetSpeed=slotDist>18?5.15:slotDist>7?4.35:slotDist>2.5?2.7:1.45;
+      targetSpeed=slotDist>18?5.15:slotDist>7?4.35:slotDist>2.5?2.7:slotDist>1.1?1.35:.55;
       if(worldState.rainAmount>.35)targetSpeed*=.92;
     }
     if(officer.stumble>0)targetSpeed*=.25;
@@ -5330,7 +5346,7 @@ function updatePolice(dt,now){
     if(slotDist>.05&&officer.speed>.03){
       const dir=toSlot.normalize();
       g.position.addScaledVector(dir,officer.speed*dt);
-      officer.angle=angleLerp(officer.angle,Math.atan2(dir.x,dir.z),1-Math.exp(-9*dt));
+      officer.angle=angleLerp(officer.angle,dist<7?Math.atan2(toPlayer.x,toPlayer.z):Math.atan2(dir.x,dir.z),1-Math.exp(-9*dt));
     }else{
       officer.angle=angleLerp(officer.angle,Math.atan2(toPlayer.x,toPlayer.z),1-Math.exp(-8*dt));
     }
@@ -6180,7 +6196,7 @@ const ENV_C={nightTop:new THREE.Color(0x071426),dayTop:new THREE.Color(0x4f8fc7)
 function updateEnvironment(dt,now){
   if(worldState.targetHour!==null&&worldState.targetHour!==undefined){
     let diff=worldState.targetHour-worldState.hour;while(diff>12)diff-=24;while(diff<-12)diff+=24;
-    worldState.hour=(worldState.hour+clamp(diff,-dt*1.35,dt*1.35)+24)%24;
+    worldState.hour=(worldState.hour+clamp(diff,-dt*.55,dt*.55)+24)%24;
     if(Math.abs(diff)<.04)worldState.targetHour=null;
   }else worldState.hour=(worldState.hour+dt/150)%24; // 1 game hour = 150 real seconds; full day = 1 real hour
   worldState.weatherTimer-=dt;
@@ -6212,8 +6228,9 @@ function updateEnvironment(dt,now){
   sun.intensity=lerp(.08,3.25,day)*(1-cloud*.62);
   sun.color.copy(ENV_C.sunWarm).lerp(ENV_C.sunDay,clamp(day,0,1));
   const sunAngle=(worldState.hour-6)/12*Math.PI;
-  sun.position.set(player.pos.x+Math.cos(sunAngle)*260,Math.max(28,Math.sin(sunAngle)*300),player.pos.z+120);
-  sun.target.position.copy(player.pos);
+  {const sx=Math.round(player.pos.x/2)*2,sz=Math.round(player.pos.z/2)*2; // texel-snapped shadow follow: less crawling/shimmer
+  sun.position.set(sx+Math.cos(sunAngle)*260,Math.max(28,Math.sin(sunAngle)*300),sz+120);
+  sun.target.position.set(sx,0,sz);}
   moon.visible=day<.55;moon.position.set(player.pos.x-360,300,player.pos.z-560);
   sunSprite.position.set(player.pos.x+Math.cos(sunAngle)*760,Math.max(35,Math.sin(sunAngle)*620),player.pos.z+330);
   sunSprite.material.opacity=clamp(day+.25,0,1)*(1-cloud*.82);
@@ -6454,7 +6471,7 @@ function animate(){
   if(started&&Math.random()<dt*.2)saveProgress();
   if(qualityTimer>2.0){
     const fps=qualityFrames/qualityTimer;qualityTimer=0;qualityFrames=0;
-    if(fps<46&&pixelRatioCap>1){pixelRatioCap=Math.max(1,pixelRatioCap-.12);renderer.setPixelRatio(pixelRatioCap);rainGeo.setDrawRange(0,Math.floor(rainCount*clamp(pixelRatioCap/1.35,.55,1)));}
+    if(fps<46&&pixelRatioCap>.85){pixelRatioCap=Math.max(.85,pixelRatioCap-(fps<36?.16:.10));renderer.setPixelRatio(pixelRatioCap);rainGeo.setDrawRange(0,Math.floor(rainCount*clamp(pixelRatioCap/1.35,.55,1)));}
     else if(fps>58&&pixelRatioCap<Math.min(devicePixelRatio||1,innerWidth<900?1.35:1.5)){pixelRatioCap=Math.min(Math.min(devicePixelRatio||1,innerWidth<900?1.35:1.5),pixelRatioCap+.035);renderer.setPixelRatio(pixelRatioCap);rainGeo.setDrawRange(0,Math.floor(rainCount*clamp(pixelRatioCap/1.35,.55,1)));}
   }
   cullTimer-=dt;
