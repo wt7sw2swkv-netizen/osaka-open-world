@@ -43,12 +43,12 @@ function canvasTex(w,h,draw,rx=1,ry=1){
   t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
 }
 function noise(ctx,w,h,n,alpha){for(let i=0;i<n;i++){ctx.fillStyle=`rgba(${srand(255)|0},${srand(255)|0},${srand(255)|0},${alpha})`;ctx.fillRect(srand(w),srand(h),srand(1,3),srand(1,3));}}
-const asphaltTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#303439';x.fillRect(0,0,w,h);noise(x,w,h,9500,.038);
-  for(let i=0;i<34;i++){x.fillStyle=`rgba(${18+srand(35)|0},${20+srand(35)|0},${22+srand(35)|0},${srand(.08,.24)})`;x.beginPath();x.ellipse(srand(w),srand(h),srand(18,95),srand(8,42),srand(3),0,7);x.fill();}
-  x.strokeStyle='rgba(12,13,15,.28)';x.lineWidth=1.4;for(let i=0;i<10;i++){x.beginPath();let px=srand(w),py=srand(h);x.moveTo(px,py);for(let j=0;j<5;j++){px+=srand(-38,38);py+=srand(12,52);x.lineTo(px,py);}x.stroke();}
+const asphaltTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#303439';x.fillRect(0,0,w,h);noise(x,w,h,6500,.020);
+  for(let i=0;i<34;i++){x.fillStyle=`rgba(${18+srand(35)|0},${20+srand(35)|0},${22+srand(35)|0},${srand(.05,.15)})`;x.beginPath();x.ellipse(srand(w),srand(h),srand(18,95),srand(8,42),srand(3),0,7);x.fill();}
+  x.strokeStyle='rgba(12,13,15,.15)';x.lineWidth=1.4;for(let i=0;i<10;i++){x.beginPath();let px=srand(w),py=srand(h);x.moveTo(px,py);for(let j=0;j<5;j++){px+=srand(-38,38);py+=srand(12,52);x.lineTo(px,py);}x.stroke();}
   // No baked lane markings: repeated painted lines alias/shimmer and look like flowing.
-  for(let i=0;i<420;i++){x.fillStyle=`rgba(210,214,218,${srand(.012,.035)})`;x.fillRect(srand(w),srand(h),1.4,1.4);}},2,80);
-const groundTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#8f8b7e';x.fillRect(0,0,w,h);noise(x,w,h,16000,.09);
+  for(let i=0;i<180;i++){x.fillStyle=`rgba(210,214,218,${srand(.012,.035)})`;x.fillRect(srand(w),srand(h),1.4,1.4);}},2,80);
+const groundTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#8f8b7e';x.fillRect(0,0,w,h);noise(x,w,h,10000,.045);
   for(let i=0;i<8;i++)for(let j=0;j<8;j++){x.fillStyle=`rgba(${115+srand(45)|0},${112+srand(42)|0},${98+srand(35)|0},.28)`;x.fillRect(i*64+2,j*64+2,60,60);}
   x.strokeStyle='rgba(62,63,58,.55)';x.lineWidth=3;for(let i=0;i<=8;i++){x.beginPath();x.moveTo(i*64,0);x.lineTo(i*64,h);x.stroke();x.beginPath();x.moveTo(0,i*64);x.lineTo(w,i*64);x.stroke();}
   x.fillStyle='rgba(55,58,55,.35)';for(let i=0;i<28;i++)x.fillRect(srand(w),srand(h),srand(8,55),srand(2,7));},90,90);
@@ -58,7 +58,7 @@ const waterTex=canvasTex(256,256,(x,w,h)=>{const g=x.createLinearGradient(0,0,w,
   x.strokeStyle='rgba(255,255,255,.28)';for(let i=0;i<55;i++){x.beginPath();const y=srand(h);x.moveTo(srand(w),y);x.lineTo(srand(w),y+srand(-4,4));x.stroke();}},3,40);
 function buildingTex(base,windowColor){
   return canvasTex(512,1024,(x,w,h)=>{
-    const bg=x.createLinearGradient(0,0,w,h);bg.addColorStop(0,base);bg.addColorStop(.55,base);bg.addColorStop(1,'#6f6a61');x.fillStyle=bg;x.fillRect(0,0,w,h);noise(x,w,h,12000,.055);
+    const bg=x.createLinearGradient(0,0,w,h);bg.addColorStop(0,base);bg.addColorStop(.55,base);bg.addColorStop(1,'#6f6a61');x.fillStyle=bg;x.fillRect(0,0,w,h);noise(x,w,h,8000,.032);
     x.strokeStyle='rgba(70,68,62,.34)';x.lineWidth=2;for(let y=0;y<h;y+=64){x.beginPath();x.moveTo(0,y);x.lineTo(w,y);x.stroke();}
     for(let x0=0;x0<w;x0+=86){x.beginPath();x.moveTo(x0,0);x.lineTo(x0,h);x.stroke();}
     for(let fy=34;fy<h-150;fy+=76){for(let fx=30;fx<w-62;fx+=78){
@@ -84,7 +84,7 @@ function buildingTex(base,windowColor){
 const buildingMats=[
   ['#b8aa98','#33485c'],['#8fa3ad','#263b4d'],['#c7b8a4','#40566b'],['#7f8b94','#22384c'],
   ['#d0c3ae','#4a6074'],['#9b7f72','#2d4257'],['#aeb8ba','#31536e'],['#c9a58c','#3a4f63']
-].map(([b,w])=>{const t=buildingTex(b,w);return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:.045,emissive:0xffdf9e,emissiveMap:t,emissiveIntensity:0,roughness:.72,metalness:.06,envMapIntensity:.38});});
+].map(([b,w])=>{const t=buildingTex(b,w);return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:.022,emissive:0xffdf9e,emissiveMap:t,emissiveIntensity:0,roughness:.72,metalness:.06,envMapIntensity:.38});});
 const roofMat=new THREE.MeshStandardMaterial({color:0x555b60,roughness:.95});
 const buildingFaceCache=new Map();
 function buildingFaceMat(index,width,height){
@@ -93,7 +93,7 @@ function buildingFaceMat(index,width,height){
   if(buildingFaceCache.has(key))return buildingFaceCache.get(key);
   const base=buildingMats[index],tex=base.map.clone();
   tex.repeat.set(rx,ry);tex.needsUpdate=true;
-  const mat=base.clone();mat.map=tex;mat.bumpMap=tex;mat.emissiveMap=tex;mat.bumpScale=.055;
+  const mat=base.clone();mat.map=tex;mat.bumpMap=tex;mat.emissiveMap=tex;mat.bumpScale=.028;
   buildingFaceCache.set(key,mat);buildingMats.push(mat);return mat;
 }
 const roadMat=new THREE.MeshStandardMaterial({map:asphaltTex,bumpMap:asphaltTex,bumpScale:.005,roughness:.96,metalness:.01,envMapIntensity:.30,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
@@ -1702,7 +1702,7 @@ function poseHuman(rig,o={}){
   const actualSpeed=o.actualSpeed??speed*4.85;
   const strideScale=moving*clamp(.72+actualSpeed*.065,.72,1.02)*(1-crouch*.72)*(1-fall);
   const swing=Math.sin(phase),cos2=Math.cos(phase*2);
-  const breath=Math.sin(idle*1.65+rig.phaseSeed)*.012*(1-moving*.65);
+  const breath=Math.sin(idle*1.65+rig.phaseSeed)*.012*(1-moving*.65)+Math.sin(phase*2-.4)*.010*runAmt*moving;
   const weightShift=Math.sin(idle*.72+rig.phaseSeed)*.018*(1-moving);
   // Vertical travel: lowest just after contact, highest in flight/passing.
   // Contact is phase ~= PI/2 and 3PI/2, hence cos(2*phase).
@@ -1716,7 +1716,7 @@ function poseHuman(rig,o={}){
 
   rig.body.rotation.set(0,0,0);rig.body.position.set(0,0,0);
   rig.hips.position.set(
-    weightShift-swing*lerp(.026,.015,runAmt)*moving+turnLean*.10,
+    weightShift-swing*lerp(.026,.011,runAmt)*moving+turnLean*.10,
     rig.baseHipY-crouch*.34+flightLift+cos2*bobAmp+breath*.35-air*.025,
     -crouch*.10+runAmt*.018*moving
   );
@@ -1758,10 +1758,10 @@ function poseHuman(rig,o={}){
     const ankleFlex=lerp(gaitKey(GAIT_KEYS.ankleWalk,u,GAIT_U_WALK),gaitKey(GAIT_KEYS.ankleRun,u,GAIT_U_RUN),runAmt)*strideScale;
     const hip=rig['hip'+key],knee=rig['knee'+key],ankle=rig['ankle'+key];
     // Rotation.x is negative for a limb swung forward (+z-facing character).
-    hip.rotation.set(-hipFlex-crouch*.92+fall*(side<0?.22:-.34),side*(.018+runAmt*.010),side*(.026+crouch*.10+fall*.16-runAmt*.008));
+    hip.rotation.set(-hipFlex-crouch*.92+fall*(side<0?.22:-.34),side*(.018+runAmt*.010),side*(lerp(.026,.011,runAmt)+crouch*.10+fall*.16));
     knee.rotation.x=kneeFlex+crouch*1.72+fall*(side<0?.38:.16);
     ankle.rotation.x=ankleFlex+crouch*.72+fall*(side<0?.55:-.25);
-    ankle.rotation.y=side*(.045+runAmt*.014);ankle.rotation.z=side*.010;
+    ankle.rotation.y=side*(.045-runAmt*.016);ankle.rotation.z=side*.010;
     const uu=((u%1)+1)%1,stanceEnd=lerp(.54,.32,runAmt);
     const toeRoll=uu<stanceEnd?lerp(-.10,.34,smoothstep(.08,stanceEnd,uu)):lerp(.20,-.06,smoothstep(stanceEnd,Math.min(1,stanceEnd+.28),uu));
     if(rig['shoe'+key])rig['shoe'+key].rotation.x=toeRoll*moving*(1-air)*(1-fall);
@@ -1777,12 +1777,12 @@ function poseHuman(rig,o={}){
     // Arm swings opposite the same-side leg. Elbow stays bent while running:
     // hand travels roughly cheek-to-hip instead of windmilling straight.
     const armPhase=legPhase+Math.PI;
-    const armForward=(Math.sin(armPhase)+.06*Math.sin(armPhase*2))*lerp(.22,.34,runAmt)*strideScale;
+    const armForward=(Math.sin(armPhase)+.06*Math.sin(armPhase*2))*lerp(.22,.34,runAmt)*strideScale*(side<0?1:.94);
     const elbowBend=lerp(.24+Math.max(0,Math.sin(armPhase))*.16,.88+Math.sin(armPhase-.45)*.10,runAmt)*moving
       + .16*(1-moving);
     let sx=-armForward-crouch*.55;
     let sy=side*lerp(.020,.085,runAmt)*moving; // hands track inward, not across body
-    let sz=side*(lerp(.052,.074,runAmt)*moving+.030*(1-moving))+swing*side*lerp(.006,.016,runAmt)*moving;
+    let sz=side*(lerp(.052,.108,runAmt)*moving+.030*(1-moving))+swing*side*lerp(.006,.014,runAmt)*moving;
     let ex=-elbowBend-crouch*.55;
     if(handsUp>0){
       sx=lerp(sx,-2.78+side*.08,handsUp);sy=lerp(sy,0,handsUp);sz=lerp(sz,side*.48,handsUp);ex=lerp(ex,-.32,handsUp);
@@ -1796,7 +1796,7 @@ function poseHuman(rig,o={}){
       sx=lerp(sx,side<0?-2.35:.55,fall);sz=lerp(sz,side*1.05,fall);ex=lerp(ex,side<0?-.25:-.85,fall);
     }
     shoulder.rotation.set(sx,sy,sz);
-    elbow.rotation.set(ex,side*runAmt*.05,side*.030);
+    elbow.rotation.set(ex,side*runAmt*.05,side*(.030+runAmt*.055));
     wrist.rotation.set(lerp(-.08,-.28,runAmt)+Math.sin(armPhase)*.07*moving-handsUp*.35-aim*.25,0,side*.04);
     // Relaxed fingers walking, loose fist running, grip only when aiming.
     const hand=rig['hand'+key];
@@ -1982,6 +1982,8 @@ const missionDefs=[
   {kind:'collect',title:'駅前の配達バッグを3つ集める',targets:[new THREE.Vector3(24,0,-118),new THREE.Vector3(-24,0,118),new THREE.Vector3(118,0,24)],reward:8500},
   {kind:'delivery',title:'商店街の店先へ荷物を届ける',target:new THREE.Vector3(-90,0,0),reward:5200},
   {kind:'photo',title:'環状線の高架が見える場所で立つ',target:new THREE.Vector3(118,0,-24),reward:5600,hold:3},
+  {kind:'delivery',title:'南港方面の倉庫へ荷物を届ける',target:new THREE.Vector3(-270,0,270),reward:6800},
+  {kind:'photo',title:'北東の市街を見渡す場所で立つ',target:new THREE.Vector3(270,0,-270),reward:5800,hold:3},
 ];
 let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWanted=false;
 function currentMission(){return missionDefs[missionIndex%missionDefs.length];}
@@ -2042,7 +2044,7 @@ const moon=new THREE.Mesh(new THREE.SphereGeometry(18,18,14),new THREE.MeshBasic
 moon.position.set(-420,330,-620);scene.add(moon);
 
 // Synthesized audio
-let audioCtx=null,engineOsc=null,engineOsc2=null,engineGain=null,engineFilter=null,ambienceGain=null,rainGain=null,skidGain=null,trainGain=null,trainClackCd=0;
+let audioCtx=null,engineOsc=null,engineOsc2=null,engineGain=null,engineFilter=null,ambienceGain=null,rainGain=null,skidGain=null,trainGain=null,windGain=null,trainClackCd=0;
 function initAudio(){
   if(audioCtx)return;try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();
     const master=audioCtx.createGain();master.gain.value=.9;
@@ -2057,7 +2059,7 @@ function initAudio(){
     const noiseBuf=audioCtx.createBuffer(1,audioCtx.sampleRate*2,audioCtx.sampleRate),nd=noiseBuf.getChannelData(0);
     for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
     const mkNoise=(freq,type,gain)=>{const src=audioCtx.createBufferSource();src.buffer=noiseBuf;src.loop=true;const f=audioCtx.createBiquadFilter();f.type=type;f.frequency.value=freq;const g=audioCtx.createGain();g.gain.value=gain;src.connect(f).connect(g).connect(audioCtx.__master||audioCtx.destination);src.start();return g;};
-    ambienceGain=mkNoise(520,'lowpass',.018);rainGain=mkNoise(2600,'bandpass',0);skidGain=mkNoise(1150,'bandpass',0);trainGain=mkNoise(240,'lowpass',0);
+    ambienceGain=mkNoise(520,'lowpass',.018);rainGain=mkNoise(2600,'bandpass',0);skidGain=mkNoise(1150,'bandpass',0);trainGain=mkNoise(240,'lowpass',0);windGain=mkNoise(880,'bandpass',0);
   }catch(e){}
 }
 function beep(freq,dur,type='square',vol=.08,slide=0){
@@ -2482,8 +2484,10 @@ function updatePlayer(dt,now){
     const move=new THREE.Vector3().addScaledVector(f,-inputY).addScaledVector(r,inputX);
     if(move.lengthSq()>1)move.normalize();
     const moving=move.length();
-    const desiredVel=move.clone().multiplyScalar(speed);
-    const accel=moving>.05?(run?3.55:6.1):8.8; // run builds up; stopping still feels planted
+    const dirFactor=inputY>.25?.72:Math.abs(inputX)>.55&&Math.abs(inputY)<.35?.88:1;
+    const desiredVel=move.clone().multiplyScalar(speed*dirFactor);
+    const reversing=moving>.05&&player.vel.lengthSq()>.4&&player.vel.dot(desiredVel)<0;
+    const accel=reversing?9.5:moving>.05?(run?3.55:6.1):8.8; // run builds up; stopping/reversing stays planted
     player.vel.lerp(desiredVel,1-Math.exp(-accel*dt));
     if(player.vel.lengthSq()<.002&&moving<.05)player.vel.set(0,0,0);
     player.moveAmount=clamp(player.vel.length()/4.85,0,1);
@@ -2555,7 +2559,7 @@ function updatePlayer(dt,now){
       const shoulder=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw)).multiplyScalar(player.view==='far'?.42:.62);
       const desired=target.clone().add(shoulder).add(new THREE.Vector3(Math.sin(player.yaw)*Math.cos(player.pitch)*dist,1.08-Math.sin(player.pitch)*dist*.72,Math.cos(player.yaw)*Math.cos(player.pitch)*dist));
       cameraCollide(desired,target);
-      cameraPos.lerp(desired,1-Math.exp(-10*dt));
+      cameraPos.lerp(desired,1-Math.exp(-lerp(10,8.2,player.runAmount)*dt));
       camera.position.copy(cameraPos);
     }
     if(engineGain)engineGain.gain.value=0;
@@ -2627,7 +2631,7 @@ function updatePlayer(dt,now){
     if(skidGain)skidGain.gain.value=(Math.abs(car.slip||0)>.16&&Math.abs(car.speed)>9)?.055:0;
     if(Math.abs(car.slip||0)>.2&&Math.abs(car.speed)>12&&Math.random()<dt*22)puff(car.group.position.clone().add(new THREE.Vector3(rand(-1,1),.25,rand(-1.6,1.6))),0xe8e8e8,1,1.1);
   }
-  const targetFov=72+(player.mode==='drive'&&player.car?clamp(Math.abs(player.car.speed)/46,0,1)*10:player.runAmount*3.3);
+  const targetFov=72+(player.mode==='drive'&&player.car?clamp(Math.abs(player.car.speed)/46,0,1)*10:player.runAmount*2.4);
   if(Math.abs(camera.fov-targetFov)>.05){camera.fov=lerp(camera.fov,targetFov,dt*4);camera.updateProjectionMatrix();}
   recoil=Math.max(0,recoil-dt*7);muzzle.intensity=Math.max(0,muzzle.intensity-dt*260);
   shake=Math.max(0,shake-dt*2.4);
@@ -2658,8 +2662,8 @@ let targetSpeed=car.cruise||(car.cruise=rand(8.6,12.4));
     if(car.moveAngle===undefined)car.moveAngle=car.angle;
     const ahead=car.group.position.clone().add(new THREE.Vector3(Math.sin(car.moveAngle),0,Math.cos(car.moveAngle)).multiplyScalar(6+Math.abs(car.speed)*.55));
     if(car.group.position.distanceToSquared(player.pos)<67600){
-      for(const ped of peds)if(!ped.dead&&ped.group.position.distanceToSquared(ahead)<16)targetSpeed=0;
-      if(player.mode==='walk'&&player.pos.distanceToSquared(ahead)<16)targetSpeed=0;
+      for(const ped of peds)if(!ped.dead&&ped.group.position.distanceToSquared(ahead)<30)targetSpeed=Math.min(targetSpeed,ped.group.position.distanceToSquared(ahead)<12?0:2.6);
+      if(player.mode==='walk'&&player.pos.distanceToSquared(ahead)<30)targetSpeed=Math.min(targetSpeed,player.pos.distanceToSquared(ahead)<12?0:2.6);
       for(const other of cars)if(other!==car&&other.group.position.distanceToSquared(ahead)<30)targetSpeed=Math.min(targetSpeed,Math.max(0,Math.abs(other.speed)-.8));
     }
     const phase=signalPhase();
@@ -2815,7 +2819,7 @@ function updatePeds(dt){
     const handsUp=ped.panic>0&&ped.crouch>0?1:0;
     poseHuman(ped.rig,{
       phase:ped.phase,speed:clamp(speed/4.85,0,1.10),actualSpeed:speed,moving:clamp(speed/1.25,0,1),run:pedRun,dt,
-      crouch:ped.rig.crouchAmt,handsUp,lean:ped.lean||0,
+      crouch:ped.rig.crouchAmt,handsUp,lean:ped.lean||0,lookYaw:ped.panic>0?clamp(((Math.atan2(player.pos.x-g.position.x,player.pos.z-g.position.z)-ped.moveAngle+Math.PI*3)%(Math.PI*2))-Math.PI,-.65,.65):0,
       stumble:ped.stumble>0?clamp(ped.stumble,0,1):0,idle:performance.now()/1000
     });
     // Run over by player's car
@@ -2884,8 +2888,8 @@ function updateEnvironment(dt,now){
     if(player.car.lightMat)player.car.lightMat.color.setHex(night>.25?0xfff8d8:0xfff6c9);
   }else{headlight.position.copy(camera.position);const d=new THREE.Vector3();camera.getWorldDirection(d);headlight.target.position.copy(camera.position).addScaledVector(d,32);}
   for(const mat of buildingMats)mat.emissiveIntensity=lerp(.34,0,day);
-  roadMat.roughness=lerp(.88,.38,worldState.rainAmount);
-  roadMat.metalness=lerp(.02,.20,worldState.rainAmount);roadMat.envMapIntensity=lerp(.45,1.25,worldState.rainAmount);
+  roadMat.roughness=lerp(.94,.56,worldState.rainAmount);
+  roadMat.metalness=lerp(.01,.07,worldState.rainAmount);roadMat.envMapIntensity=lerp(.28,.72,worldState.rainAmount);
   for(const m of segmentRoadMats){m.roughness=roadMat.roughness;m.metalness=roadMat.metalness;m.envMapIntensity=roadMat.envMapIntensity;}
   trainGlassMat.emissiveIntensity=night*.34;
   rain.material.opacity=worldState.rainAmount*.62;rain.visible=worldState.rainAmount>.02;
@@ -2899,6 +2903,7 @@ function updateEnvironment(dt,now){
   }
   if(ambienceGain)ambienceGain.gain.value=started?.010+day*.010+worldState.rainAmount*.004:0;
   if(rainGain)rainGain.gain.value=worldState.rainAmount*.045;
+  if(windGain){const spd=player.mode==='drive'&&player.car?Math.abs(player.car.speed):player.mode==='train'&&player.train?player.train.speed*.55:player.vel.length();windGain.gain.value=started?clamp((spd-4.2)/38,0,1)*.030:0;}
   if(trainGain){
     let trainLevel=0;
     if(player.mode==='train'&&player.train)trainLevel=.018+clamp(player.train.speed/25,0,1)*.075;
@@ -3007,7 +3012,7 @@ function drawMinimap(){
   x.rotate(Math.atan2(Math.sin(heading),-Math.cos(heading))+Math.PI);
   x.fillStyle='#fff';x.strokeStyle='#111';x.lineWidth=1.5;x.beginPath();x.moveTo(0,-9);x.lineTo(6,7);x.lineTo(0,3.5);x.lineTo(-6,7);x.closePath();x.fill();x.stroke();x.restore();
 }
-let hudCd=0;
+let hudCd=0,minimapTick=0;
 function updateHUD(dt){
   hudCd-=dt;if(hudCd>0)return;hudCd=.22;
   $('stars').textContent='★'.repeat(player.wanted)+'☆'.repeat(5-player.wanted);
@@ -3028,7 +3033,7 @@ function updateHUD(dt){
   $('weapon').textContent=player.mode==='train'&&player.train?player.train.line.name:player.station?player.station.line.name:'ピストル';
   $('ammo').textContent=player.mode==='drive'?'運転中':player.mode==='train'&&player.train?`次は ${player.train.nextStation.name}`:`${player.ammo} / ∞`;
   $('speed').textContent=player.mode==='drive'&&player.car?`${Math.round(Math.abs(player.car.speed)*3.6)} km/h`:player.mode==='train'&&player.train?`${Math.round(player.train.speed*3.6)} km/h`:(player.stamina<96?`スタミナ ${Math.round(player.stamina)}`:'');
-  drawMinimap();
+  if((minimapTick++&1)===0)drawMinimap();
 }
 const clock=new THREE.Clock();let qualityTimer=0,qualityFrames=0,cullTimer=0;
 function animate(){
