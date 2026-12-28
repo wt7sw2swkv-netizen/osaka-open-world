@@ -417,3 +417,21 @@ body.boating.first #crosshair{display:none}
   #pedals button,#pedals #btnGas{height:50px}
   #driveButtons{bottom:max(12px,env(safe-area-inset-bottom))}
 }
+
+
+/* v44: button overlap fix — side buttons are a left 2-column grid that can
+   never reach the right action cluster; panels sit above every control. */
+#touch{z-index:20}
+#stick,#buttons,#steerButtons,#wheelControl,#driveButtons{z-index:21}
+#sideButtons{display:grid;grid-template-columns:repeat(2,62px);gap:6px;left:max(10px,env(safe-area-inset-left));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 118px);max-width:130px;z-index:40}
+#sideButtons button{min-width:0;width:62px;min-height:44px;padding:8px 4px;font-size:12.5px;z-index:41}
+#btnWeapon{background:rgba(120,45,160,.78)}#btnArea{background:rgba(20,95,140,.78)}
+#weaponWheel,#areaPanel{z-index:70}#menuPanel{z-index:71}#mapPanel{z-index:72}
+#weaponWheel{max-height:calc(100dvh - 24px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+#areaGrid{max-height:min(62dvh,560px)}
+#weaponGrid button,#areaGrid button{min-height:56px}
+#start,#end{z-index:80}
+body.driving #sideButtons,body.flying #sideButtons,body.boating #sideButtons{display:flex;grid-template-columns:none;left:auto;right:max(10px,env(safe-area-inset-right));max-width:210px}
+body.driving #sideButtons button,body.flying #sideButtons button,body.boating #sideButtons button{width:auto;min-width:56px}
+@media(max-width:560px){#sideButtons{grid-template-columns:repeat(2,60px);max-width:126px}#sideButtons button{width:60px}}
+@media(max-height:500px){#sideButtons{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 104px);grid-template-columns:repeat(3,56px);max-width:180px}#sideButtons button{width:56px;min-height:40px}}
