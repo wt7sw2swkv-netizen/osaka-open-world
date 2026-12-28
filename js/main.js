@@ -146,7 +146,7 @@ const buildingMats=[
 const BASE_BUILDING_MATS=buildingMats.length;
 const roofMat=new THREE.MeshStandardMaterial({color:0x555b60,roughness:.95});
 const roofMats=[0x555b60,0x4d4a43,0x6b4a3a,0x37474f,0x7a6a58,0x315a6b].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.95}));
-const cityStats={buildings:0,rejectedBuildings:0,frontage:0,convenienceFrontage:0,enterableConvenience:0};
+const cityStats={buildings:0,rejectedBuildings:0,frontage:0,convenienceFrontage:0,enterableConvenience:0,enterable:0,farBeltBuildings:0};
 const parkTreeSpots=[],parkingLineTransforms=[],containerTransforms=[];
 const buildingFaceCache=new Map();
 function buildingFaceMat(index,width,height){
@@ -622,7 +622,7 @@ function segmentRail(a,b,offset,y,mat=steelMat,parent=scene){
 }
 
 // Buildings and fictional signs
-const signWords=['たこ焼き','うどん','カラオケ','なにわホテル','商店街','薬局','焼肉','カフェ','本屋','ゲーム','居酒屋','パン屋','お好み焼き','串カツ','喫茶','美容室','雑貨','花屋','文具','弁当','ラーメン','寿司','古着','家電','携帯修理','整体','学習塾','不動産','クリーニング','八百屋','コンビニ','スーパー','ドラッグ','100円均一','ホームセンター','郵便局','銀行','病院','歯科','保育園','駐車場','ガソリン','車修理','工場','倉庫','市場','青果','鮮魚','精肉','惣菜','カレー','焼鳥','立ち飲み','スナック','ホテル','簡易宿所','銭湯','理容','食堂','神社','寺','学校','パチンコ','牛丼','そば','定食','酒屋','米屋','金物','印刷','物流','水産','青果市場'];
+const signWords=['たこ焼き','うどん','カラオケ','なにわホテル','商店街','薬局','焼肉','カフェ','本屋','ゲーム','居酒屋','パン屋','お好み焼き','串カツ','喫茶','美容室','雑貨','花屋','文具','弁当','ラーメン','寿司','古着','家電','携帯修理','整体','学習塾','不動産','クリーニング','八百屋','コンビニ','スーパー','ドラッグ','100円均一','ホームセンター','郵便局','銀行','病院','歯科','保育園','駐車場','ガソリン','車修理','工場','倉庫','市場','青果','鮮魚','精肉','惣菜','カレー','焼鳥','立ち飲み','スナック','ホテル','簡易宿所','銭湯','理容','食堂','神社','寺','学校','パチンコ','牛丼','そば','定食','酒屋','米屋','金物','印刷','物流','水産','青果市場','オフィス','ジム','団地','町工場','商店','銭湯・サウナ','本・雑誌','診療所'];
 
 // Fictional ward districts: geography, fast-travel points and streetscape character.
 const DISTRICTS=[
@@ -655,13 +655,13 @@ const DISTRICT_BY_ID=Object.fromEntries(DISTRICTS.map(d=>[d.id,d]));
 // Ward streetscape profiles (Osaka map character): downtown office/entertainment,
 // commercial shotengai, residential, danchi, port/industrial, green/castle side.
 const DISTRICT_PROFILES={
- downtown:{mats:[8,1,14,6,9],ground:0xb9b2a4,shopRate:.90,convRate:.16,treeRate:.34,heightMul:1.12,pool:['カラオケ','居酒屋','ラーメン','薬局','カフェ','焼肉','寿司','ゲーム','ホテル','立ち飲み','スナック','銀行','家電','携帯修理']},
- commercial:{mats:[0,2,5,7,13,15],ground:0xc0b49c,shopRate:.84,convRate:.15,treeRate:.40,heightMul:.92,pool:['たこ焼き','お好み焼き','串カツ','居酒屋','ラーメン','うどん','薬局','商店街','パチンコ','焼鳥','食堂','酒屋','古着','美容室']},
- residential:{mats:[0,2,4,9,15,1],ground:0xbdb49e,shopRate:.50,convRate:.13,treeRate:.72,heightMul:.78,pool:['スーパー','薬局','パン屋','弁当','美容室','クリーニング','八百屋','精肉','鮮魚','惣菜','郵便局','歯科','保育園','理容','米屋']},
- danchi:{mats:[11,11,4,9,15],ground:0xb5b394,shopRate:.40,convRate:.16,treeRate:.78,heightMul:.82,pool:['スーパー','ドラッグ','弁当','パン屋','郵便局','病院','美容室','クリーニング','惣菜','100円均一','学習塾','保育園']},
- port:{mats:[12,12,3,6,1],ground:0xa9ada6,shopRate:.44,convRate:.10,treeRate:.30,heightMul:.62,pool:['食堂','弁当','倉庫','工場','車修理','ガソリン','市場','鮮魚','ホームセンター','物流','水産','金物']},
- green:{mats:[0,4,9,2,15],ground:0xaeb894,shopRate:.48,convRate:.12,treeRate:.92,heightMul:.80,pool:['カフェ','パン屋','雑貨','本屋','花屋','薬局','弁当','喫茶','文具','神社','寺','学校']},
- lodging:{mats:[13,5,7,0,2],ground:0xb3a58e,shopRate:.88,convRate:.14,treeRate:.26,heightMul:.70,pool:['簡易宿所','ホテル','食堂','居酒屋','立ち飲み','銭湯','弁当','酒屋','カラオケ','スナック','薬局']},
+ downtown:{mats:[8,1,14,6,9],ground:0xb9b2a4,shopRate:.96,convRate:.16,treeRate:.34,heightMul:1.12,pool:['オフィス','カラオケ','居酒屋','ラーメン','薬局','カフェ','焼肉','寿司','ゲーム','ホテル','立ち飲み','スナック','銀行','家電','携帯修理','本・雑誌','ジム']},
+ commercial:{mats:[0,2,5,7,13,15],ground:0xc0b49c,shopRate:.92,convRate:.15,treeRate:.40,heightMul:.92,pool:['商店街','たこ焼き','お好み焼き','串カツ','居酒屋','ラーメン','うどん','薬局','パチンコ','焼鳥','食堂','酒屋','古着','美容室','銭湯・サウナ']},
+ residential:{mats:[0,2,4,9,15,1],ground:0xbdb49e,shopRate:.62,convRate:.13,treeRate:.72,heightMul:.78,pool:['商店','スーパー','薬局','パン屋','弁当','美容室','クリーニング','八百屋','精肉','鮮魚','惣菜','郵便局','歯科','保育園','理容','米屋','学校','診療所']},
+ danchi:{mats:[11,11,4,9,15],ground:0xb5b394,shopRate:.52,convRate:.16,treeRate:.78,heightMul:.82,pool:['団地','商店街','スーパー','ドラッグ','弁当','パン屋','郵便局','病院','美容室','クリーニング','惣菜','100円均一','学習塾','保育園']},
+ port:{mats:[12,12,3,6,1],ground:0xa9ada6,shopRate:.56,convRate:.10,treeRate:.30,heightMul:.62,pool:['町工場','倉庫','工場','食堂','弁当','車修理','ガソリン','市場','鮮魚','ホームセンター','物流','水産','金物','青果市場']},
+ green:{mats:[0,4,9,2,15],ground:0xaeb894,shopRate:.60,convRate:.12,treeRate:.92,heightMul:.80,pool:['神社','寺','学校','カフェ','パン屋','雑貨','本屋','花屋','薬局','弁当','喫茶','文具','商店']},
+ lodging:{mats:[13,5,7,0,2],ground:0xb3a58e,shopRate:.94,convRate:.14,treeRate:.26,heightMul:.70,pool:['簡易宿所','ホテル','食堂','居酒屋','立ち飲み','銭湯・サウナ','弁当','酒屋','カラオケ','スナック','薬局','商店街']},
 };
 function profileNameForDistrict(d){
   if(['kita','chuo'].includes(d.id))return 'downtown';
@@ -757,10 +757,10 @@ function addBuilding(x,z,w,d,h,style=null,lite=false){
   const mats=[buildingFaceMat(bi(),d,h),buildingFaceMat(bi(),d,h),roof,roof,buildingFaceMat(bi(),w,h),buildingFaceMat(bi(),w,h)];
   const b=box(w,h,d,mats,x,h/2+.18,z);b.userData.kind='building';shootables.push(b);
   box(w+.7,.55,d+.7,concreteMat,x,h+.42,z,scene,false);
-  if(h<58){const side=srand()<.5?1:-1;box(Math.min(7,w*.4),.22,2.2,darkMat,x,3.25,z+side*(d/2+1.05),scene,false);
+  if(h<58&&lite!==2){const side=srand()<.5?1:-1;box(Math.min(7,w*.4),.22,2.2,darkMat,x,3.25,z+side*(d/2+1.05),scene,false);
     const door=new THREE.Mesh(new THREE.PlaneGeometry(2.6,3.1),glassMat);door.position.set(x,1.72,z+side*(d/2+.07));if(side<0)door.rotation.y=Math.PI;scene.add(door);}
   colliders.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2});
-  if(srand()<(style?style.sign:.42)){
+  if(srand()<((style?style.sign:.42)*(lite===2?.55:1))){
     const side=srand()<.5?1:-1;
     const sign=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(9,w*.55),2.6),style&&style.profile?signMatByWord[schoice(style.profile.pool)]:schoice(signMats));
     sign.position.set(x,srand(5,Math.max(6,h*.55)),z+side*(d/2+.08));if(side<0)sign.rotation.y=Math.PI;scene.add(sign);
@@ -781,7 +781,7 @@ function addBuilding(x,z,w,d,h,style=null,lite=false){
       box(5.6,.72,.10,steelMat,x+bx*(w/3.2),4.05+f*5.4,z+side*(d/2+1.48),scene,false);
     }
   }
-  if(h<58&&srand()<(lite?.30:.58)){
+  if(h<58&&lite!==2&&srand()<(lite?.30:.58)){
     const side=srand()<.5?1:-1;
     const vs=new THREE.Mesh(new THREE.PlaneGeometry(1.3,5.2),schoice(signMats));
     vs.position.set(x+(srand()<.5?-1:1)*(w/2-.8),5.6,z+side*(d/2+.18));if(side<0)vs.rotation.y=Math.PI;scene.add(vs);
@@ -800,7 +800,7 @@ function addBuilding(x,z,w,d,h,style=null,lite=false){
     if(nearLandmark(cx,cz,6))continue; // reserved landmark plots
     if(Math.abs(cz-GEO.doton.center)<52&&Math.abs(cx)<235)continue; // canal + banks + arcade frontage
     const district=districtAt(cx,cz),prof=district.profile;
-    const plaza=srand()<district.plaza*(prof===DISTRICT_PROFILES.downtown?.55:1);
+    const plaza=srand()<district.plaza*(prof===DISTRICT_PROFILES.downtown?.30:.55); // v65: fewer empty plaza blocks
     if(plaza){
       const kind=prof===DISTRICT_PROFILES.port?'containers':prof===DISTRICT_PROFILES.downtown||prof===DISTRICT_PROFILES.commercial?'parking':srand()<.72?'park':'parking';
       if(kind==='park'){
@@ -849,10 +849,10 @@ function addBuilding(x,z,w,d,h,style=null,lite=false){
     }
     // Dense quadrant blocks everywhere (lite detail keeps draw calls in check):
     // downtown tall, commercial mid-rise, residential/green lower with gaps.
-    const fourProb=district.profileName==='downtown'||district.profileName==='commercial'||district.profileName==='lodging'?.96:district.profileName==='residential'||district.profileName==='green'?.82:.72;
+    const fourProb=district.profileName==='downtown'||district.profileName==='commercial'||district.profileName==='lodging'?.98:district.profileName==='residential'||district.profileName==='green'?.94:.88; // v65
     if(srand()<fourProb){
       for(const ox of[-17,17])for(const oz of[-17,17]){
-        if((district.profileName==='residential'||district.profileName==='green')&&srand()<.14)continue; // garden / parking gap
+        if((district.profileName==='residential'||district.profileName==='green')&&srand()<.05)continue; // v65: rare garden gap
         const hBase=district.profileName==='downtown'?srand(34,92):district.profileName==='commercial'?srand(18,52):district.profileName==='lodging'?srand(10,26):srand(10,34);
         addBuilding(cx+ox,cz+oz,srand(23,29),srand(23,29),hh(hBase),district,true);
       }
@@ -869,9 +869,20 @@ function addBuilding(x,z,w,d,h,style=null,lite=false){
 // footprintClear keeps buildings off every road including the ring roads.
 {
   const outer=[-405,405],core=[];for(let i=0;i<ROADS.length-1;i++)core.push((ROADS[i]+ROADS[i+1])/2);
-  const spots=[];
-  for(const cx of outer)for(const cz of[...core,...outer])spots.push([cx,cz]);
-  for(const cz of outer)for(const cx of core)spots.push([cx,cz]);
+  // v65: far belt beyond the ring roads (centres +-495) fills the widened
+  // map edge; west is bay and the river rows are skipped by the water guard.
+  const far=[-495,495],spots=[],seenSpot=new Set();
+  const addSpot=(cx,cz)=>{const k=cx+','+cz;if(!seenSpot.has(k)){seenSpot.add(k);spots.push([cx,cz]);}};
+  for(const cx of outer)for(const cz of[...core,...outer])addSpot(cx,cz);
+  for(const cz of outer)for(const cx of core)addSpot(cx,cz);
+  for(const cx of far)for(const cz of[...core,...outer,...far])addSpot(cx,cz);
+  for(const cz of far)for(const cx of[...core,...outer])addSpot(cx,cz);
+  // v65: second far row (+-540). The Yodo north bank (Nishiyodogawa /
+  // Yodogawa / Higashiyodogawa) previously had almost no blocks: the
+  // +-405 row sits in the river and was skipped by the water guard.
+  const far2=[-540,540];
+  for(const cx of far2)for(const cz of[...core,...outer,...far])addSpot(cx,cz);
+  for(const cz of far2)for(const cx of[...core,...outer,...far])addSpot(cx,cz);
   for(const [cx,cz] of spots){
     if(isWaterAt(cx,cz)||cx<GEO.bayX+24)continue;
     if(nearRailCorridor(cx,cz,31))continue;
@@ -879,21 +890,48 @@ function addBuilding(x,z,w,d,h,style=null,lite=false){
     if(expresswayInfo(cx,cz).deckDist<31)continue;
     if(nearLandmark(cx,cz,6))continue;
     const district=districtAt(cx,cz);
+    const isFar=Math.abs(cx)>450||Math.abs(cz)>450;
     const roll=srand();
-    if(roll<.30){ // park with trees (instanced later via parkTreeSpots)
+    if(roll<(isFar?.10:.16)){ // park with trees (instanced later via parkTreeSpots)
       box(66,.36,66,new THREE.MeshStandardMaterial({color:0x7da05e,roughness:1}),cx,.18,cz,scene,false);
       box(66,.40,5,concreteMat,cx,.20,cz,scene,false);box(5,.40,66,concreteMat,cx,.20,cz,scene,false);
       for(const ox of[-24,-12,12,24])for(const oz of[-24,-12,12,24])if(srand()<.72)parkTreeSpots.push([cx+ox+srand(-3,3),cz+oz+srand(-3,3),'park']);
-    }else if(roll<.45){ // parking
+    }else if(roll<(isFar?.16:.24)){ // parking
       box(66,.36,66,new THREE.MeshStandardMaterial({color:0x3d4248,roughness:.97}),cx,.18,cz,scene,false);
       for(let i=-3;i<=3;i++){parkingLineTransforms.push([cx+i*9,cz-18,0]);parkingLineTransforms.push([cx+i*9,cz+18,0]);}
     }else{
       box(66,.36,66,profileGroundMat(district),cx,.18,cz,scene,false);
-      for(const ox of[-17,17])for(const oz of[-17,17]){
-        if(srand()<.18)continue; // breathing room: outer belt stays airier
-        addBuilding(cx+ox,cz+oz,srand(22,28),srand(22,28),Math.max(7,srand(9,30)*district.height),district,true);
+      const oxs=cx>520?[-22,6]:cx<-520?[-6,22]:[-17,17];
+      const ozs=cz>520?[-22,6]:cz<-520?[-6,22]:[-17,17];
+      const north3=cz<-350; // Nishiyodogawa / Yodogawa / Higashiyodogawa
+      for(const ox of oxs)for(const oz of ozs){
+        if(srand()<(isFar?.04:.06))continue; // v65: outer/far belt filled in
+        const before=cityStats.buildings;
+        if(north3&&srand()<.28){ // machi-koba: low wide workshop / warehouse
+          addBuilding(cx+ox,cz+oz,srand(28,34),srand(18,23),srand(8,13),
+            {...district,mats:[12,12,3,6],sign:.30},isFar?2:true);
+        }else if(north3&&srand()<.45){ // taller mansion blocks along the river side
+          addBuilding(cx+ox,cz+oz,srand(23,29),srand(21,27),Math.max(14,srand(22,46)*district.height),district,isFar?2:true);
+        }else{
+          addBuilding(cx+ox,cz+oz,srand(22,28),srand(22,28),Math.max(7,srand(10,34)*district.height),district,isFar?2:true);
+        }
+        if(isFar&&cityStats.buildings>before)cityStats.farBeltBuildings++;
+        if(north3&&cityStats.buildings>before)cityStats.northBuildings=(cityStats.northBuildings||0)+1;
       }
     }
+  }
+}
+
+// v65: Yodo north-bank strip (between the river edge and the north ring
+// road): a continuous row of mansions / workshops / shops so the three
+// north wards read as built-up from the bridges. footprintClear keeps
+// every slab off the river, ring road, rail and radial avenues.
+{
+  for(const cx of[-315,-225,-135,-45,45,135,225,315,405])for(const ox of[-16,16]){
+    const x=cx+ox,district=districtAt(x,-428),before=cityStats.buildings;
+    if(srand()<.22)addBuilding(x,-428,28,14,srand(8,12),{...district,mats:[12,3,6],sign:.34},true); // workshop
+    else addBuilding(x,-428,srand(24,28),14,Math.max(11,srand(16,38)*district.height),district,true); // mansion
+    if(cityStats.buildings>before)cityStats.northBuildings=(cityStats.northBuildings||0)+1;
   }
 }
 
@@ -2550,7 +2588,7 @@ const skinMats=[
   ['#c7895c','rgba(150,84,50,.10)'],['#9c6545','rgba(110,60,38,.11)']
 ].map(([base,blotch])=>{
   const tex=skinTexture(base,blotch);
-  return new THREE.MeshPhysicalMaterial({map:tex,bumpMap:tex,bumpScale:.0012,roughnessMap:tex,roughness:.68,specularIntensity:.34,clearcoat:.018,clearcoatRoughness:.82,sheen:.30,sheenRoughness:.72,sheenColor:new THREE.Color(0xffc9a3),envMapIntensity:.38});
+  return new THREE.MeshPhysicalMaterial({map:tex,bumpMap:tex,bumpScale:.0010,roughnessMap:tex,roughness:.62,specularIntensity:.30,clearcoat:.012,clearcoatRoughness:.85,sheen:.38,sheenRoughness:.68,sheenColor:new THREE.Color(0xffc9a3),envMapIntensity:.34}); // v65: softer skin
 });
 const lipMats=[0xb98a7c,0xab7a6e,0xc09686].map(c=>new THREE.MeshPhysicalMaterial({color:c,roughness:.52,clearcoat:.16,clearcoatRoughness:.62}));
 const eyeWhiteMat=new THREE.MeshPhysicalMaterial({color:0xded5c8,roughness:.42,clearcoat:.22,clearcoatRoughness:.4});
@@ -2588,7 +2626,7 @@ function fabricTexture(hex,style){
     x.beginPath();x.moveTo(18,0);x.lineTo(18,h);x.moveTo(w-18,0);x.lineTo(w-18,h);x.stroke();x.setLineDash([]);
   },2,2);
 }
-const clothes=[0x3a4c5e,0x7e3b42,0x4c5f50,0xb09a72,0x55506b,0xd6d1c4,0x2c3036,0x8a5f45,0x767e88,0x3c5148,0x9aa3a8,0x4a3f38].map((c,i)=>{
+const clothes=[0x3a4c5e,0x7e3b42,0x4c5f50,0xb09a72,0x55506b,0xd6d1c4,0x2c3036,0x8a5f45,0x767e88,0x3c5148,0x9aa3a8,0x4a3f38,0x6b7f8e,0xa2675a,0x44586b,0xc4b49a,0x5e6e5a,0x8e8a7a].map((c,i)=>{ // v65: wider muted wardrobe
   const tex=fabricTexture('#'+c.toString(16).padStart(6,'0'),i%4);
   return new THREE.MeshPhysicalMaterial({map:tex,bumpMap:tex,bumpScale:.005,roughnessMap:tex,roughness:.95,sheen:.34,sheenRoughness:.82,sheenColor:new THREE.Color(0xffffff),envMapIntensity:.16});
 });
@@ -2606,7 +2644,7 @@ function hairTexture(hex){
     }
   },2,2);
 }
-const hairMats=[0x171412,0x2d1d14,0x4b301c,0x71502f,0x8b8d90].map(c=>{
+const hairMats=[0x171412,0x2d1d14,0x4b301c,0x71502f,0x8b8d90,0x241a16,0x5c4632,0xb8b4ac].map(c=>{
   const tex=hairTexture('#'+c.toString(16).padStart(6,'0'));
   return new THREE.MeshPhysicalMaterial({map:tex,bumpMap:tex,bumpScale:.008,roughnessMap:tex,roughness:.66,specularIntensity:.55,sheen:.72,sheenRoughness:.48,sheenColor:new THREE.Color(0xffe0bd),envMapIntensity:.42});
 });
@@ -2617,7 +2655,7 @@ const shoeMats=[0x24262a,0xf0eee8,0x7a3b2e,0x315a8c,0x59636b].map((c,i)=>{
 const soleMat=new THREE.MeshStandardMaterial({color:0xe9e4d8,roughness:.92,bumpScale:.004});
 const contactShadowTex=canvasTex(128,128,(x,w,h)=>{
   x.clearRect(0,0,w,h);const g=x.createRadialGradient(64,64,4,64,64,62);
-  g.addColorStop(0,'rgba(0,0,0,.58)');g.addColorStop(.38,'rgba(0,0,0,.38)');g.addColorStop(.72,'rgba(0,0,0,.16)');g.addColorStop(1,'rgba(0,0,0,0)');
+  g.addColorStop(0,'rgba(0,0,0,.50)');g.addColorStop(.38,'rgba(0,0,0,.32)');g.addColorStop(.72,'rgba(0,0,0,.13)'); // v65: softer contact shadowg.addColorStop(1,'rgba(0,0,0,0)');
   x.fillStyle=g;x.fillRect(0,0,w,h);
 });
 contactShadowTex.wrapS=contactShadowTex.wrapT=THREE.ClampToEdgeWrapping;
@@ -2847,8 +2885,8 @@ function makeHuman(opts={}){
   const shadow=new THREE.Mesh(new THREE.PlaneGeometry(.72,1.04),contactShadowMat);
   shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.035,.035);shadow.renderOrder=1;group.add(shadow);
 
-  const height=opts.height??rand(1.54,1.85);
-  const build=opts.build??rand(.82,1.22);          // slim -> broad
+  const height=opts.height??rand(1.52,1.87);
+  const build=opts.build??rand(.80,1.24); // v65: wider body variety          // slim -> broad
   const female=opts.female??(Math.random()<.48);
   const shoulderW=(female?.386:.438)*build*rand(.96,1.04);
   const hipW=(female?.348:.318)*build*rand(.96,1.05);
@@ -3354,7 +3392,9 @@ for(let i=0;i<200;i++){
   else if(i<168){x=rand(-235,-165);z=rand(-260,-165);} // home / west residential streets (sparser)
   else{[x,z]=randomSidewalkPoint();}
   if(isWaterAt(x,z)||x<GEO.bayX+18){[x,z]=randomSidewalkPoint();}
-  makePed(x,z);
+  const ped=makePed(x,z);
+  ped.zone=i<88?'centre':i<132?'landmark':i<152?'station':i<168?'residential':'other'; // v65 time-of-day mix
+  ped.active=true;
 }
 // People who can be shot/punched outside the sidewalk crowd: clerks, vendors,
 // waiting passengers and train passengers. They share one hit/fall system.
@@ -3921,6 +3961,27 @@ const shops=[
   {name:'みなとコンビニ',type:'convenience',x:-343.2,z:42,side:-1,sign:'コンビニ',color:0x1d7a4f,item:{label:'港の弁当セット',price:680,kind:'healArmor'}},
   {name:'にしコンビニ',type:'convenience',x:-163.2,z:-312,side:-1,sign:'コンビニ',color:0x6a1b9a,item:{label:'朝食セット',price:560,kind:'stamina'}},
   {name:'いくのコンビニ',type:'convenience',x:253.2,z:240,side:-1,sign:'コンビニ',color:0xad1457,item:{label:'焼きそばパンセット',price:590,kind:'heal'}},
+  // v65: more enterable places (bookstore / gym / sento / clinic / school /
+  // office / izakaya / home centre / game centre + north supermarket and
+  // south drugstore). Appended at the end so saved insideShop indices stay
+  // valid; interiors live on a second row (z=900) clear of home (2600,700)
+  // and the landmark interiors (3050+). Facades sit on avenue sidewalks,
+  // clear of roads / elevated rail / expressway / water (verified in v65).
+  {name:'本屋うめだ',type:'bookstore',x:106.8,z:-68,side:1,sign:'本屋',color:0x5d4037,item:{label:'雑誌・文庫セット',price:700,kind:'stamina'},interior:new THREE.Vector3(700,0,900)},
+  {name:'ジムなにわ',type:'gym',x:-196.8,z:112,side:1,sign:'ジム',color:0x00838f,item:{label:'プロテイン・タオル',price:800,kind:'stamina'},interior:new THREE.Vector3(770,0,900)},
+  {name:'銭湯みなみ',type:'sento',x:73.2,z:222,side:-1,sign:'銭湯',color:0x1565c0,item:{label:'風呂上がりセット',price:900,kind:'healArmor'},interior:new THREE.Vector3(840,0,900)},
+  {name:'クリニックひがし',type:'clinic',x:226.8,z:68,side:1,sign:'病院',color:0x2e9e5b,item:{label:'診察・点滴セット',price:2000,kind:'full'},interior:new THREE.Vector3(910,0,900)},
+  {name:'なにわ学校',type:'school',x:343.2,z:-152,side:-1,sign:'学校',color:0xef6c00,item:{label:'給食セット',price:600,kind:'heal'},interior:new THREE.Vector3(980,0,900)},
+  {name:'オフィスきたまち',type:'office',x:-16.8,z:-222,side:-1,sign:'オフィス',color:0x37474f,item:{label:'社食セット',price:750,kind:'heal'},interior:new THREE.Vector3(1050,0,900)},
+  {name:'居酒屋てんのうじ',type:'izakaya',x:106.8,z:68,side:1,sign:'居酒屋',color:0x8a1f2d,item:{label:'串カツ盛り合わせ',price:1100,kind:'healArmor'},interior:new THREE.Vector3(1120,0,900)},
+  {name:'ホームセンターみなと',type:'homecenter',x:-253.2,z:212,side:1,sign:'ホームセンター',color:0x2e7d32,item:{label:'工具セット',price:1600,kind:'armor'},interior:new THREE.Vector3(1190,0,900)},
+  {name:'ゲームセンターひらの',type:'gamecenter',x:343.2,z:68,side:-1,sign:'ゲーム',color:0x6a1b9a,item:{label:'クレーンゲーム景品',price:600,kind:'stamina'},interior:new THREE.Vector3(1260,0,900)},
+  {name:'スーパーきた',type:'supermarket',x:16.8,z:-480,side:1,sign:'スーパー',color:0x2e7d32,item:{label:'北岸の惣菜セット',price:820,kind:'heal'},interior:new THREE.Vector3(1330,0,900)},
+  {name:'ドラッグみなみ',type:'pharmacy',x:196.8,z:330,side:1,sign:'ドラッグ',color:0xad1457,item:{label:'救急・日用品セット',price:1150,kind:'full'},interior:new THREE.Vector3(1400,0,900)},
+  // v65 north-bank enterable places (Nishiyodogawa / Yodogawa / Higashiyodogawa)
+  {name:'食堂にしよど',type:'food',x:-253.2,z:-480,side:1,sign:'食堂',color:0xef6c00,item:{label:'町工場の定食',price:850,kind:'healArmor'},interior:new THREE.Vector3(1470,0,900)},
+  {name:'ホームセンターよどがわ',type:'homecenter',x:-73.2,z:-480,side:1,sign:'ホームセンター',color:0x2e7d32,item:{label:'工具・園芸セット',price:1500,kind:'armor'},interior:new THREE.Vector3(1540,0,900)},
+  {name:'薬局ひがしよど',type:'pharmacy',x:196.8,z:-480,side:1,sign:'薬局',color:0x1565c0,item:{label:'救急セット',price:1200,kind:'full'},interior:new THREE.Vector3(1610,0,900)},
 ];
 const shopMatCache=new Map();
 function smat(color,rough=.82,metal=0){
@@ -4123,6 +4184,20 @@ function shopExterior(shop){
   }else if(shop.type==='electronics'){
     for(let i=0;i<4;i++)sbox(shop,.62,.85,.62,smat(productColors[(i*3)%12],.6),px,.44,shop.z-4.8+i*.78,scene,true);
     menuBoard(4.4,'携帯修理');
+  }else{ // v65 facilities: board + crates + type prop on the sidewalk
+    menuBoard(-3.8,shop.sign);menuBoard(4.0,'営業中');
+    for(let i=0;i<3;i++)crate(5.8,.22+i*.43,productColors[(i*4+2)%12]);
+    if(shop.type==='sento'||shop.type==='izakaya')for(const z of[-6.2,6.2]){
+      const lan=new THREE.Mesh(new THREE.SphereGeometry(.40,12,9),nightGlowMat(0xff8a5c,.26,2.1));
+      lan.position.set(px,3.4,shop.z+z);lan.scale.y=1.25;scene.add(lan);markShootable(lan,'shop',{shop});}
+    if(shop.type==='clinic'){const crossMat=nightGlowMat(0x2e9e5b,.35,1.8);
+      sbox(shop,.16,1.5,.5,crossMat,shop.x-side*1.7,5.9,shop.z-6.8);
+      sbox(shop,.16,.5,1.5,crossMat,shop.x-side*1.7,5.9,shop.z-6.8);}
+    if(shop.type==='gym')for(let i=0;i<3;i++){
+      const ball=new THREE.Mesh(new THREE.SphereGeometry(.34,14,10),smat(productColors[i*4%12],.55));
+      ball.position.set(px,.35,shop.z+1.6+i*.8);ball.castShadow=true;scene.add(ball);markShootable(ball,'shop',{shop});}
+    if(shop.type==='homecenter')for(let i=0;i<4;i++)
+      sbox(shop,.55,.75,.55,smat(0x3f7d3a,.95),px,.38,shop.z-1.8+i*.85,scene,true); // plant pots
   }
   // price poster + opening-hours board on every shopfront
   const hours=signPlane('9:00-23:00','#263238',1.9,.62,shop.x-side*1.62,3.55,shop.z+7.6,faceRy);
@@ -4215,6 +4290,128 @@ function buildRegularShop(shop){
       signPlane(label,'#263238',2.6,.46,c.x+tx,1.28,c.z+tz+.82,0);
       for(let i=0;i<7;i++)sbox(shop,.42,.10,.62,smat(productColors[(i+label.length)%productColors.length],.4,.3),c.x+tx-2.25+i*.75,1.02,c.z+tz+rand(-.3,.3));
     }
+  }else if(type==='bookstore'){
+    shelfUnit(shop,c,-7.8,-3.4,0,'雑誌');shelfUnit(shop,c,-7.8,.8,0,'マンガ');
+    shelfUnit(shop,c,0,-3.4,0,'文庫・小説');shelfUnit(shop,c,0,.8,0,'実用書');
+    shelfUnit(shop,c,7.8,-3.4,0,'文具');tableSet(shop,c,7.8,1.8,4);
+    signPlane('新刊コーナー','#5d4037',4.6,.72,c.x-3.9,3.5,c.z-8.62,0);
+    for(let i=0;i<5;i++)sbox(shop,1.15,.16,.85,smat(productColors[i*2%12],.75),c.x+5.6+i*1.25,.95,c.z+3.4); // flat display stacks
+    sbox(shop,6.4,.85,1.15,smat(0x8a5a34,.72),c.x+8.2,.43,c.z+3.4);
+  }else if(type==='gym'){
+    const mirror=new THREE.Mesh(new THREE.PlaneGeometry(17,3.4),glassMat);
+    mirror.position.set(c.x,2.5,c.z-8.68);scene.add(mirror);markShootable(mirror,'glass',{shop});
+    signPlane('トレーニングルーム','#00838f',6.4,.8,c.x,4.75,c.z-8.62,0);
+    for(let i=0;i<4;i++){const tx=-8.4+i*4.4; // treadmills facing the mirror
+      sbox(shop,1.15,.28,3.1,smat(0x263238,.6,.3),c.x+tx,.30,c.z-4.6);
+      sbox(shop,1.05,.12,2.7,smat(0x14181f,.85),c.x+tx,.48,c.z-4.6);
+      sbox(shop,.10,1.25,.10,steelMat,c.x+tx-.5,1.05,c.z-6.0);sbox(shop,.10,1.25,.10,steelMat,c.x+tx+.5,1.05,c.z-6.0);
+      const scr=sbox(shop,.95,.62,.07,smat(0x9fd8ef,.3),c.x+tx,1.78,c.z-6.05);scr.rotation.x=-.22;}
+    for(let i=0;i<3;i++){const bx=-7.5+i*5.2; // benches + dumbbell rack
+      sbox(shop,.62,.42,2.5,smat(0x37474f,.8),c.x+bx,.45,c.z+.6);
+      for(const dz of[-.8,.8]){const bar=cyl(.035,.035,1.7,steelMat,c.x+bx,.78,c.z+.6+dz,scene,8);bar.rotation.z=Math.PI/2;
+        for(const dx of[-.78,.78]){const plate=cyl(.30,.30,.12,darkMat,c.x+bx+dx,.78,c.z+.6+dz,scene,14);plate.rotation.z=Math.PI/2;}}}
+    sbox(shop,7.5,1.05,.75,smat(0x455a64,.55,.4),c.x+7.6,.53,c.z-1.2);
+    signPlane('ダンベル','#263238',2.6,.5,c.x+7.6,1.42,c.z-.78,0);
+    for(let i=0;i<6;i++){const ball=new THREE.Mesh(new THREE.SphereGeometry(.42,14,10),smat(productColors[i*2%12],.6));
+      ball.position.set(c.x+4.9+i*1.05,.43,c.z+2.6);ball.castShadow=true;scene.add(ball);markShootable(ball,'shop',{shop});}
+    for(let i=0;i<4;i++)sbox(shop,2.6,.07,1.15,smat(productColors[i*3%12],.95),c.x-8.6+i*3.1,.06,c.z+3.2); // yoga mats
+  }else if(type==='sento'){
+    signPlane('男湯','#1565c0',3.4,1.15,c.x-6.5,3.9,c.z-8.62,0);
+    signPlane('女湯','#c62828',3.4,1.15,c.x+6.5,3.9,c.z-8.62,0);
+    for(const bx of[-6.5,6.5]){ // tiled baths with steaming water surface
+      sbox(shop,10.5,1.05,5.6,smat(0x7fb3c8,.45),c.x+bx,.53,c.z-5.2);
+      const water=new THREE.Mesh(new THREE.PlaneGeometry(9.7,4.8),
+        new THREE.MeshPhysicalMaterial({color:0x5fb6d9,roughness:.12,metalness:.05,clearcoat:.7,transparent:true,opacity:.88,envMapIntensity:.9}));
+      water.rotation.x=-Math.PI/2;water.position.set(c.x+bx,1.02,c.z-5.2);scene.add(water);markShootable(water,'shop',{shop});
+      sbox(shop,10.5,2.6,.35,smat(0xbfe0ee,.5),c.x+bx,2.3,c.z-8.45); // tile mural wall
+      for(let i=0;i<4;i++){sbox(shop,.62,.42,.62,smat(0xe8e4da,.7),c.x+bx-3.6+i*2.4,.21,c.z-1.4); // washing stools
+        cyl(.16,.13,.24,smat(productColors[i*3%12],.6),c.x+bx-3.6+i*2.4,.55,c.z-1.4,scene,10);}}
+    for(let i=0;i<8;i++)sbox(shop,1.05,2.05,.55,smat(i%2?0xd8cfb8:0xc9b896,.8),c.x-10.6+i*1.18,1.03,c.z+2.6); // lockers
+    signPlane('脱衣所・ロッカー','#263238',4.2,.62,c.x-6.5,2.55,c.z+2.92,0);
+    sbox(shop,3.6,1.5,.9,smat(0x8a5a34,.72),c.x+8.4,.75,c.z+2.4); // bandai counter
+    fridgeUnit(shop,c,10.2,-.6,0,'牛乳・ジュース');
+  }else if(type==='clinic'){
+    const crossMat=nightGlowMat(0x2e9e5b,.3,1.5);
+    sbox(shop,.18,1.7,.55,crossMat,c.x,4.6,c.z-8.55);sbox(shop,.18,.55,1.7,crossMat,c.x,4.6,c.z-8.55);
+    signPlane('受付・待合室','#2e9e5b',5.2,.78,c.x,3.55,c.z-8.62,0);
+    for(let r=0;r<2;r++)for(let i=0;i<6;i++){ // waiting chairs
+      sbox(shop,.62,.10,.58,smat(0x7fb3c8,.8),c.x-8.8+i*1.55,.48,c.z-3.4+r*2.1);
+      sbox(shop,.62,.72,.10,smat(0x7fb3c8,.8),c.x-8.8+i*1.55,.92,c.z-3.68+r*2.1);
+      sbox(shop,.08,.46,.08,steelMat,c.x-8.8+i*1.55,.23,c.z-3.4+r*2.1);}
+    for(const bx of[5.2,9.6]){ // examination beds + curtains
+      sbox(shop,2.1,.72,4.6,smat(0xe8e4da,.7),c.x+bx,.52,c.z-4.6);
+      sbox(shop,1.9,.22,4.3,smat(0xbfe0ee,.9),c.x+bx,.98,c.z-4.6);
+      sbox(shop,1.5,.28,.85,smat(0xffffff,.95),c.x+bx,1.12,c.z-6.2);
+      const curtain=new THREE.Mesh(new THREE.PlaneGeometry(4.4,2.5),
+        new THREE.MeshStandardMaterial({color:0xcfe4d8,roughness:.95,side:THREE.DoubleSide,transparent:true,opacity:.92}));
+      curtain.position.set(c.x+bx-1.55,1.85,c.z-4.6);curtain.rotation.y=Math.PI/2;scene.add(curtain);markShootable(curtain,'shop',{shop});}
+    shelfUnit(shop,c,-8.2,1.6,0,'お薬');shelfUnit(shop,c,-.6,1.6,0,'衛生用品');
+    signPlane('診察室','#263238',3.2,.62,c.x+7.4,3.3,c.z-8.62,0);
+  }else if(type==='school'){
+    const board=sbox(shop,13,3.4,.22,smat(0x245b4a,.85),c.x-2,2.75,c.z-8.55);
+    signPlane('なにわ学校　今日の給食','#ffffff',8.6,.95,c.x-2,3.55,c.z-8.40,0);
+    signPlane('牛乳・パン・シチュー','#ffffff',6.4,.72,c.x-2,2.35,c.z-8.40,0);
+    for(let r=0;r<3;r++)for(let i=0;i<5;i++){const dx=-9.2+i*3.4,dz=-4.4+r*3.1; // desks + chairs
+      sbox(shop,1.35,.09,.85,smat(0xc9a06a,.72),c.x+dx,.74,c.z+dz);
+      for(const lx of[-.55,.55])sbox(shop,.08,.70,.08,steelMat,c.x+dx+lx,.36,c.z+dz);
+      sbox(shop,.58,.09,.55,smat(0x8a5a34,.8),c.x+dx,.46,c.z+dz+1.0);
+      sbox(shop,.58,.62,.09,smat(0x8a5a34,.8),c.x+dx,.82,c.z+dz+1.28);
+      sbox(shop,.52,.07,.38,smat(productColors[(i+r)%12],.75),c.x+dx,.83,c.z+dz);}
+    for(let i=0;i<8;i++)sbox(shop,1.02,1.85,.5,smat(0xb8a888,.8),c.x+7.2+i*0+ (i%4)*1.12,.93,c.z-5.5+Math.floor(i/4)*2.6); // shoe lockers
+    signPlane('下駄箱','#263238',2.6,.55,c.x+8.9,2.25,c.z-5.2,0);
+    const globe=new THREE.Mesh(new THREE.SphereGeometry(.52,16,12),smat(0x5d94b8,.55));
+    globe.position.set(c.x+9.8,1.35,c.z+1.8);globe.castShadow=true;scene.add(globe);markShootable(globe,'shop',{shop});
+    cyl(.07,.16,.85,smat(0x6d4c41,.8),c.x+9.8,.43,c.z+1.8,scene,10);
+  }else if(type==='office'){
+    signPlane('なにわ商事　大阪支店','#37474f',8.8,1.05,c.x,4.35,c.z-8.62,0);
+    for(let r=0;r<2;r++)for(let i=0;i<4;i++){const dx=-8.6+i*4.3,dz=-4.6+r*4.0; // desk rows + monitors
+      sbox(shop,3.4,.12,1.7,smat(0xe8e4da,.6),c.x+dx,.76,c.z+dz);
+      for(const lx of[-1.5,1.5])sbox(shop,.12,.72,1.5,smat(0x9fb4bd,.55,.35),c.x+dx+lx,.37,c.z+dz);
+      for(const mx of[-.85,.85]){const mon=sbox(shop,1.05,.68,.07,smat(0x9fd8ef,.3),c.x+dx+mx,1.28,c.z+dz-.42);mon.rotation.x=-.10;
+        sbox(shop,.85,.05,.34,smat(0x263238,.6),c.x+dx+mx,.85,c.z+dz+.18);}
+      sbox(shop,.62,.10,.60,smat(0x37474f,.85),c.x+dx,.50,c.z+dz+1.35);
+      sbox(shop,.62,.85,.11,smat(0x37474f,.85),c.x+dx,.98,c.z+dz+1.64);}
+    tableSet(shop,c,7.9,1.6,4); // meeting table
+    const wb=sbox(shop,6.8,2.7,.16,smat(0xf7f7f2,.5),c.x+8.6,2.7,c.z-8.5);
+    signPlane('今月の目標','#c62828',4.6,.72,c.x+8.6,3.45,c.z-8.38,0);
+    for(let i=0;i<4;i++)sbox(shop,1.0,2.0,.6,smat(0x9fb4bd,.55,.35),c.x-11.2+i*1.15,1.0,c.z+2.8); // filing cabinets
+  }else if(type==='izakaya'){
+    sbox(shop,15.5,1.22,1.5,smat(0x6d4c41,.7),c.x-1.5,.61,c.z-6.6,scene,true); // counter
+    sbox(shop,15.5,.14,1.85,smat(0x8a5a34,.6),c.x-1.5,1.29,c.z-6.6);
+    for(let i=0;i<7;i++){cyl(.34,.30,.72,smat(0xb7372e,.8),c.x-7.8+i*2.1,.36,c.z-4.9,scene,12); // counter stools
+      cyl(.30,.34,.34,steelMat,c.x-7.8+i*2.1,1.53,c.z-6.9,scene,12);}
+    signPlane('串カツ・焼鳥・おでん','#8a1f2d',8.8,1.15,c.x-1.5,4.15,c.z-8.62,0);
+    for(const [tx,tz] of [[-8.5,-1.2],[-2.8,-1.2],[2.9,-1.2],[8.4,-1.2],[-5.6,2.6],[.4,2.6],[6.4,2.6]])
+      tableSet(shop,c,tx,tz,4);
+    for(let i=0;i<6;i++){const lan=new THREE.Mesh(new THREE.SphereGeometry(.36,12,9),nightGlowMat(0xff8a5c,.30,2.2));
+      lan.position.set(c.x-9+i*3.6,4.35,c.z-3.2);lan.scale.y=1.25;scene.add(lan);markShootable(lan,'shop',{shop});}
+    fridgeUnit(shop,c,9.8,-6.9,0,'ドリンク');
+  }else if(type==='homecenter'){
+    shelfUnit(shop,c,-7.8,-3.6,0,'工具');shelfUnit(shop,c,-7.8,.6,0,'園芸');
+    shelfUnit(shop,c,0,-3.6,0,'日用品');shelfUnit(shop,c,0,.6,0,'収納');
+    for(let i=0;i<5;i++)sbox(shop,5.6,.22,.62,smat(0xc9a06a,.85),c.x+7.9,.25+i*.30,c.z-4.4); // lumber stack
+    signPlane('木材・合板','#6d4c41',3.6,.62,c.x+7.9,2.15,c.z-4.4,0);
+    for(let i=0;i<6;i++){cyl(.34,.27,.55,smat(0xb87333,.85),c.x+5.4+i*1.05,.28,c.z-.6,scene,11);
+      const bush=new THREE.Mesh(new THREE.IcosahedronGeometry(.48,1),smat(0x3f7d3a,1));
+      bush.position.set(c.x+5.4+i*1.05,.92,c.z-.6);bush.scale.y=.85;scene.add(bush);markShootable(bush,'shop',{shop});}
+    for(let i=0;i<4;i++)sbox(shop,1.15,.95,.85,smat(productColors[i*3%12],.65),c.x-8.8+i*2.2,.48,c.z+3.3); // storage boxes
+  }else if(type==='gamecenter'){
+    signPlane('ゲームセンター','#6a1b9a',8.2,1.1,c.x,4.55,c.z-8.62,0);
+    for(let i=0;i<6;i++){const ax=-9.3+i*3.35; // arcade cabinets
+      sbox(shop,1.65,2.25,1.05,smat(productColors[i*2%12],.55),c.x+ax,1.13,c.z-6.9);
+      const scr=new THREE.Mesh(new THREE.PlaneGeometry(1.30,1.05),
+        new THREE.MeshBasicMaterial({color:[0x38c8ff,0xff5aa8,0xffd23f,0x7be495,0x9a6bff,0xff8a5c][i]}));
+      scr.position.set(c.x+ax,1.62,c.z-6.34);scr.rotation.x=-.16;scene.add(scr);markShootable(scr,'glass',{shop});
+      sbox(shop,1.45,.12,.62,smat(0x263238,.55),c.x+ax,.92,c.z-6.15);
+      cyl(.07,.07,.22,smat(0xc62828,.5),c.x+ax-.35,1.08,c.z-6.15,scene,8);}
+    for(let i=0;i<3;i++){const gx=5.6+i*3.1; // crane machines
+      sbox(shop,2.5,2.5,1.6,smat(0xf2e2ec,.55),c.x+gx,1.25,c.z-1.4);
+      const glass=new THREE.Mesh(new THREE.PlaneGeometry(2.15,1.65),glassMat);
+      glass.position.set(c.x+gx,1.72,c.z-.56);scene.add(glass);markShootable(glass,'glass',{shop});
+      for(let j=0;j<6;j++){const prize=new THREE.Mesh(new THREE.SphereGeometry(.24,10,8),smat(productColors[(j+i)%12],.8));
+        prize.position.set(c.x+gx-.75+(j%3)*.75,.78+Math.floor(j/3)*.42,c.z-.85);scene.add(prize);}
+      signPlane('クレーン','#ad1457',1.9,.45,c.x+gx,2.78,c.z-.56,0);}
+    for(let i=0;i<4;i++)tableSet(shop,c,-8.6+i*4.6,2.4,2); // versus tables
   }else{
     // food / cafe / bakery: kitchen counter, display case, tables and menu
     sbox(shop,15.5,1.18,1.55,smat(0x8a5a34,.68),c.x-1.5,.59,c.z-6.9,scene,true);
@@ -4256,12 +4453,13 @@ function buildRegularShop(shop){
   shop.entrancePos=new THREE.Vector3(c.x,0,c.z+6.55);
   const clerk=makeShopPerson(shop,c.x+2.15,c.z+7.35,Math.PI,'clerk',shop.color);
   shop.clerkRig=clerk.rig;shop.clerkVictim=clerk.victim;
-  if(type==='convenience'||type==='supermarket'||type==='food')
+  if(type==='convenience'||type==='supermarket'||type==='food'||type==='izakaya'||type==='sento'||type==='clinic')
     makeShopPerson(shop,c.x-4.6,c.z-5.6,0,'clerk',shop.color); // shelf-stocking second clerk
-  const customerSpots=type==='food'||type==='cafe'||type==='bakery'
+  const seatedTypes=['food','cafe','bakery','izakaya','clinic','school','office'];
+  const customerSpots=seatedTypes.includes(type)
     ?[[-8.5,-1.55,Math.PI],[2.5,-1.55,Math.PI],[.2,2.85,0]]
     :[[-5.5,-1.2,rand(Math.PI*2)],[4.8,-.4,rand(Math.PI*2)],[-1.5,2.9,Math.PI]];
-  shop.customers=customerSpots.map(([px,pz,ry])=>makeShopPerson(shop,c.x+px,c.z+pz,ry,'customer',null,type==='food'||type==='cafe'||type==='bakery'));
+  shop.customers=customerSpots.map(([px,pz,ry])=>makeShopPerson(shop,c.x+px,c.z+pz,ry,'customer',null,seatedTypes.includes(type)));
 }
 function buildMall(shop){
   const c=shop.interior;
@@ -4964,10 +5162,11 @@ function updateLandmarks(dt,now){
 {
   let regularShopIndex=0;
   shops.forEach(shop=>{
-    if(shop.landmark){buildLandmarkInterior(shop);return;}
+    if(shop.landmark){cityStats.enterable++;buildLandmarkInterior(shop);return;}
     shop.bounds=shop.mall?{hx:42,hz:28,height:13}:{hx:13,hz:9,height:6};
-    shop.interior=shop.mall?new THREE.Vector3(2200,0,700):new THREE.Vector3(700+(regularShopIndex++)*70,0,700);
+    if(!shop.interior)shop.interior=shop.mall?new THREE.Vector3(2200,0,700):new THREE.Vector3(700+(regularShopIndex++)*70,0,700); // v65 preset interiors kept
     if(shop.type==='convenience')cityStats.enterableConvenience++;
+    cityStats.enterable++;
     if(shop.mall)buildMall(shop);
     else{shopExterior(shop);buildRegularShop(shop);}
   });
@@ -5721,7 +5920,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:64,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:65,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,
@@ -9450,8 +9649,108 @@ function updatePolice(dt,now){
   }
 }
 
+// v65: time-of-day pedestrian mix. There was NO time-based reduction before
+// (fixed 200 people); a quiet street was just distribution + culling. Now
+// the active count and where people gather follow the hour, changing only
+// for people far from the player, a few at a time, so nobody pops in/out:
+// morning = station fronts / bus stops / arterials, noon = shopping
+// streets / centre / food shops, evening = station + shopping + home
+// streets, night = entertainment centre / eateries (residential thins),
+// late night = fewer overall but centre / station / convenience stores
+// stay populated (floor ~130 of 200, centre ~69 + station ~17).
+const PED_TIME_KEYS=[ // hour, centre, landmark, station, residential, other
+  [0,.78,.55,.85,.38,.44],[5,.78,.55,.85,.38,.44],[6.5,.88,.62,.95,.68,.66],
+  [8,.98,.78,1,.90,.86],[10,1,1,1,1,1],[16,1,1,1,1,1],
+  [18,.98,.94,1,.96,.92],[20,.95,.88,.92,.62,.72],[22,.88,.72,.88,.48,.56],
+  [24,.78,.55,.85,.38,.44]];
+const PED_ZONES=['centre','landmark','station','residential','other'];
+function pedActiveFraction(zone,hour){
+  const zi=PED_ZONES.indexOf(zone)+1;
+  for(let i=0;i<PED_TIME_KEYS.length-1;i++){
+    const a=PED_TIME_KEYS[i],b=PED_TIME_KEYS[i+1];
+    if(hour>=a[0]&&hour<=b[0])return lerp(a[zi],b[zi],(hour-a[0])/Math.max(.01,b[0]-a[0]));
+  }
+  return 1;
+}
+function pedAnchorPoint(hour){
+  const late=hour>=23||hour<5,night=hour>=19.5||hour<5,morning=hour>=5&&hour<9.5,
+        noon=hour>=9.5&&hour<16.5,evening=hour>=16.5&&hour<19.5;
+  // weights: station / bus stop / shop front / centre street / landmark / residential
+  const w=late?[.26,.06,.30,.30,.04,.04]:night?[.16,.06,.26,.36,.10,.06]:
+          morning?[.34,.22,.06,.26,.04,.08]:noon?[.10,.06,.34,.30,.14,.06]:
+          evening?[.28,.12,.24,.18,.06,.12]:[.18,.10,.20,.28,.10,.14];
+  let r=Math.random(),kind=0;while(kind<5&&r>w[kind]){r-=w[kind];kind++;}
+  for(let tries=0;tries<8;tries++){
+    let x,z;
+    if(kind===0){const st=choice(railStations);x=st.entrance.x+rand(-14,14);z=st.entrance.z+rand(-14,14);}
+    else if(kind===1&&busStops.length){const bs=choice(busStops);x=bs.shelterX+rand(-7,7);z=bs.shelterZ+rand(-7,7);}
+    else if(kind===2){const pool=shops.filter(sh=>sh.returnPos&&(late?sh.type==='convenience':
+        night?['izakaya','food','cafe','convenience'].includes(sh.type):
+        noon?['food','cafe','bakery','supermarket','convenience','bookstore'].includes(sh.type):true));
+      const sh=choice(pool.length?pool:shops.filter(sh2=>sh2.returnPos));
+      x=sh.returnPos.x+rand(-9,9);z=sh.returnPos.z+rand(-9,9);}
+    else if(kind===3){ // centre streets; at night the entertainment blocks
+      if(night){const c=choice([[0,62],[45,196],[-45,62],[90,132],[0,-22]]);x=c[0]+rand(-34,34);z=c[1]+rand(-26,26);}
+      else{const road=choice(ROADS.filter(v=>Math.abs(v)<=180)),side=Math.random()<.5?-14.5:14.5,p=rand(-260,260);
+        if(Math.random()<.5){x=road+side;z=p;}else{x=p;z=road+side;}}}
+    else if(kind===4){const lm=choice(LANDMARKS),a=rand(Math.PI*2),rr=rand(lm.r*.5,lm.r+24);
+      x=lm.x+Math.cos(a)*rr;z=lm.z+Math.sin(a)*rr;}
+    else if(Math.random()<.5){x=rand(-235,-165);z=rand(-260,-165);} // west residential
+    else{x=rand(195,355);z=rand(195,355);} // danchi south-east
+    if(!isWaterAt(x,z)&&x>GEO.bayX+18&&Math.abs(x)<445&&Math.abs(z)<445)return [x,z];
+  }
+  return randomSidewalkPoint();
+}
+let pedTimeTimer=0;
+function updatePedTimeMix(dt){
+  pedTimeTimer-=dt;if(pedTimeTimer>0)return;pedTimeTimer=2.2;
+  const hour=worldState.hour;
+  let budget=4; // gradual: at most 4 activate/deactivate per tick
+  for(const zone of PED_ZONES){
+    const members=peds.filter(p=>p.zone===zone);
+    const target=Math.round(members.length*pedActiveFraction(zone,hour));
+    let active=members.filter(p=>p.active).length;
+    if(active>target){
+      for(const ped of members){
+        if(budget<=0||active<=target)break;
+        if(!ped.active||ped.dead||ped.hasDog||ped.flee>0)continue;
+        if(ped.group.position.distanceToSquared(player.pos)<7225)continue; // never vanish near the player
+        ped.active=false;ped.group.visible=false;
+        ped.group.position.set(2400+peds.indexOf(ped)*3,-5,2400); // parked off-map
+        active--;budget--;
+      }
+    }else if(active<target){
+      for(const ped of members){
+        if(budget<=0||active>=target)break;
+        if(ped.active||ped.dead)continue;
+        let placed=false;
+        for(let tries=0;tries<6&&!placed;tries++){
+          const [x,z]=pedAnchorPoint(hour);
+          if(Math.hypot(x-player.pos.x,z-player.pos.z)<55)continue; // no pop-in
+          ped.group.position.set(x,0,z);placed=true;
+        }
+        if(!placed)continue;
+        ped.active=true;ped.hp=100;ped.fall=0;ped.flee=0;ped.panic=0;ped.currentSpeed=0;
+        active++;budget--;
+      }
+    }
+  }
+  // Drift: one far-away person per tick relocates to a time-appropriate
+  // anchor, so the distribution itself follows the hour (station fronts in
+  // the morning, shopping streets at noon, entertainment centre at night).
+  const far=peds.filter(p=>p.active&&!p.dead&&p.flee<=0&&!p.hasDog&&
+    p.group.position.distanceToSquared(player.pos)>12100);
+  if(far.length){
+    const ped=choice(far),[x,z]=pedAnchorPoint(hour);
+    if(Math.hypot(x-player.pos.x,z-player.pos.z)>70)ped.group.position.set(x,0,z);
+  }
+  cityStats.pedActive=peds.filter(p=>p.active).length;
+}
+window.__pedStats=()=>({total:peds.length,active:peds.filter(p=>p.active).length,
+  byZone:Object.fromEntries(PED_ZONES.map(z=>[z,peds.filter(p=>p.zone===z&&p.active).length+'/'+peds.filter(p=>p.zone===z).length]))});
 let pedFrame=0;
 function updatePeds(dt){
+  updatePedTimeMix(dt);
   pedFrame++;
   const nowSec=performance.now()/1000;reportCd=Math.max(0,reportCd-dt);recordCd=Math.max(0,recordCd-dt);
   for(const person of stationPeople){
@@ -9472,6 +9771,7 @@ function updatePeds(dt){
     const g=ped.group;
     const distSq=g.position.distanceToSquared(player.pos);
     const lod=distSq<2025?2:distSq<8100?1:0; // detail <45m, medium <90m, silhouette beyond
+    if(!ped.active){g.visible=false;continue;} // v65: off-duty at this hour (parked off-map)
     g.visible=distSq<36100||ped.dead; // v62: hidden beyond ~190m (fog covers the pop)
     if(lod!==ped.detail){ped.detail=lod;ped.rig.setDetail(lod===2,lod>=1);}
     const wantShadow=distSq<4900; // real cast shadows within ~70m; contact blob beyond
@@ -9850,7 +10150,7 @@ const dogs=[];
   const darkD=new THREE.MeshStandardMaterial({color:0x1c1a18,roughness:.55});
   const pinkD=new THREE.MeshStandardMaterial({color:0xc98a8a,roughness:.6});
   const collarMats=[0xc62828,0x1565c0,0x2e7d52,0xef6c00].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.6}));
-  const owners=peds.filter((_,i)=>i%9===3).slice(0,6);
+  const owners=peds.filter((_,i)=>i%9===3).slice(0,6);owners.forEach(o=>o.hasDog=true); // v65: owners stay active
   owners.forEach((owner,i)=>{
     const coat=new THREE.MeshStandardMaterial({color:coats[i%coats.length],roughness:.94});
     const g=new THREE.Group();const body=new THREE.Group();body.position.y=.40;g.add(body);
@@ -11078,7 +11378,7 @@ function animateFrame(){
   }
   cullTimer-=dt;
   if(cullTimer<=0){cullTimer=.5;const cullScale=[1,.62,.42,.30][qualityLevel];
-    for(const ped of peds)ped.group.visible=ped.group.position.distanceToSquared(player.pos)<25600*cullScale; // visible <160m, less when quality drops
+    for(const ped of peds)ped.group.visible=ped.active!==false&&ped.group.position.distanceToSquared(player.pos)<25600*cullScale; // visible <160m, less when quality drops
     for(const cat of cats)cat.g.visible=cat.g.position.distanceToSquared(player.pos)<25600*cullScale;
     for(const pg of pigeons)pg.g.visible=pg.g.position.distanceToSquared(player.pos)<25600||pg.state==='fly';
     for(const pb of parkedBikes)pb.visible=pb===player.bike?.g||pb.position.distanceToSquared(player.pos)<12100;
