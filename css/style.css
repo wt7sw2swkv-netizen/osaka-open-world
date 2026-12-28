@@ -86,3 +86,10 @@ button{touch-action:none;-webkit-user-select:none;user-select:none}
 @media(max-width:560px){#btnRun{width:62px;height:62px}#btnJump{width:64px;height:64px}}
 /* keep controls clear of iPhone home indicator in landscape */
 @media(max-height:500px){#stick{bottom:max(14px,env(safe-area-inset-bottom))}#buttons{bottom:max(12px,env(safe-area-inset-bottom))}#sideButtons{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 116px)}}
+
+/* v14 HUD: long station labels + steadier touch feedback */
+#sideButtons button{max-width:42vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#objective{backdrop-filter:blur(6px)}
+#minimap{box-shadow:0 6px 22px rgba(0,0,0,.42),inset 0 0 0 1px rgba(255,255,255,.25)}
+#message{max-width:min(92vw,600px)}
+@media(max-width:560px){#sideButtons button{max-width:46vw;font-size:13px}}
