@@ -36,7 +36,7 @@ const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.08,innerWidt
 scene.add(camera);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',stencil:false});
 renderer.setSize(innerWidth,innerHeight);
-const pixelRatioMax=Math.min(devicePixelRatio||1,innerWidth<900?1.0:1.35);let pixelRatioCap=innerWidth<900?.85:pixelRatioMax;let qualityLevel=innerWidth<900?1:0;
+const pixelRatioMax=Math.min(devicePixelRatio||1,innerWidth<900?1.4:1.5);let pixelRatioCap=innerWidth<900?1.18:pixelRatioMax;let qualityLevel=innerWidth<900?1:0; // v55: start sharp; shed shadows/far/culling before resolution
 renderer.setPixelRatio(pixelRatioCap);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true; // refreshed every other frame in animateFrame
@@ -47,7 +47,7 @@ $('game').appendChild(renderer.domElement);
 
 const hemi=new THREE.HemisphereLight(0xe6edf0,0x776c5c,1.55); scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff2d5,3.2);
-sun.castShadow=true; sun.shadow.mapSize.set(innerWidth<900?768:1400,innerWidth<900?768:1400);
+sun.castShadow=true; sun.shadow.mapSize.set(innerWidth<900?640:1400,innerWidth<900?640:1400);
 {const sr=innerWidth<900?44:58;sun.shadow.camera.left=-sr;sun.shadow.camera.right=sr;sun.shadow.camera.top=sr;sun.shadow.camera.bottom=-sr;}
 sun.shadow.camera.near=10;sun.shadow.camera.far=320;sun.shadow.bias=-0.00012;sun.shadow.normalBias=.022;sun.shadow.radius=1.35;
 scene.add(sun,sun.target);
@@ -60,7 +60,7 @@ scene.add(sun,sun.target);
 function canvasTex(w,h,draw,rx=1,ry=1){
   const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
-  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(innerWidth<900?4:8,renderer.capabilities.getMaxAnisotropy());t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); // oblique roads/buildings stay crispt.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
 }
 function noise(ctx,w,h,n,alpha){for(let i=0;i<n;i++){ctx.fillStyle=`rgba(${srand(255)|0},${srand(255)|0},${srand(255)|0},${alpha})`;ctx.fillRect(srand(w),srand(h),srand(1,3),srand(1,3));}}
 const asphaltTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#33373c';x.fillRect(0,0,w,h);noise(x,w,h,5200,.010);noise(x,w,h,2600,.006);
@@ -5281,50 +5281,91 @@ moon.position.set(-420,330,-620);scene.add(moon);
 
 // Synthesized audio
 let audioCtx=null,engineOsc=null,engineOsc2=null,engineGain=null,engineFilter=null,ambienceGain=null,rainGain=null,skidGain=null,trainGain=null,windGain=null,trainClackCd=0;
-let crowdGain=null,shopGain=null,trafficGain=null,waterGain=null,insectGain=null,noiseBufferShared=null;
+let crowdGain=null,shopGain=null,trafficGain=null,waterGain=null,insectGain=null,noiseBufferShared=null,engineNoiseGain=null,engineNoiseFilter=null,rainGain2=null;
 function initAudio(){
   if(audioCtx)return;try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();
-    const master=audioCtx.createGain();master.gain.value=.82;
-    const comp=audioCtx.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=6;comp.knee.value=18;comp.attack.value=.004;comp.release.value=.24;
-    master.connect(comp).connect(audioCtx.destination);audioCtx.__master=master;
-    // generated hall reverb send (modern, spacious; no recordings)
-    try{const conv=audioCtx.createConvolver(),len=audioCtx.sampleRate*1.6,imp=audioCtx.createBuffer(2,len,audioCtx.sampleRate);
-      for(let ch=0;ch<2;ch++){const d=imp.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6);}
-      conv.buffer=imp;const wet=audioCtx.createGain();wet.gain.value=.16;master.connect(conv);conv.connect(wet);wet.connect(comp);}catch(e){}
-    engineOsc=audioCtx.createOscillator();engineGain=audioCtx.createGain();engineOsc.type='triangle';engineGain.gain.value=0;
-    const filter=audioCtx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=420;engineFilter=filter;
-    engineOsc.connect(filter).connect(engineGain).connect(audioCtx.__master||audioCtx.destination);engineOsc.start();
-    engineOsc2=audioCtx.createOscillator();engineOsc2.type='triangle';engineOsc2.frequency.value=104;
-    const engineGain2=audioCtx.createGain();engineGain2.gain.value=.35;
-    engineOsc2.connect(engineGain2).connect(filter);engineOsc2.start();
+    // v55 mix bus: gentle glue compression + generated room + short city
+    // reflection delay, so one-shot sounds sit in a space instead of
+    // sounding like raw oscillators pasted on top of the game.
+    const master=audioCtx.createGain();master.gain.value=.9;
+    const hp=audioCtx.createBiquadFilter();hp.type='highpass';hp.frequency.value=26;hp.Q.value=.5;
+    const comp=audioCtx.createDynamicsCompressor();comp.threshold.value=-16;comp.ratio.value=4;comp.knee.value=22;comp.attack.value=.003;comp.release.value=.18;
+    master.connect(hp).connect(comp).connect(audioCtx.destination);audioCtx.__master=master;
+    try{const conv=audioCtx.createConvolver(),len=Math.floor(audioCtx.sampleRate*1.35),imp=audioCtx.createBuffer(2,len,audioCtx.sampleRate);
+      for(let ch=0;ch<2;ch++){const d=imp.getChannelData(ch);let lp=0;for(let i=0;i<len;i++){const w=Math.random()*2-1;lp+=.24*(w-lp);d[i]=lp*Math.pow(1-i/len,2.2)*1.7;}}
+      conv.buffer=imp;const wet=audioCtx.createGain();wet.gain.value=.11;master.connect(conv);conv.connect(wet);wet.connect(comp);}catch(e){}
+    try{const delay=audioCtx.createDelay(.4);delay.delayTime.value=.105;
+      const fb=audioCtx.createGain();fb.gain.value=.16;const dlp=audioCtx.createBiquadFilter();dlp.type='lowpass';dlp.frequency.value=2300;
+      const echo=audioCtx.createGain();echo.gain.value=.045;master.connect(delay);delay.connect(dlp).connect(fb).connect(delay);dlp.connect(echo).connect(comp);}catch(e){}
+    // Pink-ish noise (integrated white) — far less hissy/cheap than raw white.
     const noiseBuf=audioCtx.createBuffer(1,audioCtx.sampleRate*2,audioCtx.sampleRate),nd=noiseBuf.getChannelData(0);
-    for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
-    const mkNoise=(freq,type,gain)=>{const src=audioCtx.createBufferSource();src.buffer=noiseBuf;src.loop=true;const f=audioCtx.createBiquadFilter();f.type=type;f.frequency.value=freq;const g=audioCtx.createGain();g.gain.value=gain;src.connect(f).connect(g).connect(audioCtx.__master||audioCtx.destination);src.start();return g;};
-    ambienceGain=mkNoise(520,'lowpass',.018);rainGain=mkNoise(2600,'bandpass',0);skidGain=mkNoise(1150,'bandpass',0);trainGain=mkNoise(240,'lowpass',0);windGain=mkNoise(880,'bandpass',0);
+    {let b0=0,b1=0,b2=0;for(let i=0;i<nd.length;i++){const w=Math.random()*2-1;
+      b0=.997*b0+.029*w;b1=.985*b1+.032*w;b2=.95*b2+.048*w;nd[i]=clamp((b0+b1+b2+w*.05)*3.2,-1,1);}}
     noiseBufferShared=noiseBuf;
-    crowdGain=mkNoise(620,'bandpass',0);shopGain=mkNoise(1050,'bandpass',0);trafficGain=mkNoise(210,'lowpass',0);waterGain=mkNoise(430,'bandpass',0);insectGain=mkNoise(4300,'bandpass',0);
+    engineOsc=audioCtx.createOscillator();engineGain=audioCtx.createGain();engineOsc.type='sawtooth';engineGain.gain.value=0;
+    const filter=audioCtx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=420;filter.Q.value=.8;engineFilter=filter;
+    const engineBody=audioCtx.createBiquadFilter();engineBody.type='peaking';engineBody.frequency.value=180;engineBody.Q.value=.7;engineBody.gain.value=4;
+    engineOsc.connect(filter).connect(engineBody).connect(engineGain).connect(master);engineOsc.start();
+    engineOsc2=audioCtx.createOscillator();engineOsc2.type='square';engineOsc2.frequency.value=104;
+    const engineGain2=audioCtx.createGain();engineGain2.gain.value=.16;
+    engineOsc2.connect(engineGain2).connect(filter);engineOsc2.start();
+    {const src=audioCtx.createBufferSource();src.buffer=noiseBuf;src.loop=true;
+      engineNoiseFilter=audioCtx.createBiquadFilter();engineNoiseFilter.type='bandpass';engineNoiseFilter.frequency.value=760;engineNoiseFilter.Q.value=.65;
+      engineNoiseGain=audioCtx.createGain();engineNoiseGain.gain.value=.10;
+      src.connect(engineNoiseFilter).connect(engineNoiseGain).connect(engineGain);src.start();}
+    const mkNoise=(freq,type,gain,q=.55)=>{const src=audioCtx.createBufferSource();src.buffer=noiseBuf;src.loop=true;src.playbackRate.value=rand(.94,1.06);
+      const f=audioCtx.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q;
+      const g=audioCtx.createGain();g.gain.value=gain;src.connect(f).connect(g).connect(master);src.start();return g;};
+    ambienceGain=mkNoise(460,'lowpass',.014);rainGain=mkNoise(1900,'bandpass',0,.42);rainGain2=mkNoise(5200,'highpass',0,.4);
+    skidGain=mkNoise(1350,'bandpass',0,1.15);trainGain=mkNoise(210,'lowpass',0);windGain=mkNoise(760,'bandpass',0,.42);
+    crowdGain=mkNoise(540,'bandpass',0,.48);shopGain=mkNoise(920,'bandpass',0,.45);trafficGain=mkNoise(165,'lowpass',0);
+    waterGain=mkNoise(390,'bandpass',0,.5);insectGain=mkNoise(4600,'bandpass',0,2.2);
     // slow swells so loops do not sound like static hiss
     const swell=(gain,rate,depth)=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=rate;g.gain.value=depth;o.connect(g);g.connect(gain.gain);o.start();};
     swell(crowdGain,.13,.004);swell(shopGain,.09,.003);swell(waterGain,.07,.006);swell(windGain,.05,.004);
   }catch(e){}
 }
+function audioEnv(g,t,vol,attack,dur){
+  g.gain.setValueAtTime(.0001,t);
+  g.gain.exponentialRampToValueAtTime(Math.max(.0002,vol),t+Math.max(.003,attack));
+  g.gain.exponentialRampToValueAtTime(.0001,t+Math.max(dur,attack+.02));
+}
 function beep(freq,dur,type='sine',vol=.08,slide=0){
   if(!audioCtx)return;const t=audioCtx.currentTime;
-  // Reiwa UI tone: soft sine+harmonic through a gentle lowpass, no square buzz.
-  const lp=audioCtx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3200;lp.Q.value=.4;
-  const g=audioCtx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  // v55: layered partials + soft lowpass + musical envelope. Square/saw
+  // requests become mellow harmonic stacks, never a raw buzzer.
+  const lp=audioCtx.createBiquadFilter();lp.type='lowpass';lp.Q.value=.55;
+  lp.frequency.setValueAtTime(clamp(freq*7,950,6800),t);
+  lp.frequency.exponentialRampToValueAtTime(clamp(freq*3.2,620,4200),t+dur);
+  const g=audioCtx.createGain();audioEnv(g,t,vol*.92,.008,dur);
   lp.connect(g).connect(audioCtx.__master||audioCtx.destination);
-  for(const [mult,amp] of [[1,1],[2,.28],[3,.08]]){
-    const o=audioCtx.createOscillator();o.type=type==='sawtooth'&&mult===1?'triangle':'sine';
-    o.frequency.setValueAtTime(freq*mult,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,(freq+slide)*mult),t+dur);
-    const og=audioCtx.createGain();og.gain.value=amp;o.connect(og).connect(lp);o.start(t);o.stop(t+dur+.02);
+  const partials=type==='square'?[[1,1],[3,.16],[5,.045]]:type==='sawtooth'?[[1,1],[2,.34],[3,.15],[4,.06]]:type==='triangle'?[[1,1],[3,.10],[5,.025]]:[[1,1],[2,.20],[3,.05]];
+  for(const [mult,amp] of partials){
+    const o=audioCtx.createOscillator();o.type='sine';o.detune.value=rand(-2.5,2.5);
+    o.frequency.setValueAtTime(freq*mult,t);
+    if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(28,(freq+slide)*mult),t+dur);
+    const og=audioCtx.createGain();og.gain.value=amp;o.connect(og).connect(lp);o.start(t);o.stop(t+dur+.06);
   }
 }
 function noiseBurst(dur=.14,vol=.22,freq=1400){
-  if(!audioCtx)return;const len=audioCtx.sampleRate*dur,buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate),d=buf.getChannelData(0);
-  for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
-  const src=audioCtx.createBufferSource(),f=audioCtx.createBiquadFilter(),g=audioCtx.createGain();
-  src.buffer=buf;f.type='lowpass';f.frequency.value=freq;g.gain.value=vol;src.connect(f).connect(g).connect(audioCtx.__master||audioCtx.destination);src.start();
+  if(!audioCtx||!noiseBufferShared)return;const t=audioCtx.currentTime;
+  // v55 impact: pink-noise body + brighter crack layer + sub thump for
+  // low sounds, all with fast-attack / exponential-decay envelopes.
+  const mkLayer=(type,f,q,amp,rate=1)=>{
+    const src=audioCtx.createBufferSource();src.buffer=noiseBufferShared;src.loop=true;src.playbackRate.value=rate*rand(.94,1.06);
+    const flt=audioCtx.createBiquadFilter();flt.type=type;flt.Q.value=q;
+    flt.frequency.setValueAtTime(f,t);flt.frequency.exponentialRampToValueAtTime(Math.max(60,f*.55),t+dur);
+    const g=audioCtx.createGain();audioEnv(g,t,vol*amp,.0035,dur);
+    src.connect(flt).connect(g).connect(audioCtx.__master||audioCtx.destination);
+    src.start(t,rand(1.4));src.stop(t+dur+.05);
+  };
+  mkLayer('lowpass',freq,.55,1);
+  if(freq>420)mkLayer('bandpass',Math.min(6200,freq*1.9),.75,.34,1.12);
+  if(freq<950){const o=audioCtx.createOscillator();o.type='sine';
+    const f0=clamp(freq/6.5,42,118);o.frequency.setValueAtTime(f0*1.35,t);
+    o.frequency.exponentialRampToValueAtTime(f0*.72,t+Math.min(dur,.32));
+    const g=audioCtx.createGain();audioEnv(g,t,vol*.52,.006,Math.min(dur*1.15,.42));
+    o.connect(g).connect(audioCtx.__master||audioCtx.destination);o.start(t);o.stop(t+dur+.08);}
 }
 
 
@@ -5349,20 +5390,28 @@ function audioDest(pan=0){
 }
 function toneAt(pos,freq,dur,type='sine',vol=.06,slide=0,maxDist=55,delay=0){
   if(!audioCtx||!started)return;const sp=audioSpatial(pos,maxDist);if(sp.vol<=.003)return;
-  const o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime+delay;
-  o.type=type;o.frequency.setValueAtTime(freq,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),t+dur);
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol*sp.vol,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+dur);
-  o.connect(g).connect(audioDest(sp.pan));o.start(t);o.stop(t+dur+.03);
+  const t=audioCtx.currentTime+delay;
+  const lp=audioCtx.createBiquadFilter();lp.type='lowpass';lp.Q.value=.5;
+  lp.frequency.value=clamp(freq*6,850,6200);
+  const g=audioCtx.createGain();audioEnv(g,t,vol*sp.vol,.011,dur);
+  lp.connect(g).connect(audioDest(sp.pan));
+  const partials=type==='square'?[[1,1],[3,.13]]:type==='sawtooth'?[[1,1],[2,.28],[3,.10]]:type==='triangle'?[[1,1],[3,.08]]:[[1,1],[2,.16]];
+  for(const [mult,amp] of partials){
+    const o=audioCtx.createOscillator();o.type='sine';o.detune.value=rand(-2,2);
+    o.frequency.setValueAtTime(freq*mult,t);
+    if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(28,(freq+slide)*mult),t+dur);
+    const og=audioCtx.createGain();og.gain.value=amp;o.connect(og).connect(lp);o.start(t);o.stop(t+dur+.06);
+  }
 }
 function noiseAt(pos,dur=.14,vol=.16,freq=1200,maxDist=55,delay=0,type='lowpass'){
   if(!audioCtx||!started||!noiseBufferShared)return;const sp=audioSpatial(pos,maxDist);if(sp.vol<=.003)return;
+  const t=audioCtx.currentTime+delay;
   const src=audioCtx.createBufferSource();src.buffer=noiseBufferShared;src.loop=true;
-  src.playbackRate.value=rand(.88,1.12);
-  const f=audioCtx.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=type==='bandpass'?.8:.4;
-  const g=audioCtx.createGain(),t=audioCtx.currentTime+delay;
-  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol*sp.vol,t+Math.min(.03,dur*.3));
-  g.gain.exponentialRampToValueAtTime(.001,t+dur);
-  src.connect(f).connect(g).connect(audioDest(sp.pan));src.start(t,rand(1.5));src.stop(t+dur+.03);
+  src.playbackRate.value=rand(.9,1.1);
+  const f=audioCtx.createBiquadFilter();f.type=type;f.Q.value=type==='bandpass'?.72:.5;
+  f.frequency.setValueAtTime(freq,t);f.frequency.exponentialRampToValueAtTime(Math.max(70,freq*.72),t+dur);
+  const g=audioCtx.createGain();audioEnv(g,t,vol*sp.vol,Math.min(.025,dur*.22),dur);
+  src.connect(f).connect(g).connect(audioDest(sp.pan));src.start(t,rand(1.4));src.stop(t+dur+.05);
 }
 // Formant-ish murmur: pitch + two vowel resonances + syllable envelope.
 // Intelligibility comes from the subtitle; the sound is a nearby voice.
@@ -5413,6 +5462,77 @@ function screamAt(pos,female=false,intensity=1){
   noiseAt(pos,dur*.7,.05*intensity,2400,70,0,'bandpass'); // breath
 }
 function gaspAt(pos,female=false){voiceAt(pos,{female,pitch:female?rand(330,410):rand(190,240),dur:.32,vol:.07,excited:true,maxDist:34});noiseAt(pos,.16,.035,1800,34,0,'bandpass');}
+// v55 dedicated vehicle / weapon voices (formant-filtered, enveloped).
+function hornSound(pos=null,vol=.17,dur=.44){
+  if(!audioCtx)return;const sp=pos?audioSpatial(pos,95):{vol:1,pan:0};if(sp.vol<=.004)return;
+  const t=audioCtx.currentTime,dest=audioDest(sp.pan);
+  const lp=audioCtx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2750;lp.Q.value=.6;
+  const out=audioCtx.createGain();out.gain.setValueAtTime(.0001,t);
+  out.gain.exponentialRampToValueAtTime(vol*sp.vol,t+.028);
+  out.gain.setValueAtTime(vol*sp.vol,t+Math.max(.05,dur-.11));
+  out.gain.exponentialRampToValueAtTime(.0001,t+dur+.13);
+  lp.connect(out).connect(dest);
+  for(const f0 of [400,500]){ // dual-tone car horn
+    for(const [mult,amp,type] of [[1,.62,'sawtooth'],[2,.20,'sawtooth'],[3,.075,'square']]){
+      const o=audioCtx.createOscillator();o.type=type;
+      o.frequency.setValueAtTime(f0*mult*1.014,t);
+      o.frequency.exponentialRampToValueAtTime(f0*mult,t+.07);
+      const bp=audioCtx.createBiquadFilter();bp.type='bandpass';bp.Q.value=.85;
+      bp.frequency.value=clamp(f0*mult*1.55,620,2400);
+      const g=audioCtx.createGain();g.gain.value=amp;
+      o.connect(bp).connect(g).connect(lp);o.start(t);o.stop(t+dur+.16);
+    }
+  }
+  if(noiseBufferShared){const src=audioCtx.createBufferSource();src.buffer=noiseBufferShared;src.loop=true;
+    const bp=audioCtx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1750;bp.Q.value=.7;
+    const g=audioCtx.createGain();audioEnv(g,t,vol*.10*sp.vol,.02,dur);
+    src.connect(bp).connect(g).connect(dest);src.start(t,rand(1.2));src.stop(t+dur+.05);}
+}
+function bellSound(pos=null,vol=.055,strikes=2){
+  if(!audioCtx)return;const sp=pos?audioSpatial(pos,55):{vol:1,pan:0};if(sp.vol<=.004)return;
+  for(let s=0;s<strikes;s++){const t=audioCtx.currentTime+s*.17;
+    for(const [f,amp,dec] of [[2093,1,.55],[2637,.42,.38],[3520,.22,.26],[5274,.08,.16]]){
+      const o=audioCtx.createOscillator();o.type='sine';o.frequency.value=f*rand(.998,1.002);
+      const g=audioCtx.createGain();audioEnv(g,t,vol*amp*sp.vol,.002,dec);
+      o.connect(g).connect(audioDest(sp.pan));o.start(t);o.stop(t+dec+.05);
+    }}
+}
+function boatHornSound(vol=.11,dur=.85){
+  if(!audioCtx)return;const t=audioCtx.currentTime;
+  const lp=audioCtx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=950;lp.Q.value=.7;
+  const out=audioCtx.createGain();out.gain.setValueAtTime(.0001,t);
+  out.gain.exponentialRampToValueAtTime(vol,t+.09);
+  out.gain.setValueAtTime(vol,t+Math.max(.12,dur-.18));
+  out.gain.exponentialRampToValueAtTime(.0001,t+dur+.22);
+  lp.connect(out).connect(audioCtx.__master||audioCtx.destination);
+  for(const f0 of [174.6,233.1])for(const [mult,amp] of [[1,.7],[2,.24],[3,.09]]){
+    const o=audioCtx.createOscillator();o.type='sawtooth';
+    o.frequency.setValueAtTime(f0*mult*.985,t);o.frequency.exponentialRampToValueAtTime(f0*mult,t+.12);
+    const g=audioCtx.createGain();g.gain.value=amp;o.connect(g).connect(lp);o.start(t);o.stop(t+dur+.26);
+  }
+}
+function sirenSound(vol=.035){
+  if(!audioCtx)return;const t=audioCtx.currentTime;
+  const lp=audioCtx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2600;lp.Q.value=.6;
+  const g=audioCtx.createGain();audioEnv(g,t,vol,.05,.62);lp.connect(g).connect(audioCtx.__master||audioCtx.destination);
+  for(const [mult,amp] of [[1,1],[2,.14]]){
+    const o=audioCtx.createOscillator();o.type='sine';
+    o.frequency.setValueAtTime(720*mult,t);
+    o.frequency.exponentialRampToValueAtTime(1180*mult,t+.30);
+    o.frequency.exponentialRampToValueAtTime(760*mult,t+.60);
+    const og=audioCtx.createGain();og.gain.value=amp;o.connect(og).connect(lp);o.start(t);o.stop(t+.68);
+  }
+}
+function gunSound(weapon){
+  const id=weapon.id;
+  noiseBurst(id==='shotgun'?.27:id==='sniper'?.36:weapon.type==='flame'?.20:id==='smg'?.09:.15,
+    id==='sniper'?.40:id==='shotgun'?.38:id==='smg'?.19:.29,weapon.sound[1]);
+  beep(weapon.sound[0],id==='sniper'?.26:id==='shotgun'?.20:.12,'sawtooth',id==='sniper'?.16:.11,-Math.min(95,weapon.sound[0]*.62));
+  // city echo tail + action/shell tick
+  setTimeout(()=>noiseBurst(.16,.055,760),95);
+  if(weapon.type==='gun')setTimeout(()=>{noiseBurst(.03,.035,3400);beep(rand(2900,3400),.035,'sine',.012,-500);},id==='shotgun'?155:58);
+  if(id==='rocket'){noiseBurst(.58,.32,400);beep(58,.52,'sawtooth',.15,-24);}
+}
 function shoutAt(pos,text,female=false){
   showSubtitle((female?'女性':'男性')+'「'+text+'」',1.5);
   voiceAt(pos,{female,pitch:female?rand(300,380):rand(165,205),dur:Math.min(1.5,.45+text.length*.09),vol:.10,excited:true,maxDist:48});
@@ -6516,11 +6636,7 @@ function shoot(now){
   recoilYaw=clamp(recoilYaw+rand(-1,1)*weapon.recoil*.006,-.035,.035);
   muzzle.intensity=weapon.type==='flame'?22:weapon.id==='sniper'||weapon.id==='shotgun'||weapon.id==='rocket'?52:34;
   // Distinct synthesized reports: crack + body thump + mechanical tail.
-  noiseBurst(weapon.id==='shotgun'?.26:weapon.id==='sniper'?.34:weapon.type==='flame'?.18:weapon.id==='smg'?.085:.14,
-    weapon.id==='sniper'?.42:weapon.id==='shotgun'?.40:weapon.id==='smg'?.20:.30,weapon.sound[1]);
-  beep(weapon.sound[0],weapon.id==='sniper'?.24:weapon.id==='shotgun'?.18:.11,'sawtooth',weapon.id==='sniper'?.18:.12,-Math.min(95,weapon.sound[0]*.62));
-  if(weapon.type==='gun')setTimeout(()=>noiseBurst(.035,.055,2600),weapon.id==='shotgun'?150:55); // action / shell
-  if(weapon.id==='rocket'){noiseBurst(.55,.34,420);beep(58,.5,'sawtooth',.16,-24);}
+  gunSound(weapon);
   shake=Math.min(1,shake+.065*weapon.recoil);
   const baseDir=aimDirection(0),origin=camera.position.clone(),muzzlePos=muzzlePoint();
   if(weapon.type==='gun'){
@@ -7025,9 +7141,9 @@ let lastHorn=-99,hornReadyAt=0;
 function honk(){
   if(!started||(player.mode!=='drive'&&player.mode!=='bike'&&player.mode!=='boat'))return;
   const now=performance.now()/1000;if(now<hornReadyAt)return;hornReadyAt=now+.45;lastHorn=now;
-  if(player.mode==='bike'){beep(2093,.16,'sine',.05);setTimeout(()=>beep(2093,.14,'sine',.045),170);}
-  else if(player.mode==='boat'){beep(196,.55,'sine',.075);beep(147,.55,'sine',.06);}
-  else{beep(370,.34,'square',.055);beep(466,.34,'square',.045);}
+  if(player.mode==='bike')bellSound(null,.06,2);
+  else if(player.mode==='boat')boatHornSound(.12,.9);
+  else hornSound(null,.19,.46);
   const cp=player.mode==='bike'?player.pos:player.mode==='boat'?player.boat.group.position:player.car.group.position;
   const heading=player.mode==='bike'?player.bikeAngle:player.mode==='boat'?player.boat.angle:player.car.angle,fwd={x:Math.sin(heading),z:Math.cos(heading)};
   for(const ped of peds){
@@ -7193,7 +7309,7 @@ function callOwnCar(){
   beep(740,.10,'sine',.06);setTimeout(()=>beep(990,.12,'sine',.055),110);
   saveProgress();
 }
-function startGame(){if(started)return;started=true;initAudio();audioCtx?.resume();$('start').style.display='none';message(savedProgress&&savedProgress.pos?'前回の場所からスタート。右上マップで全体マップ、メニューで家リセット':'家からスタート。玄関から外へ、駐車スペースに車。ベッド回復/セーブ、クローゼット着替え',4.2);saveProgress();}
+function startGame(){if(started)return;started=true;initAudio();audioCtx?.resume();pickNaviVoice();$('start').style.display='none';message(savedProgress&&savedProgress.pos?'前回の場所からスタート。右上マップで全体マップ、メニューで家リセット':'家からスタート。玄関から外へ、駐車スペースに車。ベッド回復/セーブ、クローゼット着替え',4.2);saveProgress();}
 $('startBtn').addEventListener('pointerdown',e=>{e.preventDefault();startGame();});$('startBtn').addEventListener('touchstart',e=>{e.preventDefault();startGame();},{passive:false});
 $('startBtn').addEventListener('click',startGame);
 addEventListener('keydown',e=>{if(!started&&(e.code==='Enter'||e.code==='Space')){e.preventDefault();startGame();}});
@@ -7902,7 +8018,7 @@ let targetSpeed=(car.cruise||(car.cruise=rand(8.6,12.4)))*(worldState.rainAmount
     }
     const prevSpeed=car.speed;const maxDelta=(targetSpeed<car.speed?4.6:2.05)*dt;car.speed=clamp(car.speed+clamp(targetSpeed-car.speed,-maxDelta,maxDelta),0,14);
     if(car.tailMat)car.tailMat.color.setHex(targetSpeed<prevSpeed-1.5||(targetSpeed===0&&car.speed<.4)?0xff2630:0x8f1218);
-    if(targetSpeed===0&&prevSpeed>3&&car.group.position.distanceTo(player.pos)<42&&Math.random()<dt*.25)beep(choice([392,440]),.22,'square',.025);
+    if(targetSpeed===0&&prevSpeed>3&&car.group.position.distanceTo(player.pos)<42&&Math.random()<dt*.25)hornSound(car.group.position,.075,.30);
     car.moveAngle=angleLerp(car.moveAngle,car.angle,1-Math.exp(-2.6*dt));
     car.group.position.x+=Math.sin(car.moveAngle)*car.speed*dt;
     car.group.position.z+=Math.cos(car.moveAngle)*car.speed*dt;
@@ -8135,8 +8251,8 @@ function updatePolice(dt,now){
   const alertText=stage==='arrest'?`逮捕まで ${Math.max(0,(1-player.busted)*3.4).toFixed(1)}秒`:stage==='warn'?(player.mode==='drive'?'車を止めなさい。逃走・抵抗で手配度アップ':'止まりなさい。逃走・抵抗で手配度アップ'):stage==='surround'?'警察車両と警官が包囲している':stage==='pursuit'?'警察が追跡している。視界を切れば逃げ切れる':'';
   updatePoliceAlert(stage,player.busted,alertText);
   if(player.wanted>0&&nearest<88&&sirenCd<=0){
-    sirenCd=.68;const sv=clamp(1-nearest/88,.10,1)*.036;
-    beep(720,.3,'sine',sv,460);setTimeout(()=>beep(1180,.28,'sine',sv*.85,-460),300);
+    sirenCd=.68;const sv=clamp(1-nearest/88,.10,1)*.034;
+    sirenSound(sv);
   }
 }
 
@@ -9058,7 +9174,7 @@ function updateCyclists(dt,now){
     let target=c.speed*(worldState.rainAmount>.35?.78:1);
     if(ahead>0&&ahead<9&&side<2.4&&(player.mode==='walk'||player.mode==='bike')){
       target=Math.min(target,1.6);c.bellCd-=dt;
-      if(c.bellCd<=0&&started){c.bellCd=rand(5,11);beep(2093,.16,'sine',.045);setTimeout(()=>beep(2093,.14,'sine',.04),170);}
+      if(c.bellCd<=0&&started){c.bellCd=rand(5,11);bellSound(c.bike?.g?.position||player.pos,.045,2);}
       c.lateral=lerp(c.lateral,(c.vertical?Math.sign(g.position.x-player.pos.x||1):Math.sign(g.position.z-player.pos.z||1))*1.6,1-Math.exp(-3*dt));
     }else c.lateral=lerp(c.lateral,0,1-Math.exp(-2*dt));
     c.cur=lerp(c.cur??target,target,1-Math.exp(-2.2*dt));
@@ -9190,7 +9306,7 @@ function updateEnvironment(dt,now){
     smooth(insectGain,started&&day<.28&&worldState.rainAmount<.2&&!inShop&&!inHome?.006:0);
     safe('talk',()=>updateConversations(dt));safe('ambSnd',()=>updateAmbientSounds(dt,day));
   }
-  const indoors=player.insideShop>=0||player.station||player.mode==='train'||player.insideHome;if(rainGain)rainGain.gain.value=worldState.rainAmount*(indoors?.007:.030);
+  const indoors=player.insideShop>=0||player.station||player.mode==='train'||player.insideHome;if(rainGain)rainGain.gain.value=worldState.rainAmount*(indoors?.006:.026);if(rainGain2)rainGain2.gain.value=worldState.rainAmount*(indoors?.0015:.009);if(engineNoiseFilter&&engineOsc)engineNoiseFilter.frequency.value=clamp(engineOsc.frequency.value*7.5,520,3200);
   if(windGain){const spd=player.mode==='drive'&&player.car?Math.abs(player.car.speed):player.mode==='train'&&player.train?player.train.speed*.55:player.vel.length();windGain.gain.value=started?clamp((spd-4.2)/38,0,1)*.016:0;}
   if(trainGain){
     let trainLevel=0;
@@ -9206,7 +9322,7 @@ function updateEnvironment(dt,now){
   }
   hornCd-=dt;
   if(started&&worldState.weather==='rain'&&Math.random()<dt*.018){noiseBurst(1.4,.16,180);shake=Math.min(1,shake+.12);}
-  if(started&&hornCd<=0){hornCd=rand(7,18);if(cars.some(c=>!c.police&&c.group.position.distanceTo(player.pos)<55))beep(choice([392,440,494]),.32,'square',.022);}
+  if(started&&hornCd<=0){hornCd=rand(7,18);{const hc=cars.find(c=>!c.police&&c.group.position.distanceTo(player.pos)<55);if(hc)hornSound(hc.group.position,.07,.34);}}
 }
 function updateHomeDoors(dt){
   if(!home.doors)return;
@@ -9262,6 +9378,205 @@ function placeName(){
   if(x>220)return `${ward}・東部市街`;
   return `${ward}・なにわ市街`;
 }
+
+// ---- v55 car navigation: road route + banner + spoken guidance ----
+// Route follows the Osaka suji/toori grid (ROADS intersections) with
+// Dijkstra; connectors join the player/destination to the grid in an L so
+// the line stays road-like. Voice uses the device Japanese TTS (actual
+// car-navi style phrasing), with subtitle + soft chime as fallback.
+const navi={route:[],turns:[],targetKey:'',remaining:0,total:0,nextTurn:null,distToTurn:0,
+  announced:new Set(),timer:0,rerouteCd:0,offTime:0,voiceFor:'',arrivedFor:'',mapRedraw:0,bannerText:''};
+function naviOrigin(){return player.insideHome?home.entrance:player.insideShop>=0?shops[player.insideShop].returnPos:player.pos;}
+function naviTargetKey(){const t=missionTarget();return `${missionIndex}:${missionCheckpoint}:${currentMission().kind}:${Math.round(t.x)}:${Math.round(t.z)}`;}
+function naviRoadName(a,b){
+  if(Math.abs(a.x-b.x)<Math.abs(a.z-b.z)){const n=OSAKA_NS.find(([x])=>Math.abs(x-a.x)<3);return n?n[1]:'';}
+  const n=OSAKA_EW.find(([z])=>Math.abs(z-a.z)<3);return n?n[1]:'';
+}
+function buildNaviRoute(from,to){
+  const nodes=[];for(const x of ROADS)for(const z of ROADS)nodes.push({x,z});
+  const nearestRoad=v=>ROADS.reduce((a,b)=>Math.abs(b-v)<Math.abs(a-v)?b:a,ROADS[0]);
+  // Access points: project onto the nearest suji/toori so only the short
+  // hop from the player/destination to that road leaves the road network.
+  const access=pt=>[{x:nearestRoad(pt.x),z:pt.z},{x:pt.x,z:nearestRoad(pt.z)}];
+  const startProj=access(from),targetProj=access(to);
+  const all=[...nodes,{x:from.x,z:from.z},{x:to.x,z:to.z},...startProj,...targetProj];
+  const start=nodes.length,target=nodes.length+1;
+  const adj=all.map(()=>[]);
+  const idx=(ix,iz)=>ix*ROADS.length+iz;
+  const edge=(a,b,cost)=>{adj[a].push([b,cost]);adj[b].push([a,cost]);};
+  for(let ix=0;ix<ROADS.length;ix++)for(let iz=0;iz<ROADS.length;iz++){
+    const a=idx(ix,iz);
+    if(ix+1<ROADS.length){const b=idx(ix+1,iz);let c=Math.abs(ROADS[ix+1]-ROADS[ix]);
+      if(ROADS[iz]===-360)c*=3.2; // Yodo-river row: prefer bridges/avenues
+      edge(a,b,c);}
+    if(iz+1<ROADS.length){const b=idx(ix,iz+1);edge(a,b,Math.abs(ROADS[iz+1]-ROADS[iz]));}
+  }
+  const connectAccess=(node,pt,projBase)=>{
+    for(let k=0;k<2;k++){
+      const pi=projBase+k,proj=all[pi];
+      edge(node,pi,Math.hypot(proj.x-pt.x,proj.z-pt.z)+2);
+      // join every intersection on the same road line
+      nodes.forEach((n,i)=>{
+        if(Math.abs(n.x-proj.x)<.01||Math.abs(n.z-proj.z)<.01)
+          edge(pi,i,Math.abs(n.x-proj.x)+Math.abs(n.z-proj.z));
+      });
+    }
+  };
+  connectAccess(start,from,nodes.length+2);
+  connectAccess(target,to,nodes.length+4);
+  const dist=new Array(all.length).fill(Infinity),prev=new Array(all.length).fill(-1),done=new Array(all.length).fill(false);
+  dist[start]=0;
+  for(let iter=0;iter<all.length;iter++){
+    let u=-1,best=Infinity;
+    for(let i=0;i<all.length;i++)if(!done[i]&&dist[i]<best){best=dist[i];u=i;}
+    if(u<0||u===target)break;done[u]=true;
+    for(const [v,c] of adj[u])if(dist[u]+c<dist[v]){dist[v]=dist[u]+c;prev[v]=u;}
+  }
+  if(!Number.isFinite(dist[target]))return[{x:from.x,z:from.z},{x:to.x,z:to.z}];
+  const chain=[];for(let u=target;u>=0;u=prev[u])chain.unshift(all[u]);
+  const pts=[];
+  for(const n of chain){
+    const last=pts[pts.length-1];
+    if(!last||Math.hypot(n.x-last.x,n.z-last.z)>2.5)pts.push({x:n.x,z:n.z});
+  }
+  if(Math.hypot(pts[pts.length-1].x-to.x,pts[pts.length-1].z-to.z)>.01)pts.push({x:to.x,z:to.z});
+  // simplify collinear points
+  const simple=[pts[0]];
+  for(let i=1;i<pts.length-1;i++){
+    const a=simple[simple.length-1],b=pts[i],c=pts[i+1];
+    const cross=(b.x-a.x)*(c.z-b.z)-(b.z-a.z)*(c.x-b.x);
+    if(Math.abs(cross)>1.5)simple.push(b);
+  }
+  simple.push(pts[pts.length-1]);
+  return simple;
+}
+function naviTurnsOf(route){
+  const turns=[];let along=0;
+  for(let i=1;i<route.length;i++){
+    const a=route[i-1],b=route[i];along+=Math.hypot(b.x-a.x,b.z-a.z);
+    if(i>=route.length-1)break;
+    const c=route[i+1];
+    const d1={x:b.x-a.x,z:b.z-a.z},d2={x:c.x-b.x,z:c.z-b.z};
+    const l1=Math.hypot(d1.x,d1.z)||1,l2=Math.hypot(d2.x,d2.z)||1;
+    const cross=(d1.x*d2.z-d1.z*d2.x)/(l1*l2),dot=(d1.x*d2.x+d1.z*d2.z)/(l1*l2);
+    if(dot<-.55)turns.push({index:i,along,dir:'uturn',road:naviRoadName(b,c)});
+    else if(Math.abs(cross)>.45)turns.push({index:i,along,dir:cross>0?'right':'left',road:naviRoadName(b,c)});
+  }
+  return turns;
+}
+function naviProgress(route,pos){
+  let best={dist:Infinity,along:0},along=0,total=0;
+  for(let i=1;i<route.length;i++){
+    const a=route[i-1],b=route[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);total+=len;
+    const t=len?clamp(((pos.x-a.x)*dx+(pos.z-a.z)*dz)/(len*len),0,1):0;
+    const px=a.x+dx*t,pz=a.z+dz*t,d=Math.hypot(pos.x-px,pos.z-pz);
+    if(d<best.dist)best={dist:d,along:along+len*t};
+    along+=len;
+  }
+  return{...best,total,remaining:Math.max(0,total-best.along)};
+}
+let naviVoiceObj=null,naviSpeaking=false;
+function pickNaviVoice(){
+  try{const vs=speechSynthesis.getVoices()||[];
+    naviVoiceObj=vs.find(v=>/ja[-_]JP/i.test(v.lang)&&/Kyoko|O-Ren|Google 日本語|Microsoft.*Japanese|Nanami/i.test(v.name))
+      ||vs.find(v=>/^ja/i.test(v.lang))||null;
+  }catch(e){}
+}
+try{if('speechSynthesis' in window){pickNaviVoice();speechSynthesis.onvoiceschanged=pickNaviVoice;}}catch(e){}
+function speakNavi(text){
+  showSubtitle(`ナビ「${text}」`,3.4);
+  beep(880,.09,'sine',.028);setTimeout(()=>beep(1174.7,.11,'sine',.024),105);
+  try{
+    if(!('speechSynthesis' in window))return;
+    if(naviSpeaking)speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text);
+    u.lang='ja-JP';u.rate=1.02;u.pitch=1.0;u.volume=1;
+    if(naviVoiceObj)u.voice=naviVoiceObj;
+    naviSpeaking=true;u.onend=u.onerror=()=>{naviSpeaking=false;};
+    speechSynthesis.speak(u);
+  }catch(e){naviSpeaking=false;}
+}
+function naviDistText(m){return m>=1000?`${(m/1000).toFixed(1)}キロメートル`:m>=180?`${Math.round(m/50)*50}メートル`:m>=55?`${Math.round(m/10)*10}メートル`:`${Math.max(10,Math.round(m/5)*5)}メートル`;}
+function setNaviBanner(arrow,text){
+  const el=$('naviBanner');if(!el)return;
+  const key=arrow+'|'+text;
+  if(navi.bannerText===key)return;navi.bannerText=key;
+  el.classList.toggle('hidden',!text);
+  if(text){$('naviArrow').textContent=arrow;$('naviText').textContent=text;}
+}
+function updateNavi(dt){
+  navi.timer-=dt;navi.rerouteCd-=dt;
+  if(!started||player.dead||currentMission().kind==='escape'){setNaviBanner('','');return;}
+  const key=naviTargetKey(),origin=naviOrigin(),target=missionTarget();
+  const inVehicle=player.mode==='drive'||player.mode==='bike'||player.mode==='boat';
+  if(key!==navi.targetKey||!navi.route.length){
+    navi.targetKey=key;navi.route=buildNaviRoute(origin,target);
+    navi.turns=naviTurnsOf(navi.route);navi.announced.clear();navi.offTime=0;
+    const p=naviProgress(navi.route,origin);navi.remaining=p.remaining;navi.total=p.total;
+    if(inVehicle&&navi.voiceFor!==key){navi.voiceFor=key;
+      speakNavi(`ルート案内を開始します。目的地まで、約${naviDistText(navi.remaining)}です。`);}
+  }
+  if(navi.timer>0)return;navi.timer=.25;
+  const p=naviProgress(navi.route,origin);
+  navi.remaining=p.remaining;navi.total=p.total;
+  navi.nextTurn=navi.turns.find(t=>t.along>p.along+7)||null;
+  navi.distToTurn=navi.nextTurn?Math.max(0,navi.nextTurn.along-p.along):0;
+  // reroute when clearly off the route (not indoors / train / flying)
+  const canReroute=!player.insideHome&&player.insideShop<0&&player.mode!=='train'&&player.mode!=='fly';
+  if(canReroute&&p.dist>44&&navi.remaining>35){navi.offTime+=.25;}else navi.offTime=0;
+  if(navi.offTime>2&&navi.rerouteCd<=0){
+    navi.rerouteCd=9;navi.offTime=0;
+    navi.route=buildNaviRoute(origin,target);navi.turns=naviTurnsOf(navi.route);navi.announced.clear();
+    const p2=naviProgress(navi.route,origin);navi.remaining=p2.remaining;navi.total=p2.total;
+    navi.nextTurn=navi.turns.find(t=>t.along>p2.along+7)||null;
+    navi.distToTurn=navi.nextTurn?Math.max(0,navi.nextTurn.along-p2.along):0;
+    if(inVehicle)speakNavi('ルートを再検索しました。');
+  }
+  // banner
+  if(navi.remaining<18)setNaviBanner('◎','目的地付近です');
+  else if(navi.nextTurn){
+    const arrow=navi.nextTurn.dir==='right'?'↱':navi.nextTurn.dir==='left'?'↰':'↩';
+    const dirText=navi.nextTurn.dir==='right'?'右折':navi.nextTurn.dir==='left'?'左折':'ユーターン';
+    setNaviBanner(arrow,`${Math.round(navi.distToTurn)}m先 ${dirText}${navi.nextTurn.road?'・'+navi.nextTurn.road:''}（残り${Math.round(navi.remaining)}m）`);
+  }else setNaviBanner('↑',`目的地まで ${Math.round(navi.remaining)}m`);
+  // spoken guidance (vehicle / bicycle / boat)
+  if(inVehicle&&navi.voiceFor!==key){navi.voiceFor=key;
+    speakNavi(`ルート案内を開始します。目的地まで、約${naviDistText(navi.remaining)}です。`);}
+  if(inVehicle&&navi.nextTurn){
+    const speed=player.mode==='drive'&&player.car?Math.abs(player.car.speed):player.mode==='bike'?Math.abs(player.bikeSpeed):player.boat?Math.abs(player.boat.speed):0;
+    const thresholds=speed>14?[300,150,60,18]:[220,100,40,14];
+    for(const th of thresholds){
+      const id=`${navi.nextTurn.index}:${th}`;
+      if(navi.distToTurn<=th&&!navi.announced.has(id)){
+        navi.announced.add(id);
+        const dirText=navi.nextTurn.dir==='right'?'右方向':navi.nextTurn.dir==='left'?'左方向':'ユーターン';
+        if(th<=18)speakNavi(`まもなく、${dirText}です。`);
+        else speakNavi(`${naviDistText(navi.distToTurn)}先、${dirText}です。${navi.nextTurn.road?navi.nextTurn.road+'へ進みます。':''}`);
+        break;
+      }
+    }
+  }
+  if(navi.remaining<16&&navi.arrivedFor!==key){
+    navi.arrivedFor=key;
+    if(inVehicle)speakNavi('目的地に到着しました。お疲れさまでした。');
+  }
+  navi.mapRedraw-=dt;
+  if(navi.mapRedraw<=0){navi.mapRedraw=1;
+    const panel=$('mapPanel');
+    if(panel&&!panel.classList.contains('hidden'))drawFullMap();}
+}
+function drawNaviRoute(x,px,pz,width){
+  if(!navi.route||navi.route.length<2||currentMission().kind==='escape')return;
+  const trace=()=>{x.beginPath();navi.route.forEach((pt,i)=>{const X=px(pt.x),Y=pz(pt.z);if(i===0)x.moveTo(X,Y);else x.lineTo(X,Y);});};
+  x.lineCap='round';x.lineJoin='round';
+  x.strokeStyle='rgba(255,255,255,.95)';x.lineWidth=width+2.6;trace();x.stroke();
+  x.strokeStyle='#1597ff';x.lineWidth=width;trace();x.stroke();
+  x.fillStyle='#fff';
+  for(const t of navi.turns){const pt=navi.route[t.index];if(!pt)continue;
+    x.beginPath();x.arc(px(pt.x),pz(pt.z),width*.62,0,7);x.fill();
+    x.strokeStyle='#0b5fa5';x.lineWidth=1.4;x.stroke();}
+}
+
 function drawMinimap(){
   const c=$('minimap'),x=c.getContext('2d'),S=c.width,range=520,scale=S/range;
   x.clearRect(0,0,S,S);
@@ -9326,19 +9641,18 @@ function drawMinimap(){
   if(heli.g.visible)blip(heli.g.position.x,heli.g.position.z,Math.sin(performance.now()/150)>0?'#ff3333':'#ffffff',5.5);
   const mt=missionTarget();
   if(currentMission().kind!=='escape'){
-    x.strokeStyle='rgba(255,210,63,.85)';x.lineWidth=2.4;x.setLineDash([6,5]);
-    x.beginPath();x.moveTo(S/2,S/2);x.lineTo(clamp(px(mt.x),8,S-8),clamp(pz(mt.z),8,S-8));x.stroke();x.setLineDash([]);
+    drawNaviRoute(x,px,pz,4.2);
     blip(mt.x,mt.z,'#ffd23f',6);
   }
   x.fillStyle='#fff';x.font='900 13px sans-serif';x.textAlign='center';x.fillText('N',S/2,16);x.fillStyle='rgba(0,0,0,.55)';x.fillRect(6,6,76,18);x.fillStyle='#fff';x.font='800 11px sans-serif';x.textAlign='left';x.fillText(districtAt(center.x,center.z).name,10,19);
   { // view cone toward camera facing
     const viewHeading=player.mode==='drive'&&player.car?player.car.angle:player.mode==='boat'&&player.boat?player.boat.angle:player.mode==='bike'?player.bikeAngle:player.yaw+Math.PI;
-    x.save();x.translate(S/2,S/2);x.rotate(Math.atan2(Math.sin(viewHeading),-Math.cos(viewHeading))+Math.PI);
+    x.save();x.translate(S/2,S/2);x.rotate(Math.atan2(Math.sin(viewHeading),-Math.cos(viewHeading)));
     x.fillStyle='rgba(255,255,255,.16)';x.beginPath();x.moveTo(0,0);x.arc(0,0,34,-Math.PI/2-.42,-Math.PI/2+.42);x.closePath();x.fill();x.restore();
   }
   x.save();x.translate(S/2,S/2);
   const heading=player.mode==='drive'&&player.car?player.car.angle:player.mode==='boat'&&player.boat?player.boat.angle:player.mode==='bike'?player.bikeAngle:player.faceAngle;
-  x.rotate(Math.atan2(Math.sin(heading),-Math.cos(heading))+Math.PI);
+  x.rotate(Math.atan2(Math.sin(heading),-Math.cos(heading)));
   x.fillStyle='#fff';x.strokeStyle='#111';x.lineWidth=1.5;x.beginPath();x.moveTo(0,-9);x.lineTo(6,7);x.lineTo(0,3.5);x.lineTo(-6,7);x.closePath();x.fill();x.stroke();x.restore();
 }
 const fullMapView={zoom:1,cx:0,cz:0};
@@ -9389,16 +9703,15 @@ function drawFullMap(){
   for(const st of railStations)dot(st.entrance.x,st.entrance.z,'#ffffff',6,fullMapView.zoom>1.7?st.name+'駅':null);
   dot(home.entrance.x,home.entrance.z,'#ffd23f',11,'家');
   const mt=missionTarget();
-  if(currentMission().kind!=='escape'&&!player.insideHome&&player.insideShop<0){
-    x.strokeStyle='rgba(255,210,63,.9)';x.lineWidth=5;x.setLineDash([14,11]);
-    x.beginPath();x.moveTo(px(player.pos.x),pz(player.pos.z));x.lineTo(px(mt.x),pz(mt.z));x.stroke();x.setLineDash([]);
+  if(currentMission().kind!=='escape'){
+    drawNaviRoute(x,px,pz,9);
     dot(mt.x,mt.z,'#ffd23f',13,'目的地');
   }
   // player arrow (home/shop interiors map back to their entrances)
   const here=player.insideHome?home.entrance:player.insideShop>=0?shops[player.insideShop].returnPos:player.pos;
   x.save();x.translate(px(here.x),pz(here.z));
-  const heading=player.mode==='drive'&&player.car?player.car.angle:player.mode==='boat'&&player.boat?player.boat.angle:player.faceAngle;
-  x.rotate(Math.atan2(Math.sin(heading),-Math.cos(heading))+Math.PI);
+  const heading=player.mode==='drive'&&player.car?player.car.angle:player.mode==='boat'&&player.boat?player.boat.angle:player.mode==='bike'?player.bikeAngle:player.faceAngle;
+  x.rotate(Math.atan2(Math.sin(heading),-Math.cos(heading)));
   x.fillStyle='#fff';x.strokeStyle='#111';x.lineWidth=3;x.beginPath();x.moveTo(0,-24);x.lineTo(15,18);x.lineTo(0,8);x.lineTo(-15,18);x.closePath();x.fill();x.stroke();x.restore();
   x.fillStyle='#fff';x.font='1000 34px sans-serif';x.textAlign='center';x.fillText('N',S/2,42);
 }
@@ -9451,7 +9764,7 @@ function updateHUD(dt){
   const mission=currentMission();
   $('objectiveText').textContent=mission.title;
   const timeLeft=missionTimeLeft();
-  $('objectiveDist').textContent=player.insideHome?'家の中（拠点）':player.insideShop>=0?(shops[player.insideShop].landmark?shops[player.insideShop].name+'の中':shops[player.insideShop].mall?'モールの中':'店の中'):mission.kind==='escape'?(player.wanted?'警察の視界を切ろう':'手配度が付いたら逃げ切ろう'):`目的地まで ${Math.round(player.pos.distanceTo(missionTarget()))}m${mission.needCar&&player.mode!=='drive'?'（車で）':mission.needBike&&player.mode!=='bike'?'（自転車で）':mission.kind==='train'?'（駅入口へ）':''} ${(()=>{const t=missionTarget(),a=Math.atan2(-(t.x-player.pos.x),-(t.z-player.pos.z))-player.yaw;const n=((a+Math.PI*3)%(Math.PI*2))-Math.PI;return ['↑','↗','→','↘','↓','↙','←','↖'][Math.round(n/(Math.PI/4)+8)%8];})()}${timeLeft!==null?` ／ 残り${Math.ceil(timeLeft)}秒`:''}${mission.need?` ／ 進捗 ${missionProgress}/${mission.need}`:''}${mission.kind==='collect'?` ／ ${missionCheckpoint}/${mission.targets.length}`:''}${mission.reward?` ／ 報酬¥${mission.reward.toLocaleString('ja-JP')}`:''}`;
+  $('objectiveDist').textContent=player.insideHome?'家の中（拠点）':player.insideShop>=0?(shops[player.insideShop].landmark?shops[player.insideShop].name+'の中':shops[player.insideShop].mall?'モールの中':'店の中'):mission.kind==='escape'?(player.wanted?'警察の視界を切ろう':'手配度が付いたら逃げ切ろう'):`目的地まで ${Math.round(navi.route.length&&mission.kind!=='escape'?navi.remaining:player.pos.distanceTo(missionTarget()))}m${mission.needCar&&player.mode!=='drive'?'（車で）':mission.needBike&&player.mode!=='bike'?'（自転車で）':mission.kind==='train'?'（駅入口へ）':''} ${(()=>{const t=missionTarget(),a=Math.atan2(-(t.x-player.pos.x),-(t.z-player.pos.z))-player.yaw;const n=((a+Math.PI*3)%(Math.PI*2))-Math.PI;return ['↑','↗','→','↘','↓','↙','←','↖'][Math.round(n/(Math.PI/4)+8)%8];})()}${timeLeft!==null?` ／ 残り${Math.ceil(timeLeft)}秒`:''}${mission.need?` ／ 進捗 ${missionProgress}/${mission.need}`:''}${mission.kind==='collect'?` ／ ${missionCheckpoint}/${mission.targets.length}`:''}${mission.reward?` ／ 報酬¥${mission.reward.toLocaleString('ja-JP')}`:''}`;
   const interactText=interactLabel();$('btnInteract').textContent=interactText;
   if(player.mode==='walk'&&player.station){const bt=stoppedTrainAt(player.station);
     $('btnEnter').textContent=player.queuedBoard&&!bt?'乗車予約中':'電車に乗る';
@@ -9514,7 +9827,7 @@ function animateFrame(){
     else{safe('fishermen',()=>updateFishermen(adt,now));safe('cyclists',()=>updateCyclists(adt,now));safe('stalls',()=>updateFoodStalls(adt,now));}
     safe('victims',()=>updateVictims(dt,now));safe('animals',()=>updateAnimals(dt));safe('breakables',()=>updateBreakables(dt));
     safe('reports',()=>updateReports(dt));safe('vehicleDamage',()=>updateVehicleDamage(dt));
-    safe('carCollisions',()=>updateCarCollisions(dt));safe('mission',()=>updateMission(dt));
+    safe('carCollisions',()=>updateCarCollisions(dt));safe('mission',()=>updateMission(dt));safe('navi',()=>updateNavi(dt));
   }else{
     const t=now*.045;camera.position.set(Math.sin(t)*95,42,Math.cos(t)*95+35);camera.lookAt(0,18,0);gun.visible=false;playerAvatar.visible=false;
     safe('trains',()=>updateTrains(dt,now));safe('traffic',()=>updateTraffic(dt));safe('heli',()=>updateHeli(dt,now));
@@ -9540,17 +9853,24 @@ function animateFrame(){
   if(qualityTimer>.6){
     const fps=qualityFrames/qualityTimer;qualityTimer=0;qualityFrames=0;
     const applyQuality=()=>{renderer.setPixelRatio(pixelRatioCap);
-      camera.far=[820,620,520,420][qualityLevel];camera.updateProjectionMatrix();
+      camera.far=[760,620,520,420][qualityLevel];camera.updateProjectionMatrix();
       sun.castShadow=qualityLevel<2;renderer.shadowMap.needsUpdate=true;
       const sr=qualityLevel>=1?44:58;sun.shadow.camera.left=-sr;sun.shadow.camera.right=sr;sun.shadow.camera.top=sr;sun.shadow.camera.bottom=-sr;sun.shadow.camera.updateProjectionMatrix();
       rainGeo.setDrawRange(0,Math.floor(rainCount*[1,.6,.35,.18][qualityLevel]));};
-    if(fps<45&&qualityLevel<3){ // drop fast; very slow frames drop two levels
-      qualityLevel=Math.min(3,qualityLevel+(fps<26?2:1));
-      pixelRatioCap=Math.max(.45,pixelRatioCap-(fps<26?.30:fps<36?.20:.12));stableFrames=0;applyQuality();}
-    else if(fps<45&&pixelRatioCap>.45){pixelRatioCap=Math.max(.45,pixelRatioCap-.08);stableFrames=0;applyQuality();}
-    else if(fps>58){stableFrames++;
-      if(stableFrames>=8&&qualityLevel>(innerWidth<900?1:0)){stableFrames=0;qualityLevel--;
-        pixelRatioCap=Math.min(pixelRatioMax,pixelRatioCap+.05);applyQuality();}}
+    // v55: blur was the old logic dropping pixel ratio to .45 and never
+    // restoring it at qualityLevel 1. Now shadows/far/culling go first,
+    // resolution only as a last resort (floor .8), and it recovers.
+    if(fps<42){
+      if(qualityLevel<3)qualityLevel=Math.min(3,qualityLevel+(fps<24?2:1));
+      else pixelRatioCap=Math.max(.8,pixelRatioCap-.1);
+      stableFrames=0;applyQuality();}
+    else if(fps<50&&qualityLevel<2){qualityLevel++;stableFrames=0;applyQuality();}
+    else if(fps>53){stableFrames++;
+      if(stableFrames>=6){stableFrames=0;
+        if(pixelRatioCap<Math.min(pixelRatioMax,1.18))pixelRatioCap=Math.min(pixelRatioMax,1.18,pixelRatioCap+.09);
+        else if(qualityLevel>(innerWidth<900?1:0))qualityLevel--;
+        else if(pixelRatioCap<pixelRatioMax)pixelRatioCap=Math.min(pixelRatioMax,pixelRatioCap+.06);
+        applyQuality();}}
     else stableFrames=0;
   }
   cullTimer-=dt;
@@ -9570,7 +9890,7 @@ function animateFrame(){
   }
   if(window.__water)window.__water.material.map.offset.y=(now*.012)%1;
   frameCount++;
-  if(frameCount%2===0)renderer.shadowMap.needsUpdate=true; // shadows at half rate
+  if(qualityLevel<2&&frameCount%(qualityLevel>=1?3:2)===0)renderer.shadowMap.needsUpdate=true; // shadows at 1/2-1/3 rate
   safe('hud',()=>updateHUD(dt));if(frameCount%3===0)safe('compass',()=>updateCompass());
   safe('render',()=>renderer.render(scene,camera));
 }
