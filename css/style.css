@@ -668,3 +668,6 @@ body.train-drive #masconControl{display:flex}
 #masconControl button.svc.stop{background:linear-gradient(180deg,#f9a825,#8d5a00);color:#1a1200}
 body.train-drive:not(.train-cab) #masconUp,body.train-drive:not(.train-cab) #masconDown,body.train-drive:not(.train-cab) #masconNotch{display:none}
 #masconNotch{text-align:center;color:#fff;font-weight:900;font-size:14px;text-shadow:0 1px 4px #000;background:rgba(0,0,0,.45);border-radius:10px;padding:5px 4px}
+
+/* v81 bus cabin move button must stay visible/tappable while driving */
+body.driving.busdrive #sideButtons #btnInteract{display:block!important;min-width:84px;pointer-events:auto}
