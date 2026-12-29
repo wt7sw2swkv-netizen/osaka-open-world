@@ -17,7 +17,14 @@ window.__startFallback=function(){
 {const b=document.getElementById('startBtn');if(b){const go=e=>{if(window.__gameReady)return;e.preventDefault();window.__startFallback();};b.addEventListener('pointerdown',go);b.addEventListener('touchstart',go,{passive:false});b.addEventListener('click',go);}}
 
 const $ = id => document.getElementById(id);
-function tapButton(id,fn){const el=$(id);if(!el)return;el.type='button';let at=0;const go=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();if(n-at<380)return;at=n;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),160);try{fn();}catch(err){console.warn('[tap]',id,err);}};el.addEventListener('pointerdown',go);el.addEventListener('touchstart',go,{passive:false});el.addEventListener('click',go);el.addEventListener('contextmenu',e=>e.preventDefault());}
+function tapButton(id,fn){const el=$(id);if(!el)return;el.type='button';let at=0,pressSeen=false;
+  const go=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();if(n-at<380)return;at=n;pressSeen=true;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),160);try{fn();}catch(err){console.warn('[tap]',id,err);}};
+  el.addEventListener('pointerdown',go);el.addEventListener('touchstart',go,{passive:false});
+  // v72: a click trailing a real press is the same tap, not a second one
+  // (it re-entered the station right after 駅を出る). Click only counts
+  // when no pointer/touch press preceded it (keyboard / swallowed tap).
+  el.addEventListener('click',e=>{if(pressSeen){pressSeen=false;e.preventDefault();e.stopPropagation();return;}go(e);});
+  el.addEventListener('contextmenu',e=>e.preventDefault());}
 // Button inside a scrollable grid: fire only on a tap (press + release
 // without dragging), so swiping to scroll the list does not trigger it.
 function scrollTapButton(el,fn){
@@ -46,22 +53,24 @@ addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault();},{passive:false});
 
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x6f9fc4);
-scene.fog=new THREE.Fog(0xaebfca,210,640);
-const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.08,innerWidth<900?440:820); // v71 start at quality-2 far plane on phones
+scene.fog=new THREE.Fog(0xaebfca,175,540); // v72 fog ends inside the phone far plane so culling does not pop
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.08,innerWidth<900?400:820); // v72 shorter phone far plane (fog covers it)
 scene.add(camera);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',stencil:false});
+const renderer=new THREE.WebGLRenderer({antialias:innerWidth>=900,powerPreference:'high-performance',stencil:false}); // v72: MSAA is a big phone cost; pixel ratio recovery keeps edges acceptable
 renderer.setSize(innerWidth,innerHeight);
-const pixelRatioMax=Math.min(devicePixelRatio||1,innerWidth<900?1.4:1.5);let pixelRatioCap=innerWidth<900?1.0:pixelRatioMax;let qualityLevel=innerWidth<900?2:0; // v71: phones start light (pixelRatio 1.0, shadows off, far 440) and auto-recover upward when fps is smooth; resolution floor stays .8
+const pixelRatioMax=Math.min(devicePixelRatio||1,innerWidth<900?1.4:1.5);let pixelRatioCap=innerWidth<900?.95:pixelRatioMax;let qualityLevel=innerWidth<900?2:0; // v72: phones start lighter (pixelRatio .95, shadows off, far 400); sharpness recovers to 1.12 when smooth, floor stays .8
 renderer.setPixelRatio(pixelRatioCap);
 renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true; // refreshed every other frame in animateFrame
+renderer.shadowMap.type=THREE.PCFShadowMap; // v72 cheaper shadow filtering
+renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true; // refreshed every other frame in animateFrame
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.0;
+renderer.toneMappingExposure=1.05; // v72 slightly richer contrast, free
 $('game').appendChild(renderer.domElement);
 
-const hemi=new THREE.HemisphereLight(0xe6edf0,0x776c5c,1.55); scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xfff2d5,3.2);
+const hemi=new THREE.HemisphereLight(0xe6edf0,0x776c5c,1.42); // v72 less flat wash, sun does the modelling
+scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff2d5,3.45);
 sun.castShadow=innerWidth>=900; sun.shadow.mapSize.set(innerWidth<900?512:1400,innerWidth<900?512:1400); // v71: shadow pass returns automatically at quality<=1
 {const sr=innerWidth<900?44:58;sun.shadow.camera.left=-sr;sun.shadow.camera.right=sr;sun.shadow.camera.top=sr;sun.shadow.camera.bottom=-sr;}
 sun.shadow.camera.near=10;sun.shadow.camera.far=320;sun.shadow.bias=-0.00012;sun.shadow.normalBias=.03;sun.shadow.radius=2.2; // v69 softer shadow edge, less acne
@@ -2124,9 +2133,9 @@ function updateTrain(train,dt,now){
   if(train.dwell>0){
     train.dwell-=dt;train.speed=0;train.accel=0;
     if(train.dwell<3&&!train.doorWarned){train.doorWarned=true;if(player.train===train||player.station===train.station){message('ドアが閉まります',1.6);beep(988,.12,'sine',.045);setTimeout(()=>beep(988,.12,'sine',.045),220);showSubtitle('駅放送「ドアが閉まります」',1.9);voiceAt(player.pos,{female:true,pitch:232,dur:1.0,vol:.04,maxDist:30});}}
-    train.doorOpen=clamp(train.doorOpen+(train.dwell<3?-dt*1.5:dt*2.6),0,1); // doors open wide, close slowly after warning
+    train.doorOpen=clamp(train.doorOpen+(train.dwell<3?-dt*1.5:dt*3.6),0,1); // v72 doors open fast so boarding starts at once
     // If the player is on this platform, hold the train a while so boarding is easy (capped).
-    if(typeof player!=='undefined'&&player.station===train.station&&train.dwell<9&&(train.holdForPlayer||0)<30){train.dwell=9;train.holdForPlayer=(train.holdForPlayer||0)+dt;train.doorWarned=false;}
+    if(typeof player!=='undefined'&&player.station===train.station&&player.queuedBoard!==train&&train.dwell<7&&(train.holdForPlayer||0)<16){train.dwell=7;train.holdForPlayer=(train.holdForPlayer||0)+dt;train.doorWarned=false;} // v72 shorter hold; reservation boards instantly anyway
     if(train.dwell<=0){
       train.station=null;
       const idx=line.stations.indexOf(train.nextStation);
@@ -2140,16 +2149,17 @@ function updateTrain(train,dt,now){
     const dist=Math.max(0,trainStationDistance(train));
     if(player.train===train&&dist<170&&dist>40&&!train.approachAnnounced){train.approachAnnounced=true;message(`まもなく ${train.nextStation.name}駅です`,2.6);beep(659,.14,'sine',.04);setTimeout(()=>beep(880,.16,'sine',.04),180);showSubtitle(`車内放送「まもなく、${train.nextStation.name}駅です」`,2.8);voiceAt(player.pos,{female:true,pitch:225,dur:1.5,vol:.045,maxDist:30});noiseAt(player.pos,.7,.02,3200,30,.1,'bandpass');}
     const maxSpeed=(line.type==='subway'?13.5:16.5)*clamp(.45+.55*clamp((train.health??900)/900,0,1),.45,1); // v68 damaged trains slow down
-    const brakeTarget=Math.sqrt(Math.max(0,2*.52*dist));
-    let target=Math.min(maxSpeed,brakeTarget);if(dist<34)target=Math.min(target,Math.max(.28,dist*.15));
-    const desiredAccel=clamp((target-train.speed)*.9,-.95,.52);
-    train.accel=lerp(train.accel,desiredAccel,1-Math.exp(-2.4*dt)); // jerk-limited, heavy feel
+    const brakeTarget=Math.sqrt(Math.max(0,2*.95*dist))+0.6; // v72: old profile crept the last 34m for ~20s (dist*.15)
+    let target=Math.min(maxSpeed,brakeTarget);if(dist<40)target=Math.min(target,Math.max(1.15,dist*.42+.8));
+    const desiredAccel=clamp((target-train.speed)*1.1,-1.6,1.0); // v72 brisker departure too
+    train.accel=lerp(train.accel,desiredAccel,1-Math.exp(-4*dt)); // jerk-limited, heavy feel
     train.speed=Math.max(0,train.speed+train.accel*dt);
     train.s+=train.dir*train.speed*dt;
     if(line.loop)train.s=((train.s%line.total)+line.total)%line.total;
     else train.s=clamp(train.s,0,line.total);
-    if(dist<1.6&&train.speed<2.2){
-      train.s=train.nextStation.s;train.speed=0;train.accel=0;train.dwell=20;train.holdForPlayer=0;train.station=train.nextStation;train.doorWarned=false;train.approachAnnounced=false;
+    if(dist<2.4&&train.speed<3.2){ // v72 arrival snaps in instead of crawling the last metres
+      train.s=train.nextStation.s;train.speed=0;train.accel=0;train.dwell=player.train===train?16:(player.queuedBoard===train?8:14);train.holdForPlayer=0; // v72 shorter dwells, esp. intermediate stops of a reserved train
+      train.station=train.nextStation;train.doorWarned=false;train.approachAnnounced=false;
       if(player.queuedBoard===train&&(player.station===train.station||Math.hypot(player.pos.x-train.station.x,player.pos.z-train.station.z)<60)){player.queuedBoard=null;player.station=train.station;boardTrain(train);}
       else if(player.train===train||player.station===train.station){
         message(player.station===train.station?`${line.name} ${train.station.name}駅に到着。「電車に乗る」ボタンで乗車`:`${line.name} ${train.station.name}駅に到着`,3.6);
@@ -2223,7 +2233,7 @@ function trainRouteToStation(train,station){
     // count intermediate stops along travel direction
     let stops=0;for(const st of line.stations){const d=(((st.s-train.s)*train.dir)%line.total+line.total)%line.total;if(d>4&&d<dist-4)stops++;}
     const dwell=train.dwell>0?train.dwell:0;
-    return{dist,eta:dwell+dist/10.5+stops*20,stops};
+    return{dist,eta:dwell*.7+dist/13+9*clamp(1-(train.speed||0)/16,0,1)+stops*13,stops}; // v72 ETA simulated against the approach profile
   }
   const direct=(station.s-train.s)*train.dir;
   let dist,stops=0;
@@ -2239,7 +2249,7 @@ function trainRouteToStation(train,station){
     stops+=1; // terminus reversal dwell
   }
   const dwell=train.dwell>0?train.dwell:0;
-  return{dist,eta:dwell+dist/10.5+stops*20,stops};
+  return{dist,eta:dwell*.7+dist/13+9*clamp(1-(train.speed||0)/16,0,1)+stops*13,stops};
 }
 function nextTrainInfo(station){
   let best=null,bestEta=1e9,bestDist=0;
@@ -2252,7 +2262,7 @@ function nextTrainInfo(station){
 }
 function trainEtaText(station){
   const info=nextTrainInfo(station);if(!info)return'約40秒';
-  const sec=Math.max(3,Math.round(info.eta));
+  const sec=Math.max(2,Math.round(info.eta));
   return sec>=75?`約${Math.floor(sec/60)}分${String(sec%60).padStart(2,'0')}秒`:`約${sec}秒`;
 }
 
@@ -3041,8 +3051,10 @@ function headGeometry(variant){
       // Temples narrow slightly, cheekbones keep a little width, jaw is not a ball.
       const cheek=Math.exp(-Math.pow((y+.08)/.16,2)),temple=Math.exp(-Math.pow((y-.22)/.13,2));
       x*=1+cheek*.035-temple*.045;
-      if(y<-.28)z*=lerp(1,.84,clamp((-y-.28)/.22,0,1)); // chin recedes slightly
-      if(z>0&&y>.18)z*=1.015;                     // brow/forehead plane
+      if(y<-.28)z*=lerp(1,.93,clamp((-y-.28)/.22,0,1)); // v72 chin only slightly back (was .84: lips/chin stacked as bumps in profile)
+      if(z>0){ // v72 facial profile bands: forehead and eye sockets sit back, mouth area eases in
+        z*=1-.018*Math.exp(-Math.pow((y-.30)/.14,2))-.022*Math.exp(-Math.pow((y-.07)/.10,2))-.030*Math.exp(-Math.pow((y+.30)/.11,2));
+      }
       if(z<0)z*=y>.05?.96:.90;                    // occiput and flatter back of skull
       if(y>.30)z*=.97;
       pos.setXYZ(i,x,y,z);
@@ -3134,24 +3146,24 @@ function addHair(headGroup,style,mat,headW,headH,detailList){
   const hair=new THREE.Group();headGroup.add(hair);
   if(style==='bald')return hair;
   // Offset back/up so the hair volume does not swallow eyes, brows and nose.
-  const cap=part(humanGeo.sphere,mat,hair,0,.055,-headW*.10,headW*1.09,headH*1.00,headW*1.07);
-  cap.scale.y=headH*(style==='buzz'?.82:1.00);
+  const cap=part(humanGeo.sphere,mat,hair,0,.065,-headW*.12,headW*1.05,headH*.94,headW*1.02); // v72 no helmet block over the face in profile
+  cap.scale.y=headH*(style==='buzz'?.78:.94);
   cap.rotation.x=-.045;
   // Layered crown clumps break up the helmet silhouette (medium LOD).
   if(style!=='buzz')for(let i=-2;i<=2;i++){
-    const crown=part(humanGeo.capsule,mat,hair,i*headW*.15,headH*.36,-headW*.13,headW*.21,headH*.30,headW*.32,2);
+    const crown=part(humanGeo.capsule,mat,hair,i*headW*.15,headH*.34,-headW*.15,headW*.19,headH*.26,headW*.28,2);
     crown.rotation.set(.42,i*.10,i*.16);
   }
   // Flatten the face opening by adding a forehead fringe / hairline pieces.
   if(style!=='buzz'){
     for(let i=-3;i<=3;i++){
-      const clump=part(humanGeo.capsule,mat,hair,i*headW*.102,headH*(.345-Math.abs(i)*.010),headW*.435,.040,headH*(style==='long'||style==='bob'?.26:.17),.020,true);
+      const clump=part(humanGeo.capsule,mat,hair,i*headW*.102,headH*(.345-Math.abs(i)*.010),headW*.40,.034,headH*(style==='long'||style==='bob'?.24:.15),.016,true);
       clump.rotation.z=i*.085;clump.rotation.x=.24;detailList.push(clump);
     }
     for(const side of[-1,1]){
-      const sidePanel=part(humanGeo.sphere,mat,hair,side*headW*.45,-headH*.02,-headW*.05,.052,headH*(style==='long'?.92:style==='bob'?.72:.44),headW*.68,2);
+      const sidePanel=part(humanGeo.sphere,mat,hair,side*headW*.44,headH*.02,-headW*.08,.038,headH*(style==='long'?.80:style==='bob'?.60:.34),headW*.56,2); // v72 thinner, higher: ear and jaw stay visible
       sidePanel.rotation.z=side*.05;
-      const sideburn=part(humanGeo.capsule,mat,hair,side*headW*.465,headH*.055,headW*.30,.014,headH*.20,.012,true);
+      const sideburn=part(humanGeo.capsule,mat,hair,side*headW*.455,headH*.07,headW*.27,.011,headH*.15,.010,true);
       sideburn.rotation.z=side*.04;detailList.push(sideburn);
     }
   }
@@ -3184,41 +3196,43 @@ function addFace(headGroup,skin,lip,iris,headW,headH,detailList,age=0,browMat=nu
   const z=headW*.527; // head surface is ~.52*headW; features must sit ON it, not inside
   // cheekbones, jaw and chin (same skin, very shallow relief)
   for(const side of[-1,1]){
-    const cheek=part(humanGeo.sphere,skin,face,side*headW*.265,-headH*.10,z*.80,.040,.030,.012,true);
-    const jaw=part(humanGeo.sphere,skin,face,side*headW*.225,-headH*.33,z*.74,.034,.044,.016,true);
-    const socket=part(humanGeo.sphere,skin,face,side*headW*.200,headH*.082,z*.86,.036,.023,.008,true);
+    const cheek=part(humanGeo.sphere,skin,face,side*headW*.265,-headH*.10,z*.76,.036,.026,.008,true);
+    const jaw=part(humanGeo.sphere,skin,face,side*headW*.225,-headH*.33,z*.68,.030,.040,.010,true);
+    const socket=part(humanGeo.sphere,skin,face,side*headW*.200,headH*.082,z*.82,.033,.020,.006,true);
     detailList.push(cheek,jaw,socket);
   }
-  const chin=part(humanGeo.sphere,skin,face,0,-headH*.42,z*.82,.046,.032,.018,true);detailList.push(chin);
+  const chin=part(humanGeo.sphere,skin,face,0,-headH*.42,z*.74,.040,.028,.012,true); // v72 shallow: no second bump under the lips
+detailList.push(chin);
   // nose: bridge, tip and nostril wings
-  const bridge=part(humanGeo.capsule,skin,face,0,headH*.035,z*.93,.011,headH*.20,.010,true);bridge.rotation.x=.08;
-  const tip=part(humanGeo.sphere,skin,face,0,-headH*.125,z*.97,.021,.019,.018,true);
+  const bridge=part(humanGeo.capsule,skin,face,0,headH*.02,headW*.505,.010,headH*.22,.012,true);bridge.rotation.x=.20; // v72 sloped bridge into the tip
+  const tip=part(humanGeo.sphere,skin,face,0,-headH*.13,headW*.555,.020,.018,.026,true); // defined tip, smooth in profile
   detailList.push(bridge,tip);
   for(const side of[-1,1]){
-    const wing=part(humanGeo.sphereLow,skin,face,side*.016,-headH*.15,z*.94,.015,.013,.012,true);
-    const nostril=part(humanGeo.sphereLow,mouthMat,face,side*.008,-headH*.166,z*.97,.004,.003,.003,true);
+    const wing=part(humanGeo.sphereLow,skin,face,side*.015,-headH*.155,headW*.52,.014,.012,.012,true);
+    const nostril=part(humanGeo.sphereLow,mouthMat,face,side*.0075,-headH*.172,headW*.535,.004,.003,.003,true);
     detailList.push(wing,nostril);
   }
   // eyes with whites, iris, pupil, highlight, lids and brows
   const eyes=[];
   for(const side of[-1,1]){
-    const eye=new THREE.Group();eye.position.set(side*headW*.198,headH*.072,z*.885);face.add(eye);
-    part(humanGeo.sphere,eyeWhiteMat,eye,0,0,0,.025,.0125,.006,true);
+    const eye=new THREE.Group();eye.position.set(side*headW*.198,headH*.072,z*.855); // v72 eyes sit in the socket, not on stalks
+    face.add(eye);
+    part(humanGeo.sphere,eyeWhiteMat,eye,0,0,0,.023,.011,.005,true);
     part(humanGeo.sphereLow,iris,eye,0,0,.004,.010,.010,.003,true);
     part(humanGeo.sphereLow,pupilMat,eye,0,0,.0065,.005,.005,.002,true);
     part(humanGeo.sphereLow,highlightMat,eye,.0035,.004,.0085,.0018,.0018,.0012,true);
     const lid=part(humanGeo.capsule,mouthMat,eye,0,.0105,.004,.027,.0028,.0028,true);
     lid.rotation.z=side*.06;
     detailList.push(lid);
-    const brow=part(humanGeo.capsule,browMat||hairMats[2],face,side*headW*.198,headH*.162,z*.905,.037,.0038,.004,true);
+    const brow=part(humanGeo.capsule,browMat||hairMats[2],face,side*headW*.198,headH*.158,z*.875,.035,.0035,.0035,true);
     brow.rotation.z=side*-.10;brow.rotation.y=side*.12;
     eyes.push(eye);detailList.push(eye,brow,lid);
   }
   // lips and mouth line
-  const upper=part(humanGeo.sphere,lip,face,0,-headH*.282,z*.895,.030,.006,.006,true);
-  const lower=part(humanGeo.sphere,lip,face,0,-headH*.314,z*.90,.028,.008,.007,true);
-  const mouth=part(humanGeo.box,mouthMat,face,0,-headH*.299,z*.925,.031,.0018,.0018,true);
-  const philtrum=part(humanGeo.capsule,skin,face,0,-headH*.222,z*.92,.008,headH*.07,.005,true);
+  const upper=part(humanGeo.sphere,lip,face,0,-headH*.282,z*.855,.027,.005,.005,true);
+  const lower=part(humanGeo.sphere,lip,face,0,-headH*.312,z*.86,.025,.007,.006,true);
+  const mouth=part(humanGeo.box,mouthMat,face,0,-headH*.298,z*.88,.028,.0018,.0018,true);
+  const philtrum=part(humanGeo.capsule,skin,face,0,-headH*.222,z*.88,.007,headH*.07,.004,true); // v72 lips flush with the profile line
   detailList.push(upper,lower,mouth,philtrum);
   if(age>.55){ // faint nasolabial / forehead lines for older NPCs
     for(const side of[-1,1]){
@@ -3228,8 +3242,8 @@ function addFace(headGroup,skin,lip,iris,headW,headH,detailList,age=0,browMat=nu
   }
   // ears with inner-ear relief
   for(const side of[-1,1]){
-    const ear=part(humanGeo.sphere,skin,face,side*headW*.475,-headH*.015,0,.020,.054,.038,true);
-    const inner=part(humanGeo.sphereLow,innerEarMat,face,side*headW*.49,-headH*.01,.005,.008,.028,.020,true);
+    const ear=part(humanGeo.sphere,skin,face,side*headW*.455,-headH*.015,-headW*.02,.016,.046,.032,true);
+    const inner=part(humanGeo.sphereLow,innerEarMat,face,side*headW*.47,-headH*.01,-headW*.015,.006,.024,.017,true); // v72 ears flush, not wings
     detailList.push(ear,inner);
   }
   return {face,eyes,mouth,upperLip:upper,lowerLip:lower};
@@ -3365,9 +3379,9 @@ function makeHuman(opts={}){
   hair.position.y=headH*.36;
   if(opts.cap||(!opts.noCap&&Math.random()<.13)){
     const capMat=opts.capMat||choice(clothes);
-    const crown=part(humanGeo.sphere,capMat,headRig,0,headH*.62,-.008,headW*1.06,headH*.52,headW*1.08,2);
-    const band=part(humanGeo.cylinder,capMat,headRig,0,headH*.43,0,headW*1.02,headH*.16,headW*1.04,2);
-    const brim=part(humanGeo.sphere,opts.capBrimMat||capMat,headRig,0,headH*.47,headW*.60,headW*.84,.024,headW*.64,2);
+    const crown=part(humanGeo.sphere,capMat,headRig,0,headH*.60,-.008,headW*1.02,headH*.44,headW*1.04,2);
+    const band=part(humanGeo.cylinder,capMat,headRig,0,headH*.42,0,headW*1.0,headH*.13,headW*1.02,2);
+    const brim=part(humanGeo.sphere,opts.capBrimMat||capMat,headRig,0,headH*.45,headW*.55,headW*.78,.018,headW*.52,2); // v72 cap no longer swallows the head
     const button=part(humanGeo.sphereLow,capMat,headRig,0,headH*.88,0,.035,.025,.035,true);detailList.push(button);
     if(opts.policeCap){
       const badge=part(humanGeo.cylinder,steelMat,headRig,0,headH*.50,headW*.525,.045,.014,.045,true);
@@ -6388,7 +6402,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:71,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:72,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,
@@ -8243,6 +8257,17 @@ function toggleBoat(targetBoat=null){
   message(`${boat.name}：ハンドルで舵、アクセルで前進、ブレーキで減速／バック。「船を降りる」はいつでも`,3.8);
   beep(392,.16,'sine',.06);setTimeout(()=>beep(294,.22,'sine',.05),180);noiseBurst(.16,.07,480);
 }
+function stationAction(station){ // v72 one predicate for label + action, so they never disagree
+  const {along,across}=stationLocal(station,player.pos);
+  if(Math.abs(across)<3.4)return 'platform'; // actually on the track deck
+  if(player.pos.distanceTo(station.exitPoint)<11||along>20)return 'exit'; // exit end beats boarding
+  if(stoppedTrainAt(station))return 'board';
+  return 'reserve';
+}
+function stationExitGrace(station){ // just left this station: do not bounce straight back in
+  const g=player.justExitedStation;
+  return !!(g&&g.station===station&&performance.now()/1000<g.until);
+}
 function returnToPlatform(station){
   if(!station)return false;
   player.station=station;player.queuedBoard=null;player.mode='walk';
@@ -8257,6 +8282,7 @@ function stationTrackNear(){
   if(player.mode!=='walk'||player.insideShop>=0||player.insideHome)return null;
   let best=null,bd=75;
   for(const st of railStations){
+    if(stationExitGrace(st))continue; // v72
     const {along,across}=stationLocal(st,player.pos);
     if(Math.abs(across)>5.4)continue;
     if(Math.abs(player.pos.y-(st.line.y+.15))>3.2&&Math.abs(player.pos.y-st.platformY)>3.2)continue;
@@ -8266,6 +8292,7 @@ function stationTrackNear(){
   return best;
 }
 function enterStation(station){
+  player.justExitedStation=null;
   player.station=station;player.vel.set(0,0,0);player.elevated=false;
   player.pos.copy(station.platform);player.pos.y=station.platformY;player.onGround=true;player.vy=0;
   player.yaw=station.angle+Math.PI;player.faceAngle=station.angle;
@@ -8277,8 +8304,21 @@ function enterStation(station){
 }
 function exitStation(){
   const station=player.station;if(!station)return;
-  player.station=null;player.queuedBoard=null;$('btnEnter').textContent='乗る';player.vel.set(0,0,0);player.pos.copy(station.entrance);player.pos.y=0;player.onGround=true;player.elevated=false;
+  player.station=null;player.queuedBoard=null;$('btnEnter').textContent='乗る';player.vel.set(0,0,0);player.vy=0;
+  // v72: land outside the entrance, facing away, with a short grace so
+  // the entrance/track判定 cannot pull the player back to the platform.
+  const out=new THREE.Vector3(station.entrance.x-station.x,0,station.entrance.z-station.z);
+  if(out.lengthSq()<.01)out.set(station.nx*station.side,0,station.nz*station.side);
+  out.normalize();
+  player.pos.copy(station.entrance).addScaledVector(out,3.2);player.pos.y=0;player.onGround=true;player.elevated=false;
+  player.yaw=Math.atan2(-out.x,-out.z);player.faceAngle=player.yaw+Math.PI;
+  player.justExitedStation={station,until:performance.now()/1000+1.6};
   message(`${station.name}駅を出た`);beep(330,.08,'sine',.05);
+}
+function reserveTrain(train,station){ // v72: reservation also hurries the train's current stop
+  player.queuedBoard=train;
+  if(train.dwell>0&&train.station!==station)train.dwell=Math.min(train.dwell,5);
+  message(`乗車予約した。次の電車まで${trainEtaText(station)}、来たらすぐ自動で乗る`,3);beep(784,.1,'sine',.05);
 }
 function boardTrain(train){
   if(!train)return;train.doorOpen=1;player.queuedBoard=null;
@@ -8286,9 +8326,13 @@ function boardTrain(train){
   const fare=240;
   if(player.money>=fare)player.money-=fare;
   player.mode='train';player.train=train;player.station=null;player.vel.set(0,0,0);
-  let offset=(train.station?train.station.s:train.s)-train.s;
-  if(train.line.loop){offset=((offset%train.line.total)+train.line.total*1.5)%train.line.total-train.line.total/2;}
-  player.trainOffset=clamp(offset,-34,34);player.trainLateral=0;player.trainSeated=false;
+  // v72: step in at the door nearest where the player was standing
+  // (old spawn was offset 0 = the gangway between cars 2 and 3).
+  const stPt=pointAtDistance(train.line,train.station?train.station.s:train.s);
+  const along=(player.pos.x-stPt.x)*stPt.tx+(player.pos.z-stPt.z)*stPt.tz;
+  let doorOffset=train.dir*10.2,bestDoor=1e9;
+  for(let i=0;i<4;i++)for(const dc of[-6.2,0,6.2]){const o=train.dir*(30.6-i*20.4+dc);if(Math.abs(o-along)<bestDoor){bestDoor=Math.abs(o-along);doorOffset=o;}}
+  player.trainOffset=clamp(doorOffset,-38,38);player.trainLateral=0;player.trainSeated=false;
   player.yaw=train.cars[0].group.rotation.y+Math.PI;player.pitch=-.02;
   $('btnEnter').textContent='降りる';document.body.classList.add('train');
   message(`${train.line.name}に乗った（¥${fare}）。次は ${train.nextStation.name}駅。「調べる」で席に座れる`,3.6);
@@ -8327,7 +8371,7 @@ function toggleEnter(){
     const train=stoppedTrainAt(player.station);
     if(train){boardTrain(train);return;}
     const info=nextTrainInfo(player.station);
-    if(info){player.queuedBoard=info.train;message(`乗車予約した。次の電車まで${trainEtaText(player.station)}、来たら自動で乗る`,3);beep(784,.1,'sine',.05);return;}
+    if(info){reserveTrain(info.train,player.station);return;}
     message(`電車を待っている。次の電車まで${trainEtaText(player.station)}。「電車に乗る」を押せば来たら自動で乗る`,3);return;
   }
   // v62: a vehicle beside the player beats station/train proximity, so
@@ -8348,7 +8392,7 @@ function toggleEnter(){
     }
   }
   const stationNear=player.mode==='walk'&&player.insideShop<0&&!player.insideHome?nearestStationEntrance():null;
-  if(stationNear){enterStation(stationNear);return;}
+  if(stationNear&&!stationExitGrace(stationNear)){enterStation(stationNear);return;} // v72
   message('近くに乗れる車・自転車・飛行機・ヘリ・ボートがない。駅入口では「乗る」でホームへ、バス停では「調べる」でバスに乗る');
 }
 function reload(){
@@ -8930,14 +8974,12 @@ function interact(){
   if(player.mode==='train'){toggleTrainSeat();return;}
   if(player.mode==='bus'){toggleBusSeat();return;}
   if(player.mode==='walk'&&player.station){
-    const station=player.station,train=stoppedTrainAt(station);
-    const {along,across}=stationLocal(station,player.pos);
-    const onTrack=Math.abs(across)<5.4;
-    if(onTrack){returnToPlatform(station);return;} // always a way back, even if a train is stopped here
-    if(train){boardTrain(train);return;}
-    if(player.pos.distanceTo(station.exitPoint)<11||along>20){exitStation();return;}
+    const station=player.station,act=stationAction(station);
+    if(act==='platform'){returnToPlatform(station);return;} // on the tracks: always a way back
+    if(act==='exit'){exitStation();return;}
+    if(act==='board'){boardTrain(stoppedTrainAt(station));return;}
     const info=nextTrainInfo(station);
-    if(info){player.queuedBoard=info.train;message(`乗車予約した。次の電車まで${trainEtaText(station)}、来たら自動で乗る`,3);beep(784,.1,'sine',.05);return;}
+    if(info){reserveTrain(info.train,station);return;}
     message(`${station.line.name} ${station.name}駅：次の電車まで${trainEtaText(station)}。出口はホーム端、飛び降りても出られる`,3);return;
   }
   {const trackSt=stationTrackNear();if(trackSt&&!player.station){returnToPlatform(trackSt);return;}}
@@ -9033,7 +9075,8 @@ function interact(){
     beep(660,.10,'sine',.055);noiseBurst(.06,.045,900);return;
   }
   const station=player.mode==='walk'?nearestStationEntrance():null;
-  if(station){enterStation(station);return;}
+  if(station&&!stationExitGrace(station)){enterStation(station);return;} // v72
+  if(station){message(`${station.name}駅の外。もう一度押すとホームへ入れる`,2);return;}
   const idx=nearestShopEntrance();
   if(idx>=0&&player.mode==='walk'){
     const shop=shops[idx];player.insideShop=idx;player.vel.set(0,0,0);player.pos.copy(shop.entrancePos);
@@ -9082,10 +9125,10 @@ function interactLabel(){
   if(player.mode==='bus')return player.busSeated?'席を立つ':'席に座る';
   if(player.mode==='drive'&&player.car&&player.car.type==='bus')return player.car.doorOpen>.5?'ドアを閉める':'ドアを開ける';
   if(player.mode==='walk'&&player.station){
-    const {along,across}=stationLocal(player.station,player.pos);
-    if(Math.abs(across)<5.4)return 'ホームに戻る';
-    if(stoppedTrainAt(player.station))return '電車に乗る';
-    if(player.pos.distanceTo(player.station.exitPoint)<11||along>20)return '駅を出る';
+    const act=stationAction(player.station);
+    if(act==='platform')return 'ホームに戻る';
+    if(act==='exit')return '駅を出る';
+    if(act==='board')return '電車に乗る';
     return player.queuedBoard?'乗車予約中':'電車に乗る';
   }
   if(player.mode==='walk'&&!player.station&&stationTrackNear())return 'ホームに戻る';
@@ -9198,9 +9241,9 @@ addEventListener('pointercancel',()=>{lookPointer=null;firing=false;player.trigg
 }
 function holdButton(id,on,off,tap=false){
   const el=$(id);if(!el)return;el.type='button';
-  let lastAt=0,active=false;
+  let lastAt=0,active=false,pressSeen=false;
   const start=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();
-    if(tap&&n-lastAt<260)return;lastAt=n;
+    if(tap&&n-lastAt<260)return;lastAt=n;pressSeen=true;
     if(e.pointerId!==undefined){try{el.setPointerCapture(e.pointerId);}catch(err){}}
     el.classList.add('on');if(!active||tap){active=true;try{on();}catch(err){console.warn('[hold]',id,err);}}};
   const end=e=>{e.preventDefault();e.stopPropagation();el.classList.remove('on');if(active){active=false;off&&off();}};
@@ -9211,6 +9254,7 @@ function holdButton(id,on,off,tap=false){
   el.addEventListener('contextmenu',e=>e.preventDefault());
   if(tap){ // click fallback if iOS swallows pointer/touch; guard vs double-fire
     el.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();
+      if(pressSeen){pressSeen=false;return;} // v72 same tap, not a second press
       if(performance.now()-lastAt<260)return;lastAt=performance.now();try{on();}catch(err){}off&&off();});
   }
 }
@@ -9362,10 +9406,26 @@ function updatePlayer(dt,now){
     const run=keys.ShiftLeft||keys.ShiftRight||runHeld;
     const localSpeed=run?2.45:1.45;
     if(player.trainSeated&&Math.hypot(inputX,inputY)>.82&&!firing)toggleTrainSeat();
-    // Stick up/down walks toward the front/rear of the train; left/right crosses the car.
+    // v72: stick is camera-relative like walking (was fixed to the train
+    // axis, so looking sideways made up/left move the wrong way).
+    let trainMoveX=0,trainMoveZ=0;
     if(!player.trainSeated){
-      player.trainOffset=clamp(player.trainOffset-inputY*localSpeed*dt*train.dir,-38,38);
-      player.trainLateral=clamp(player.trainLateral+inputX*localSpeed*.72*dt,-1.02,1.02);
+      const fwdX=-Math.sin(player.yaw),fwdZ=-Math.cos(player.yaw),rgtX=Math.cos(player.yaw),rgtZ=-Math.sin(player.yaw);
+      let mx=fwdX*-inputY+rgtX*inputX,mz=fwdZ*-inputY+rgtZ*inputX;
+      const ml=Math.hypot(mx,mz);if(ml>1){mx/=ml;mz/=ml;}
+      trainMoveX=mx;trainMoveZ=mz;
+      const pt0=pointAtDistance(line,train.s+player.trainOffset);
+      player.trainOffset=clamp(player.trainOffset+(mx*pt0.tx+mz*pt0.tz)*localSpeed*dt,-38,38);
+      // Aisle only while standing: bench seats (and the people on them)
+      // are not walk-through; sitting uses the seat toggle.
+      player.trainLateral=clamp(player.trainLateral+(mx*pt0.nx+mz*pt0.nz)*localSpeed*dt,-.60,.60);
+      // Slide around standing passengers instead of passing through them.
+      if(train.passengers)for(const v of train.passengers){
+        if(v.dead||!v.trainSeat||v.seated)continue;
+        const pOff=train.dir*(30.6-v.trainSeat.car*20.4+v.trainSeat.lz),pLat=train.dir*v.trainSeat.lx;
+        const dx=player.trainOffset-pOff,dz=player.trainLateral-pLat,d2=dx*dx+dz*dz;
+        if(d2<.20&&d2>.0001){const d=Math.sqrt(d2);player.trainOffset=pOff+dx/d*.45;player.trainLateral=clamp(pLat+dz/d*.45,-.60,.60);}
+      }
     }
     const moving=player.trainSeated?0:Math.hypot(inputX,inputY);
     player.moveAmount=lerp(player.moveAmount,moving*(run?.62:.34),1-Math.exp(-8*dt));
@@ -9380,7 +9440,7 @@ function updatePlayer(dt,now){
       pt.z+pt.nz*(trackLateral+player.trainLateral)
     );
     player.elevated=line.type!=='subway';player.onGround=true;player.vel.set(0,0,0);
-    player.faceAngle=player.trainSeated?pt.angle-player.trainSeatSide*Math.PI/2:player.yaw+Math.PI;
+    player.faceAngle=player.trainSeated?pt.angle-player.trainSeatSide*Math.PI/2:(Math.hypot(trainMoveX,trainMoveZ)>.12?Math.atan2(trainMoveX,trainMoveZ):player.yaw+Math.PI); // v72 avatar faces the way it walks
     playerAvatar.visible=player.view!=='first';
     playerAvatar.position.set(player.pos.x,player.pos.y-(player.trainSeated?.14:0),player.pos.z);
     playerAvatar.rotation.set(0,player.faceAngle,Math.sin(now*1.7+train.sway)*.008*clamp(train.speed/16,0,1));
@@ -9416,9 +9476,15 @@ function updatePlayer(dt,now){
   }else if(player.mode==='bus'&&player.bus){
     const car=player.bus;
     if(player.busSeated&&Math.hypot(inputX,inputY)>.82&&!firing)toggleBusSeat();
-    if(!player.busSeated){
-      player.busLocalZ=clamp(player.busLocalZ-inputY*1.35*dt,-3.55,3.35);
-      player.busLocalX=clamp(player.busLocalX+inputX*1.0*dt,-.82,.82);
+    let busMoveX=0,busMoveZ=0;
+    if(!player.busSeated){ // v72 camera-relative, same fix as the train
+      const fwdX=-Math.sin(player.yaw),fwdZ=-Math.cos(player.yaw),rgtX=Math.cos(player.yaw),rgtZ=-Math.sin(player.yaw);
+      let mx=fwdX*-inputY+rgtX*inputX,mz=fwdZ*-inputY+rgtZ*inputX;
+      const ml=Math.hypot(mx,mz);if(ml>1){mx/=ml;mz/=ml;}
+      busMoveX=mx;busMoveZ=mz;
+      const bfx=Math.sin(car.angle),bfz=Math.cos(car.angle),brx=Math.cos(car.angle),brz=-Math.sin(car.angle);
+      player.busLocalZ=clamp(player.busLocalZ+(mx*bfx+mz*bfz)*1.35*dt,-3.55,3.35);
+      player.busLocalX=clamp(player.busLocalX+(mx*brx+mz*brz)*1.35*dt,-.60,.60);
     }
     const moving=player.busSeated?0:Math.hypot(inputX,inputY);
     player.moveAmount=lerp(player.moveAmount,moving*.34,1-Math.exp(-8*dt));
@@ -9433,7 +9499,7 @@ function updatePlayer(dt,now){
       car.group.position.z+rz*player.busLocalX+fz*player.busLocalZ
     );
     player.elevated=false;player.onGround=true;player.vel.set(0,0,0);
-    player.faceAngle=player.busSeated?car.angle:player.yaw+Math.PI;
+    player.faceAngle=player.busSeated?car.angle:(Math.hypot(busMoveX,busMoveZ)>.12?Math.atan2(busMoveX,busMoveZ):player.yaw+Math.PI);
     playerAvatar.visible=player.view!=='first';
     playerAvatar.position.set(player.pos.x,player.pos.y-(player.busSeated?.17:0),player.pos.z);
     playerAvatar.rotation.set(0,player.faceAngle,car.bodyGroup.rotation.z);
@@ -10069,7 +10135,7 @@ function updateTraffic(dt){
   const nearCars=cars.filter(c=>!c.dead&&c.group.position.distanceToSquared(player.pos)<19600);
   for(let carIndex=0;carIndex<cars.length;carIndex++){
     const car=cars[carIndex];
-    const farCar=car.group.position.distanceToSquared(player.pos)>14400; // >120m
+    const farCar=car.group.position.distanceToSquared(player.pos)>8100; // v72 >90m simplified 4-frame update
     if(farCar&&car.ai&&!car.police&&(trafficTick+carIndex)%4!==0){car.group.position.x+=Math.sin(car.moveAngle??car.angle)*car.speed*dt*4;car.group.position.z+=Math.cos(car.moveAngle??car.angle)*car.speed*dt*4;continue;}
     if(car===player.car||car.police||car.dead||car.routeBus)continue;
     if(!car.ai){car.speed=lerp(car.speed,0,dt*2);continue;}
@@ -10498,11 +10564,11 @@ function updatePeds(dt){
       }
       poseHuman(ped.rig,{phase:ped.phase,speed:0,moving:0,fall:ped.fall,idle:0});continue;
     }
-    // v68 load guard: beyond 220m, 3 of 4 frames only advance position
-    // (no timers/posing/collision); the 4th frame runs the full update.
-    if(distSq>48400&&ped.flee<=0&&(pedFrame+pedIndex)%4!==0){
-      g.position.x+=Math.sin(ped.moveAngle??ped.angle)*(ped.currentSpeed||ped.speed)*dt;
-      g.position.z+=Math.cos(ped.moveAngle??ped.angle)*(ped.currentSpeed||ped.speed)*dt;
+    // v72 load guard: beyond ~110m, alternate frames only advance
+    // position (double step); the other frame runs the full update.
+    if(distSq>12100&&ped.flee<=0&&(pedFrame+pedIndex)%2!==0){
+      g.position.x+=Math.sin(ped.moveAngle??ped.angle)*(ped.currentSpeed||ped.speed)*dt*2;
+      g.position.z+=Math.cos(ped.moveAngle??ped.angle)*(ped.currentSpeed||ped.speed)*dt*2;
       if(Math.abs(g.position.x)>445||Math.abs(g.position.z)>445){ped.dir*=-1;ped.angle+=Math.PI;ped.moveAngle=ped.angle;g.position.x=clamp(g.position.x,-442,442);g.position.z=clamp(g.position.z,-442,442);}
       continue;
     }
@@ -12004,7 +12070,7 @@ function updateHUD(dt){
     $('btnEnter').textContent=player.queuedBoard&&!bt?'乗車予約中':'電車に乗る';
     $('btnEnter').classList.toggle('actionable',!!bt);}
   else if(player.mode==='walk'&&rideTarget()){const rt=rideTarget();$('btnEnter').textContent=rt.label;$('btnEnter').classList.add('actionable');}
-  else if(player.mode==='walk'&&nearestStationEntrance())$('btnEnter').textContent='駅に入る';
+  else if(player.mode==='walk'&&nearestStationEntrance()&&!stationExitGrace(nearestStationEntrance()))$('btnEnter').textContent='駅に入る'; // v72
   else if(player.mode==='bus'&&player.bus){$('btnEnter').textContent=player.bus.dwell>0?'バスを降りる':player.bus.stopRequest?'降車ボタン済':'降車ボタン';$('btnEnter').classList.toggle('actionable',player.bus.dwell>0);}
   else if(player.mode==='walk'){$('btnEnter').textContent='乗る';$('btnEnter').classList.remove('actionable');}$('btnInteract').classList.toggle('actionable',interactText!=='調べる'&&(player.mode==='walk'||player.mode==='train'||player.mode==='bus'));
   $('money').textContent='¥'+player.money.toLocaleString('ja-JP');
@@ -12089,7 +12155,7 @@ function animateFrame(){
   if(qualityTimer>.3){
     const fps=qualityFrames/qualityTimer;qualityTimer=0;qualityFrames=0;
     const applyQuality=()=>{renderer.setPixelRatio(pixelRatioCap);
-      camera.far=[720,520,440,360][qualityLevel];camera.updateProjectionMatrix();
+      camera.far=[720,520,400,330][qualityLevel];camera.updateProjectionMatrix();
       sun.castShadow=qualityLevel<2;renderer.shadowMap.needsUpdate=true;
       const sr=qualityLevel>=1?44:58;sun.shadow.camera.left=-sr;sun.shadow.camera.right=sr;sun.shadow.camera.top=sr;sun.shadow.camera.bottom=-sr;sun.shadow.camera.updateProjectionMatrix();
       rainGeo.setDrawRange(0,Math.floor(rainCount*[1,.6,.35,.18][qualityLevel]));};
@@ -12102,8 +12168,8 @@ function animateFrame(){
       stableFrames=0;applyQuality();}
     else if(fps>57){stableFrames++;
       if(stableFrames>=10){stableFrames=0; // ~3s of smooth fps: step back up, shadows/far first, then sharpness
-        if(qualityLevel>(innerWidth<900?1:0))qualityLevel--;
-        else if(pixelRatioCap<Math.min(pixelRatioMax,1.18))pixelRatioCap=Math.min(pixelRatioMax,1.18,pixelRatioCap+.09);
+        if(qualityLevel>(innerWidth<900?2:0))qualityLevel--; // v72 phones never re-enable the shadow pass (contact shadows remain)
+        else if(pixelRatioCap<Math.min(pixelRatioMax,1.12))pixelRatioCap=Math.min(pixelRatioMax,1.12,pixelRatioCap+.07);
         else if(qualityLevel>0)qualityLevel--;
         else if(pixelRatioCap<pixelRatioMax)pixelRatioCap=Math.min(pixelRatioMax,pixelRatioCap+.06);
         applyQuality();}}
