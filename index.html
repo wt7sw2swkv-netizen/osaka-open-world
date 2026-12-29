@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1d252d">
 <title>なにわオープンワールド</title>
-<link rel="stylesheet" href="css/style.css?v=69">
+<link rel="stylesheet" href="css/style.css?v=70">
 </head>
 <body>
 <div id="game"></div>
@@ -132,7 +132,7 @@
   <div class="panel">
     <h1>なにわオープンワールド</h1>
     <button id="startBtn">スタート</button>
-    <div id="versionBadge">v69</div>
+    <div id="versionBadge">v70</div><div id="loadError" class="hidden" style="color:#ffd7d7;font-size:13px;line-height:1.5;text-align:center"></div>
   </div>
 </div>
 <div id="end" class="hidden">
@@ -156,14 +156,29 @@
   btn.addEventListener('pointerdown',queue);
   btn.addEventListener('touchstart',queue,{passive:false});
   btn.addEventListener('click',queue);
+  function showError(msg){
+    var el=document.getElementById('loadError');
+    if(el){el.classList.remove('hidden');el.textContent=msg;}
+  }
   function load(n){
-    import('./js/main.js?v=69'+(n?'&r='+Date.now():'')).catch(function(err){
+    import('./js/main.js?v=70'+(n?'&r='+Date.now():'')).catch(function(err){
       console.warn('[load]',err);
-      if(n<1){setTimeout(function(){load(n+1);},800);return;}
-      if(!window.__gameReady){window.__loadFailed=true;btn.textContent='再読み込み';}
+      if(window.__gameReady)return;
+      if(n<2){btn.textContent='読み込み中…';setTimeout(function(){load(n+1);},900);return;}
+      window.__loadFailed=true;btn.textContent='再読み込み';
+      showError('読み込みに失敗しました（'+String((err&&err.message)||err)+'）。ボタンを押すと再読み込みします。');
     });
   }
   load(0);
+  // Watchdog: if loading stalls (slow device / hung fetch), say so on
+  // screen instead of leaving a silent 読み込み中 button. Tapping then
+  // reloads, which is the one recovery that always works.
+  setTimeout(function(){
+    if(window.__gameReady||window.__loadFailed)return;
+    showError('読み込みに時間がかかっています。もう少し待つか、ボタンを押して再読み込みしてください。');
+    btn.textContent='再読み込み';
+    window.__loadFailed=true;
+  },45000);
 })();
 </script>
 </body>
