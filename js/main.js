@@ -314,9 +314,11 @@ const nearLandmark=(x,z,pad=0)=>LANDMARKS.some(l=>Math.hypot(x-l.x,z-l.z)<l.r+pa
 // v76 exterior observation decks: every spot is visible from both.
 const DECKS={
   supertall:{id:'supertall',name:'そらまちタワー展望台',x:135,z:225,y:158.5,hx:15.6,hz:15.6,
-    spawn:[128,216],elevator:[124,214],cafe:[135,235]},
+    spawn:[128,216],elevator:[124,214],cafe:[135,235],
+    scopes:[[122,209.4],[148,209.4],[119.4,233],[150.6,233],[135,240.6]]}, // v83 usable telescopes
   tower:{id:'tower',name:'みなみ展望塔展望台',x:45,z:225,y:84.35,r:8.4,
-    spawn:[41,220],elevator:[49.6,229.6],cafe:[38,231]},
+    spawn:[41,220],elevator:[49.6,229.6],cafe:[38,231],
+    scopes:[0,1,2,3,4,5].map(i=>[45+Math.cos(i*Math.PI/3)*8.2,225+Math.sin(i*Math.PI/3)*8.2])}, // v83
 };
 // v68: covered shotengai spans (single source for build + placement guards).
 // Spans chosen so the arcade roof never crosses an elevated rail line.
@@ -1329,6 +1331,14 @@ let parkRide=null;
    for(let i=0;i<12;i++){const a=i/12*Math.PI*2;box(1.2,17,1.2,steelMat,x+Math.cos(a)*32.2,8.5,z+Math.sin(a)*32.2,scene,false);}
    collide(x,z,32,32);
    sign('にしドーム','#315a8c',28,6,x,10,z+34);
+   // v83 obvious south entrance: gate doors, canopy, path to the entry ring
+   box(13,.35,15,concreteMat,x,.38,z+38,scene,false);
+   box(11,5.6,.7,stdMat(0x315a8c,.6),x,2.8,z+32.4,scene,false);
+   for(const dx of[-3.4,0,3.4]){const gd=box(2.9,4.6,.35,glassMat,x+dx,2.35,z+32.85,scene,false);gd.castShadow=false;}
+   box(14,.55,4.6,steelMat,x,6.15,z+34.2,scene,false);
+   for(const dx of[-6.4,6.4])cyl(.16,.2,6.2,steelMat,x+dx,3.1,z+36.2,scene,8);
+   sign('にしドーム 入口','#ffffff',13,2.4,x,7.6,z+34.6);
+   for(const dx of[-4.6,4.6])box(.5,.14,13,nightGlowMat(0xffd23f,.25,1.8),x+dx,.62,z+39,scene,false);
    for(let i=0;i<10;i++){const a=i/10*Math.PI*2;const tx=x+Math.cos(a)*38,tz=z+Math.sin(a)*38;if(footprintClear(tx,tz,5,5))tree(tx,tz,.95);}
   }
   // --- Bay SW: aquarium + ferris wheel + harbour promenade ---
@@ -4873,6 +4883,7 @@ const player={
   view:'third',faceAngle:Math.PI,moveAmount:0,runAmount:0,stepSide:1,insideShop:-1,escapeTimer:0,seenByPolice:false,vel:new THREE.Vector3(),landDip:0,stamina:100,
   train:null,station:null,aircraft:null,boat:null,trainOffset:0,trainLateral:0,trainSeated:false,trainSeatSide:1,trainCab:false,bus:null,busLocalX:0,busLocalZ:0,busSeated:false,queuedBusStop:null,turnLean:0,prevFaceAngle:Math.PI,bike:null,bikeSpeed:0,bikeAngle:0,bikePhase:0,bikeLean:0,punchT:0,punchSide:1,punchCd:0,punchAge:9,punchDur:.46,punchGuardFloor:0,punchStepX:0,punchStepZ:0,punchStepDist:0,combo:0,comboTimer:0,carjack:null,boost:100,weaponIndex:3,weaponAmmo:WEAPONS.map(w=>({mag:w.mag||0,reserve:w.reserve??0})),reloadingWeapon:-1,triggerLatched:false,swingT:0,policeStage:'none',policeWarned:false,policeWarnCd:0,resistCd:0,resistTimer:0,arrested:false,arrestFine:0,insideHome:false,shopFloor:0,outfitIndex:0,trainRating:100,trainComplaints:0,trainPraise:0
 };
+let telescope=null; // v83 observation-deck telescope {deckId,pos,zoom,prevYaw,prevPitch,prevRatio}
 let started=false,lastShot=0,recoil=0,recoilPitch=0,recoilYaw=0,bob=0,shake=0,stepPhase=0,cameraPos=new THREE.Vector3(0,4,46),lookVel={x:0,y:0},firing=false;
 const keys={};let joy={x:0,y:0,active:false};let gas=false,brake=false,runHeld=false,handbrake=false,steerLeft=false,steerRight=false,boostHeld=false,flyUp=false,flyDown=false,yokePitch=0;
 let wheelAngle=0,wheelSteer=0,wheelPointer=null,wheelLastAngle=0;
@@ -5327,6 +5338,7 @@ function safeLandSpawn(x,z){
 }
 function fastTravelDistrict(index){
   const district=DISTRICTS[index];if(!district)return;
+  endTelescope(true); // v83
   toggleAreaPanel(false);
   if(!started||player.dead)return;
   // Ward travel works from anywhere: inside a shop/home/station/train,
@@ -5426,7 +5438,7 @@ const shops=[
    bounds:{hx:24,hz:20,height:42},interior:new THREE.Vector3(4050,0,700),wallColor:0xe9e4f2,
    enterMsg:'そらまちタワー：ロビーからエレベーターで60F展望台へ',exitMsg:'そらまちタワーを出た'},
   {name:'にしドーム球場',type:'landmark',landmark:'dome',x:-225,z:135,side:1,sign:'にしドーム',color:0x315a8c,
-   item:{label:'球場グルメセット',price:1000,kind:'healArmor'},returnPos:new THREE.Vector3(-225,0,178),gateYaw:0,exitYaw:0,entranceYaw:Math.PI,
+   item:{label:'球場グルメセット',price:1000,kind:'healArmor'},returnPos:new THREE.Vector3(-225,0,174),gateYaw:0,exitYaw:0,entranceYaw:Math.PI,
    bounds:{hx:42,hz:32,height:25},interior:new THREE.Vector3(4300,0,700),wallColor:0xdfe6ee,lightPower:420,
    enterMsg:'にしドーム球場：試合中！スタンドへ上がって観戦できる',exitMsg:'ドームを出た'},
   {name:'うみべ水族館',type:'landmark',landmark:'aquarium',x:-340,z:212,side:1,sign:'水族館',color:0x0d4d66,
@@ -6176,7 +6188,7 @@ function buildLandmarkInterior(shop){
   const ramp=(x1,x2,z1,z2,y0,y1,axis)=>shop.ramps.push({x1,x2,z1,z2,y0,y1,axis});
   const block=(x1,x2,z1,z2,y0=0,y1=3.2)=>shop.blockers.push({x1,x2,z1,z2,y0,y1});
   const point=(x,y,z,label,opts={})=>shop.points.push({pos:new THREE.Vector3(c.x+x,y,c.z+z),label,r:opts.r||3.4,msg:opts.msg,sub:opts.sub,
-    teleport:opts.teleport?new THREE.Vector3(c.x+opts.teleport[0],opts.teleport[1],c.z+opts.teleport[2]):null,deck:opts.deck,
+    teleport:opts.teleport?new THREE.Vector3(c.x+opts.teleport[0],opts.teleport[1],c.z+opts.teleport[2]):null,deck:opts.deck,telescope:opts.telescope,
     yaw:opts.yaw,price:opts.price,heal:opts.heal,buyLabel:opts.buyLabel});
   const person=(x,y,z,ry,kind='customer',uniform=null,seated=false)=>{
     const p=makeShopPerson(shop,c.x+x,c.z+z,ry,kind,uniform,seated);
@@ -6275,7 +6287,8 @@ function buildLandmarkInterior(shop){
     for(const bx of[-hx*.45,hx*.45]){
       LC(.09,.13,1.25,steelMat,bx,y+.62,-hz+2.3,8);
       const scope=LC(.20,.24,.85,smat(0x37474f,.4,.6),bx,y+1.42,-hz+2.3,12);scope.rotation.x=Math.PI/2.4;
-      point(bx,y,-hz+3.6,'望遠鏡で街を見る',{r:3.0,msg:opts.viewMsg||'望遠鏡：川と高速道路、街の屋根が一望できる',sub:'客「あっちが湾やね。船も見える」'});
+      point(bx,y,-hz+3.6,'望遠鏡を覗く',{r:3.2,telescope:(shop.landmark==='supertall'||shop.landmark==='tower')?shop.landmark:null,
+        msg:opts.viewMsg||'望遠鏡：ドラッグで見渡し、＋−でズーム',sub:'客「あっちが湾やね。船も見える」'}); // v83 real zoom view
     }
     if(opts.cafe){
       for(const [tx,tz] of [[-hx*.55,hz*.45],[0,hz*.55],[hx*.55,hz*.45]]){
@@ -6445,9 +6458,19 @@ function buildLandmarkInterior(shop){
       person(px,0,pz,rand(6),'customer',0xf4f1e8);
     guest(-20,0,8,Math.PI/2);
     block(-27,19,-17,17,0,1.2); // keep visitors off the field (gate gap at south-west handled by bounds edge)
-    // stands: south ramp + tiers of seats with fans, concourse on top
-    ramp(-hx+2,hx-2,19,hz-2.5,0,7,'z');
-    zone(-hx+2,hx-2,hz-2.5,hz-1.2,7);
+    // stands: south ramp + tiers of seats with fans, concourse on top.
+    // v83: the ramp leaves the west strip flat as the entrance concourse
+    // (the old full-width ramp spawned you mid-stands next to the exit).
+    ramp(-20,hx-2,19,hz-2.5,0,7,'z');
+    zone(-20,hx-2,hz-2.5,hz-1.2,7);
+    shop.entrancePos=new THREE.Vector3(c.x-34,0,c.z+24);
+    shop.exitPos=new THREE.Vector3(c.x-34,0,c.z+29.2);
+    shop.entranceYaw=0;shop.exitYaw=Math.PI; // face the field in, the plaza out
+    const dmat=new THREE.Mesh(planeGeo(4.4,2.4),basicMat(0x2e7d52));
+    dmat.rotation.x=-Math.PI/2;dmat.position.set(c.x-34,.06,c.z+29.0);scene.add(dmat);
+    sign('出口 EXIT','#2e7d52',4.6,1.0,-34,3.6,hz-.45,Math.PI);
+    glassP(4.2,3.4,-34,1.8,hz-.42,Math.PI);
+    sign('にしドーム 入口・コンコース','#315a8c',13,1.6,-34,5.2,18.6,0);
     for(let row=0;row<6;row++){
       const rz=20.5+row*1.75,ry=.7+row*1.12;
       L(hx*2-6,.55,1.7,smat(row%2?0x315a8c:0x4a7ab5,.85),0,ry,rz);
@@ -6471,7 +6494,7 @@ function buildLandmarkInterior(shop){
     for(let i=0;i<8;i++){const a=i/8*Math.PI*2;L(2.6,1.1,.4,basicMat(0xfff6d8),-4+Math.cos(a)*26,17.5,Math.sin(a)*20);}
     counterAt(-34,4,Math.PI/2,true);
     shelfUnit(shop,c,-34,12,Math.PI/2,'球団グッズ');
-    guest(-30,0,18,rand(6));guest(-26,7,hz-1.9,Math.PI);
+    guest(-30,0,18,rand(6));guest(-10,7,hz-1.9,Math.PI);guest(-36,0,24,0);
     point(0,7,hz-1.9,'スタンドから試合を見る',{r:5,msg:'スタンド：応援の声と太鼓が響いている',sub:'ファン「あと一人！あと一人！」'});
     point(-24,0,20,'グラウンド入口を見る',{msg:'グラウンド：芝の匂いと土の色がきれい',sub:'スタッフ「試合中は中に入れません」'});
   }else if(id==='aquarium'){
@@ -7516,7 +7539,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:82,trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:83,trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,deck:player.deck?player.deck.id:null,deckShop:player.deckShop,
@@ -7574,6 +7597,7 @@ function restoreSavedPosition(){
   return true;
 }
 function resetToHome(){
+  endTelescope(true); // v83
   player.mode='walk';player.car=null;player.bike=null;player.train=null;player.trainSeated=false;player.bus=null;player.busSeated=false;player.queuedBusStop=null;player.station=null;player.aircraft=null;player.boat=null;player.carjack=null;
   player.insideShop=-1;player.insideHome=true;player.wanted=0;player.busted=0;player.escapeTimer=0;
   player.pos.copy(home.startPos);player.yaw=Math.PI/2;player.faceAngle=-Math.PI/2;player.pitch=-.06;
@@ -10032,10 +10056,12 @@ function meleeAttack(weapon){
   }
 }
 function punch(){
+  if(telescope)return; // v83
   const w=currentWeapon();
   meleeAttack((w.type==='melee'||w.type==='blade')?w:WEAPONS[0]);
 }
 function shoot(now){
+  if(telescope)return; // v83 looking, not shooting
   if(!started||player.dead||player.carjack)return;
   if(player.mode!=='walk'&&player.mode!=='train'&&player.mode!=='bus')return;
   const weapon=currentWeapon(),ammo=currentAmmo();
@@ -10363,12 +10389,88 @@ function toggleView(){
   beep(520,.06,'sine',.04);
 }
 function nearestShopEntrance(){
-  let best=-1,bd=5.2;
-  shops.forEach((shop,i)=>{const d=Math.hypot(player.pos.x-shop.returnPos.x,player.pos.z-shop.returnPos.z);if(d<bd){bd=d;best=i;}});
+  let best=-1,bd=1e9;
+  shops.forEach((shop,i)=>{const d=Math.hypot(player.pos.x-shop.returnPos.x,player.pos.z-shop.returnPos.z);
+    const r=shop.landmark==='dome'?11:shop.landmark?7.5:5.2; // v83 dome gate is reachable from its doors/sign
+    if(d<r&&d<bd){bd=d;best=i;}});
+  return best;
+}
+function enterShopByIndex(idx){ // v83 shared by gate-priority + normal entry
+  const shop=shops[idx];player.insideShop=idx;player.vel.set(0,0,0);player.pos.copy(shop.entrancePos);
+  player.yaw=shop.entranceYaw!==undefined?shop.entranceYaw:0;player.faceAngle=player.yaw+Math.PI;player.elevated=false;
+  cameraPos.set(player.pos.x+Math.sin(player.yaw)*4.6,player.pos.y+2.1,player.pos.z+Math.cos(player.yaw)*4.6);
+  message(shop.enterMsg||(shop.mall?'なにわモール：吹き抜け・エスカレーター・フードコート。店員カウンターで買える':`${shop.name}：${shop.item.label} ¥${shop.item.price.toLocaleString('ja-JP')}`),3.8);
+  beep(660,.1,'sine',.06);noiseBurst(.06,.05,900);saveProgress();
+}
+// v83 observation-deck telescopes (そらまちタワー / みなみ展望塔):
+// the camera sits at the real exterior deck scope, so the zoomed view
+// is the actual city (all spots), not the interior skyline picture.
+const TELESCOPE_ZOOMS=[1.5,3,5,8,12];
+function startTelescope(deckId,scopePos){
+  const d=DECKS[deckId];if(!d||telescope)return false;
+  const sc=scopePos||d.scopes[deckId==='supertall'?2:3]; // default: west-facing scope
+  const dx=sc[0]-d.x,dz=sc[1]-d.z,len=Math.hypot(dx,dz)||1;
+  telescope={deckId,deck:d,zoom:3,prevYaw:player.yaw,prevPitch:player.pitch,
+    prevRatio:pixelRatioCap,label:'',
+    pos:new THREE.Vector3(sc[0]+dx/len*.55,d.y+1.62,sc[1]+dz/len*.55)};
+  player.yaw=Math.atan2(-dx,-dz);
+  player.pitch=deckId==='supertall'?-.30:-.20;
+  player.vel.set(0,0,0);firing=false;lookVel.x=lookVel.y=0;
+  pixelRatioCap=pixelRatioMax;syncRendererSize(); // v83 sharpest buffer while zoomed
+  camera.position.copy(telescope.pos);cameraPos.copy(camera.position); // v83 snap, no swoop
+  camera.rotation.order='YXZ';camera.rotation.set(player.pitch,player.yaw,0);
+  document.body.classList.add('telescoping');
+  const ov=$('scopeOverlay');if(ov)ov.classList.remove('hidden');
+  updateScopeLabel(true);
+  message(`${d.name}の望遠鏡：ドラッグ／スティックで見渡し、＋−でズーム、「やめる」で戻る`,3.6);
+  beep(880,.09,'sine',.05);setTimeout(()=>beep(1175,.11,'sine',.04),110);
+  return true;
+}
+function endTelescope(silent){
+  if(!telescope)return false;
+  player.yaw=telescope.prevYaw;player.pitch=telescope.prevPitch;
+  pixelRatioCap=Math.min(telescope.prevRatio,pixelRatioMax);syncRendererSize();
+  telescope=null;lookVel.x=lookVel.y=0;
+  document.body.classList.remove('telescoping');
+  const ov=$('scopeOverlay');if(ov)ov.classList.add('hidden');
+  if(!silent){message('望遠鏡をやめた',1.8);beep(587,.09,'sine',.045);}
+  return true;
+}
+function telescopeZoom(step){
+  if(!telescope)return;
+  const i=TELESCOPE_ZOOMS.indexOf(telescope.zoom);
+  const ni=clamp((i<0?1:i)+step,0,TELESCOPE_ZOOMS.length-1);
+  telescope.zoom=TELESCOPE_ZOOMS[ni];
+  beep(step>0?1046:784,.07,'sine',.045);updateScopeLabel(true);
+}
+function updateScopeLabel(force){
+  if(!telescope)return;
+  const fx=-Math.sin(player.yaw),fz=-Math.cos(player.yaw);
+  let best=null,bestAng=1e9;
+  for(const l of LANDMARKS){
+    if(l.id===telescope.deckId)continue;
+    const dx=l.x-telescope.pos.x,dz=l.z-telescope.pos.z,dist=Math.hypot(dx,dz);
+    const ang=Math.acos(clamp((fx*dx+fz*dz)/Math.max(1,dist),-1,1));
+    if(ang<bestAng){bestAng=ang;best={name:l.name,dist};}
+  }
+  const fovHalf=Math.atan(Math.tan((72/telescope.zoom)*Math.PI/360)*1.4);
+  const text=(best&&bestAng<fovHalf)?`${best.name}　約${Math.round(best.dist)}m`:'大阪の街並み';
+  const label=`${telescope.deck.name}　×${telescope.zoom}　${text}`;
+  if(force||label!==telescope.label){telescope.label=label;
+    const el=$('scopeLabel');if(el)el.textContent=label;}
+}
+function nearestDeckScope(){
+  if(!player.deck)return null;
+  let best=null,bd=3.4;
+  for(const sc of player.deck.scopes||[]){
+    const d=Math.hypot(player.pos.x-sc[0],player.pos.z-sc[1]);
+    if(d<bd){bd=d;best=sc;}
+  }
   return best;
 }
 function enterDeck(id,shop){
   const d=DECKS[id];if(!d)return;
+  endTelescope(true); // v83
   player.deck=d;player.deckShop=shop?shops.indexOf(shop):-1;
   player.insideShop=-1;player.insideHome=false;player.shopFloor=0;player.mode='walk';
   player.pos.set(d.spawn[0],d.y,d.spawn[1]);player.vel.set(0,0,0);player.vy=0;player.onGround=true;player.elevated=true;
@@ -10378,6 +10480,7 @@ function enterDeck(id,shop){
 }
 function leaveDeck(){
   const d=player.deck;if(!d)return;
+  endTelescope(true); // v83
   const shop=player.deckShop>=0?shops[player.deckShop]:null;
   player.deck=null;player.elevated=false;
   if(shop){player.insideShop=player.deckShop;player.shopFloor=0;
@@ -10388,8 +10491,12 @@ function leaveDeck(){
 }
 function interact(){
   if(!started||player.dead)return;
+  if(telescope){endTelescope();return;} // v83
   if(player.deck){
     const d=player.deck;
+    if(Math.hypot(player.pos.x-d.elevator[0],player.pos.z-d.elevator[1])<3.2){leaveDeck();return;}
+    const scope=nearestDeckScope();
+    if(scope){startTelescope(d.id,scope);return;}
     if(Math.hypot(player.pos.x-d.elevator[0],player.pos.z-d.elevator[1])<4.6){leaveDeck();return;}
     if(Math.hypot(player.pos.x-d.cafe[0],player.pos.z-d.cafe[1])<5){
       if(player.money>=700){player.money-=700;player.health=clamp(player.health+16,0,100);player.stamina=100;
@@ -10399,6 +10506,10 @@ function interact(){
     }
     message('城・ツインタワー・ドーム・水族館・観覧車・ムービーパーク・運河の繁華街まで見渡せる。エレベーターで下りられる',3.4);
     return;
+  }
+  if(player.mode==='walk'&&player.insideShop<0&&!player.insideHome&&!player.station){
+    const gi=nearestShopEntrance(); // v83 landmark gate wins over bus stops/cars at the door
+    if(gi>=0&&shops[gi].landmark){enterShopByIndex(gi);return;}
   }
   if(parkRide){endParkRide(true);return;} // v69
   if(player.mode==='boat'){honk();return;}
@@ -10584,6 +10695,7 @@ function interact(){
           if(pt.sub)showSubtitle(pt.sub,2.0);
           saveProgress();return;
         }
+        if(pt.telescope){startTelescope(pt.telescope);if(pt.sub)showSubtitle(pt.sub,2.4);return;} // v83
         if(pt.deck){enterDeck(pt.deck,shop);if(pt.msg)message(pt.msg,3.4);if(pt.sub)showSubtitle(pt.sub,2.4);saveProgress();return;}
         if(pt.teleport){
           player.pos.copy(pt.teleport);player.vel.set(0,0,0);player.vy=0;player.onGround=true;
@@ -10630,13 +10742,7 @@ function interact(){
   if(station&&!stationExitGrace(station)){enterStation(station);return;} // v72
   if(station){message(`${station.name}駅の外。もう一度押すとホームへ入れる`,2);return;}
   const idx=nearestShopEntrance();
-  if(idx>=0&&player.mode==='walk'){
-    const shop=shops[idx];player.insideShop=idx;player.vel.set(0,0,0);player.pos.copy(shop.entrancePos);
-    player.yaw=shop.entranceYaw!==undefined?shop.entranceYaw:0;player.faceAngle=player.yaw+Math.PI;player.elevated=false;
-    cameraPos.set(player.pos.x+Math.sin(player.yaw)*4.6,player.pos.y+2.1,player.pos.z+Math.cos(player.yaw)*4.6);
-    message(shop.enterMsg||(shop.mall?'なにわモール：吹き抜け・エスカレーター・フードコート。店員カウンターで買える':`${shop.name}：${shop.item.label} ¥${shop.item.price.toLocaleString('ja-JP')}`),3.8);
-    beep(660,.1,'sine',.06);noiseBurst(.06,.05,900);saveProgress();return;
-  }
+  if(idx>=0&&player.mode==='walk'){enterShopByIndex(idx);return;} // v83
   const stall=player.mode==='walk'?nearestFoodStall():null;
   if(stall){
     const now=performance.now()/1000;
@@ -10671,10 +10777,17 @@ function nearestVendingMachine(maxDist=3.4){
   return best;
 }
 function interactLabel(){
+  if(telescope)return '望遠鏡をやめる'; // v83
   if(player.deck){const d=player.deck;
+    if(Math.hypot(player.pos.x-d.elevator[0],player.pos.z-d.elevator[1])<3.2)return 'エレベーターで下りる';
+    if(nearestDeckScope())return '望遠鏡を覗く';
     if(Math.hypot(player.pos.x-d.elevator[0],player.pos.z-d.elevator[1])<4.6)return 'エレベーターで下りる';
     if(Math.hypot(player.pos.x-d.cafe[0],player.pos.z-d.cafe[1])<5)return '展望カフェ ¥700';
-    return d.name+'：全部のスポットが見える';}
+    return d.name+'：望遠鏡で全部のスポットが見える';}
+  if(player.mode==='walk'&&player.insideShop<0&&!player.insideHome&&!player.station){
+    const gi=nearestShopEntrance();
+    if(gi>=0&&shops[gi].landmark)return shops[gi].name+'に入る'; // v83 gate label first
+  }
   if(parkRide)return '降りる'; // v69
   if(player.mode==='boat')return '汽笛';
   if(player.mode==='train'&&player.train){
@@ -10761,6 +10874,9 @@ function honk(){
 }
 // Input
 addEventListener('keydown',e=>{keys[e.code]=true;
+  if(telescope&&(e.code==='Equal'||e.code==='NumpadAdd')){telescopeZoom(1);return;} // v83
+  if(telescope&&(e.code==='Minus'||e.code==='NumpadSubtract')){telescopeZoom(-1);return;}
+  if(telescope&&e.code==='Escape'){endTelescope();return;}
   if(e.code==='Tab'){e.preventDefault();cycleWeapon(e.shiftKey?-1:1);}
   if(e.code==='BracketLeft')cycleWeapon(-1);if(e.code==='BracketRight')cycleWeapon(1);
   if(/^Digit[0-9]$/.test(e.code))selectWeapon(e.code==='Digit0'?9:Number(e.code.slice(5))-1);
@@ -10777,6 +10893,7 @@ addEventListener('keydown',e=>{keys[e.code]=true;
 addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Space')flyUp=false;if(e.code==='KeyC')flyDown=false;});
 let wheelWeaponCd=0;
 addEventListener('wheel',e=>{e.preventDefault();const now=performance.now()/1000;
+  if(telescope&&Math.abs(e.deltaY)>4){if(now>wheelWeaponCd){wheelWeaponCd=now+.18;telescopeZoom(e.deltaY<0?1:-1);}return;} // v83
   if(started&&(player.mode==='walk'||player.mode==='train')&&now>wheelWeaponCd&&Math.abs(e.deltaY)>4){wheelWeaponCd=now+.16;cycleWeapon(e.deltaY>0?1:-1);}
 },{passive:false});
 function jump(){
@@ -10789,17 +10906,19 @@ renderer.domElement.addEventListener('pointerdown',e=>{
   try{renderer.domElement.setPointerCapture(e.pointerId);}catch(err){}
   if(e.pointerType==='mouse'&&document.pointerLockElement!==renderer.domElement){renderer.domElement.requestPointerLock?.();}
   lookPointer=e.pointerId;lastLook={x:e.clientX,y:e.clientY};
-  if(e.pointerType==='mouse')firing=true;
+  if(e.pointerType==='mouse'&&!telescope)firing=true; // v83
 });
 addEventListener('pointermove',e=>{
   if(document.pointerLockElement===renderer.domElement){
-    player.yaw-=e.movementX*.0022;player.pitch=clamp(player.pitch-e.movementY*.0022,-1.25,1.25);return;
+    const ls=telescope?1/Math.max(1,telescope.zoom*.6):1; // v83 fine aim while zoomed
+    player.yaw-=e.movementX*.0022*ls;player.pitch=clamp(player.pitch-e.movementY*.0022*ls,telescope?-1.0:-1.25,telescope?.55:1.25);return;
   }
   if(e.pointerId!==lookPointer)return;
   e.preventDefault();
   const dx=e.clientX-lastLook.x,dy=e.clientY-lastLook.y;
-  player.yaw-=dx*.0052;player.pitch=clamp(player.pitch-dy*.0045,-1.2,1.2);
-  lookVel.x=-dx*.0012;lookVel.y=-dy*.0010;
+  const ls2=telescope?1/Math.max(1,telescope.zoom*.6):1; // v83
+  player.yaw-=dx*.0052*ls2;player.pitch=clamp(player.pitch-dy*.0045*ls2,telescope?-1.0:-1.2,telescope?.55:1.2);
+  lookVel.x=telescope?0:-dx*.0012;lookVel.y=telescope?0:-dy*.0010;
   lastLook={x:e.clientX,y:e.clientY};
 });
 addEventListener('pointerup',e=>{if(e.pointerId===lookPointer)lookPointer=null;if(e.pointerType==='mouse'){firing=false;player.triggerLatched=false;}});
@@ -10938,6 +11057,9 @@ holdButton('btnJump',()=>jump(),null,true);
 holdButton('btnReload',()=>reload(),null,true);
 holdButton('btnView',()=>toggleView(),null,true);
 holdButton('btnInteract',()=>interact(),null,true);
+holdButton('scopeZoomIn',()=>telescopeZoom(1),null,true); // v83
+holdButton('scopeZoomOut',()=>telescopeZoom(-1),null,true);
+holdButton('scopeExit',()=>endTelescope(),null,true);
 holdButton('btnRun',()=>runHeld=true,()=>runHeld=false);
 holdButton('btnHand',()=>handbrake=true,()=>handbrake=false);
 holdButton('btnGas',()=>gas=true,()=>gas=false);
@@ -11072,6 +11194,22 @@ function updatePlayer(dt,now){
   }
   const inputX=clamp(joy.x+((keys.KeyD?1:0)-(keys.KeyA?1:0)),-1,1);
   const inputY=clamp(joy.y+((keys.KeyS?1:0)-(keys.KeyW?1:0)),-1,1);
+  if(telescope){ // v83: stick/keys pan the scope; body stays at the deck
+    const pan=.85/Math.max(1,telescope.zoom*.55);
+    player.yaw-=inputX*pan*dt;
+    player.pitch=clamp(player.pitch-inputY*pan*.72*dt,-1.0,.55);
+    player.vel.set(0,0,0);player.moveAmount=0;player.runAmount=0;firing=false;
+    playerAvatar.visible=false;gun.visible=false;fist.visible=false;cockpit.visible=false;
+    if(playerRig.handGun)playerRig.handGun.visible=false;
+    camera.position.copy(telescope.pos);cameraPos.copy(camera.position);
+    const targetFov=72/telescope.zoom;
+    if(Math.abs(camera.fov-targetFov)>.02){camera.fov=lerp(camera.fov,targetFov,1-Math.exp(-7*dt));camera.updateProjectionMatrix();}
+    camera.rotation.order='YXZ';camera.rotation.set(player.pitch,player.yaw,0);
+    updateScopeLabel(false);
+    if(engineGain)engineGain.gain.value=0;
+    if(skidGain)skidGain.gain.value=0;
+    return;
+  }
   if(player.mode==='train'&&player.train){
     const train=player.train,line=train.line;
     const run=keys.ShiftLeft||keys.ShiftRight||runHeld;
@@ -13282,7 +13420,7 @@ function updateEnvironment(dt,now){
   skyUniforms.top.value.copy(top);skyUniforms.mid.value.copy(mid);skyUniforms.bot.value.copy(bot);
   scene.background.copy(mid);scene.fog.color.copy(bot).lerp(mid,.55); // warm horizon haze, not a blue wash
   const rainFog=worldState.rainAmount;
-  const highView=player.deck||player.pos.y>42; // v76 decks/flight: all spots visible
+  const highView=player.deck||telescope||player.pos.y>42; // v83 telescope too
   scene.fog.near=highView?300:lerp(120,250,day)*(1-cloud*.30)*(1-rainFog*.38);
   scene.fog.far=highView?1180*(1-cloud*.22)*(1-rainFog*.35)
     :Math.min(lerp(460,780,day)*(1-cloud*.34)*(1-rainFog*.44),[620,460,340,280][qualityLevel]);
@@ -13952,8 +14090,8 @@ try{
   window.__frozenCount=frozen;
 }catch(e){console.warn('[freeze-static]',e);}
 function updateCellCulling(center){
-  const view=[330,285,228,192][qualityLevel]; // v77: fog hides the cut; fewer draw calls
-  const high=player.deck||player.pos.y>42; // v76: decks see every spot
+  const view=telescope?Math.max(360,[330,285,228,192][qualityLevel]):[330,285,228,192][qualityLevel]; // v83 wider city while zoomed
+  const high=player.deck||telescope||player.pos.y>42; // v83
   for(const cell of _cellList){
     const vis=Math.hypot(cell.x-center.x,cell.z-center.z)<view;
     for(const o of cell.items){
@@ -14001,7 +14139,7 @@ function checkBlackFrame(){
 }
 function renderFrame(){
   if(_contextLost)return;
-  {const wantFar=(player.deck||player.pos.y>42)?1500:[620,460,340,280][qualityLevel];
+  {const wantFar=(player.deck||telescope||player.pos.y>42)?1500:[620,460,340,280][qualityLevel];
    if(camera.far!==wantFar){camera.far=wantFar;camera.updateProjectionMatrix();}}
   try{renderer.render(scene,camera);_renderFails=0;
     if(frameCount%90===30)checkBlackFrame();}
@@ -14074,7 +14212,7 @@ function animateFrame(){
     const fps=qualityFrames/qualityTimer,longRatio=qualityLongFrames/Math.max(1,qualityFrames);
     qualityTimer=0;qualityFrames=0;qualityLongFrames=0;
     const applyQuality=()=>{syncRendererSize();
-      camera.far=(typeof player!=='undefined'&&(player.deck||player.pos.y>42))?1500:[620,460,340,280][qualityLevel];camera.updateProjectionMatrix();
+      camera.far=(typeof player!=='undefined'&&(player.deck||telescope||player.pos.y>42))?1500:[620,460,340,280][qualityLevel];camera.updateProjectionMatrix();
       sun.castShadow=qualityLevel<2;renderer.shadowMap.needsUpdate=true;
       const sr=qualityLevel>=1?44:58;sun.shadow.camera.left=-sr;sun.shadow.camera.right=sr;sun.shadow.camera.top=sr;sun.shadow.camera.bottom=-sr;sun.shadow.camera.updateProjectionMatrix();
       rainGeo.setDrawRange(0,Math.floor(rainCount*[1,.6,.35,.18][qualityLevel]));};
@@ -14100,17 +14238,19 @@ function animateFrame(){
   if(frameCount%60===0){const{w,h}=viewSize();
     if(Math.abs(camera.aspect-w/h)>.01)syncRendererSize();} // v75 in-app browser chrome show/hide
   cullTimer-=dt;
-  if(cullTimer<=0){cullTimer=.5;const _cc=started?player.pos:camera.position;safe('cells',()=>updateCellCulling(_cc));safe('lights',()=>updateLightPool(_cc));const cullScale=[1,.5,.28,.18][qualityLevel]; // v77 far people/cars culled sooner; near detail kept
-    for(const ped of peds)ped.group.visible=ped.active!==false&&ped.group.position.distanceToSquared(player.pos)<25600*cullScale; // visible <160m, less when quality drops
-    for(const cat of cats)cat.g.visible=cat.g.position.distanceToSquared(player.pos)<25600*cullScale;
-    for(const pg of pigeons)pg.g.visible=pg.g.position.distanceToSquared(player.pos)<25600||pg.state==='fly';
-    for(const pb of parkedBikes)pb.visible=pb===player.bike?.g||pb.position.distanceToSquared(player.pos)<12100;
-    for(const dog of dogs)dog.g.visible=dog.g.position.distanceToSquared(player.pos)<25600*cullScale;
-    for(const cy of cyclists)if(cy.bike?.g)cy.bike.g.visible=cy.bike.g.position.distanceToSquared(player.pos)<36100*cullScale;
-    for(const f of fishermen)f.g.visible=f.g.position.distanceToSquared(player.pos)<36100*cullScale;
+  if(cullTimer<=0){cullTimer=.5;const _cc=telescope?telescope.pos:started?player.pos:camera.position; // v83 cull around the scope
+    safe('cells',()=>updateCellCulling(_cc));safe('lights',()=>updateLightPool(_cc));const cullScale=[1,.5,.28,.18][qualityLevel]; // v77 far people/cars culled sooner; near detail kept
+    const _vc=telescope?telescope.pos:player.pos,_vr=telescope?4:1; // v83 see traffic/people in the zoomed view
+    for(const ped of peds)ped.group.visible=ped.active!==false&&ped.group.position.distanceToSquared(_vc)<25600*cullScale*_vr;
+    for(const cat of cats)cat.g.visible=cat.g.position.distanceToSquared(_vc)<25600*cullScale*_vr;
+    for(const pg of pigeons)pg.g.visible=pg.g.position.distanceToSquared(_vc)<25600*_vr||pg.state==='fly';
+    for(const pb of parkedBikes)pb.visible=pb===player.bike?.g||pb.position.distanceToSquared(_vc)<12100*_vr;
+    for(const dog of dogs)dog.g.visible=dog.g.position.distanceToSquared(_vc)<25600*cullScale*_vr;
+    for(const cy of cyclists)if(cy.bike?.g)cy.bike.g.visible=cy.bike.g.position.distanceToSquared(_vc)<36100*cullScale*_vr;
+    for(const f of fishermen)f.g.visible=f.g.position.distanceToSquared(_vc)<36100*cullScale*_vr;
     for(const car of cars){
-      const d2=car.group.position.distanceToSquared(player.pos);
-      car.group.visible=car===player.car||car.police||d2<36100*cullScale;
+      const d2=car.group.position.distanceToSquared(_vc);
+      car.group.visible=car===player.car||car.police||d2<36100*cullScale*_vr; // v83
       setCarDetail(car,car===player.car||d2<1225); // v71 detail <35m
     }
   }
