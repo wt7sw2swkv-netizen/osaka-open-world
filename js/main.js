@@ -58,17 +58,17 @@ const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.08,innerWidt
 scene.add(camera);
 const renderer=new THREE.WebGLRenderer({antialias:innerWidth>=900,powerPreference:'high-performance',stencil:false}); // v72: MSAA is a big phone cost; pixel ratio recovery keeps edges acceptable
 renderer.setSize(innerWidth,innerHeight);
-const pixelRatioMax=Math.min(devicePixelRatio||1,innerWidth<900?1.4:1.5);let pixelRatioCap=innerWidth<900?.95:pixelRatioMax;let qualityLevel=innerWidth<900?2:0; // v72: phones start lighter (pixelRatio .95, shadows off, far 400); sharpness recovers to 1.12 when smooth, floor stays .8
+const pixelRatioMax=Math.min(devicePixelRatio||1,innerWidth<900?1.4:1.5);let pixelRatioCap=innerWidth<900?1.0:pixelRatioMax;let qualityLevel=innerWidth<900?2:0; // v73: phones start at pixelRatio 1.0 (shadows off, far 400); sharpness recovers to 1.25 only while truly smooth, floor stays .8
 renderer.setPixelRatio(pixelRatioCap);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFShadowMap; // v72 cheaper shadow filtering
 renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true; // refreshed every other frame in animateFrame
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.05; // v72 slightly richer contrast, free
+renderer.toneMappingExposure=1.07; // v73 richer contrast, free
 $('game').appendChild(renderer.domElement);
 
-const hemi=new THREE.HemisphereLight(0xe6edf0,0x776c5c,1.42); // v72 less flat wash, sun does the modelling
+const hemi=new THREE.HemisphereLight(0xe6edf0,0x776c5c,1.30); // v73 less flat wash, sun does the modelling
 scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff2d5,3.45);
 sun.castShadow=innerWidth>=900; sun.shadow.mapSize.set(innerWidth<900?512:1400,innerWidth<900?512:1400); // v71: shadow pass returns automatically at quality<=1
@@ -85,7 +85,7 @@ scene.add(sun,sun.target);
 function canvasTex(w,h,draw,rx=1,ry=1){
   const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
-  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy()); // v71 lighter texture filtering on phones // oblique roads/buildings stay crisp
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); // v73 sharper oblique roads/facades; anisotropy is cheap on modern phone GPUs // oblique roads/buildings stay crisp
   t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
 }
 function noise(ctx,w,h,n,alpha){for(let i=0;i<n;i++){ctx.fillStyle=`rgba(${srand(255)|0},${srand(255)|0},${srand(255)|0},${alpha})`;ctx.fillRect(srand(w),srand(h),srand(1,3),srand(1,3));}}
@@ -162,7 +162,7 @@ const buildingMats=[
   ['#d0c3ae','#4a6074','mansion'],['#9b7f72','#2d4257','brick'],['#aeb8ba','#31536e','tile'],['#c9a58c','#3a4f63','brick'],
   ['#31566e','#9fc6dc','glass'],['#dfe5e6','#31536e','tile'],['#8a5a48','#2d4257','brick'],['#d8cfb8','#40566b','danchi'],
   ['#93a5ad','#263b4d','warehouse'],['#5d4632','#1d2b38','machiya'],['#a8adb0','#263b4d','tile'],['#e0c8bc','#4a6074','mansion']
-].map(([b,w,st])=>{const t=buildingTex(b,w,st);return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:.003,emissive:0xffdf9e,emissiveMap:t,emissiveIntensity:0,roughness:st==='glass'?.28:.78,metalness:st==='glass'?.28:.03,envMapIntensity:st==='glass'?1.0:.34});});
+].map(([b,w,st])=>{const t=buildingTex(b,w,st);return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:.006,emissive:0xffdf9e,emissiveMap:t,emissiveIntensity:0,roughness:st==='glass'?.24:.76,metalness:st==='glass'?.28:.03,envMapIntensity:st==='glass'?1.15:.45});});
 const BASE_BUILDING_MATS=buildingMats.length;
 const roofMat=new THREE.MeshStandardMaterial({color:0x555b60,roughness:.95});
 const roofMats=[0x555b60,0x4d4a43,0x6b4a3a,0x37474f,0x7a6a58,0x315a6b].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.95}));
@@ -175,12 +175,12 @@ function buildingFaceMat(index,width,height){
   if(buildingFaceCache.has(key))return buildingFaceCache.get(key);
   const base=buildingMats[index],tex=base.map.clone();
   tex.repeat.set(rx,ry);tex.offset.set(((index*37+rx*13+ry*7)%10)/10*.6,0);tex.needsUpdate=true; // v62: shift facade phase per size class
-  const mat=base.clone();mat.map=tex;mat.bumpMap=tex;mat.emissiveMap=tex;mat.bumpScale=.003;
+  const mat=base.clone();mat.map=tex;mat.bumpMap=tex;mat.emissiveMap=tex;mat.bumpScale=.006;
   buildingFaceCache.set(key,mat);buildingMats.push(mat);return mat;
 }
-const roadMat=new THREE.MeshStandardMaterial({map:asphaltTex,bumpMap:asphaltTex,bumpScale:.0009,roughness:.985,metalness:.002,envMapIntensity:.13,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+const roadMat=new THREE.MeshStandardMaterial({map:asphaltTex,bumpMap:asphaltTex,bumpScale:.0016,roughness:.985,metalness:.002,envMapIntensity:.13,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
 const segmentAsphaltTex=asphaltTex.clone();segmentAsphaltTex.repeat.set(10,2);segmentAsphaltTex.needsUpdate=true;
-const segmentRoadMat=new THREE.MeshStandardMaterial({map:segmentAsphaltTex,bumpMap:segmentAsphaltTex,bumpScale:.0009,roughness:.985,metalness:.002,envMapIntensity:.13,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+const segmentRoadMat=new THREE.MeshStandardMaterial({map:segmentAsphaltTex,bumpMap:segmentAsphaltTex,bumpScale:.0016,roughness:.985,metalness:.002,envMapIntensity:.13,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
 const groundMat=new THREE.MeshStandardMaterial({map:groundTex,bumpMap:groundTex,bumpScale:.0045,roughness:.995,envMapIntensity:.08});
 const segmentRoadMats=[segmentRoadMat],segmentRoadCache=new Map();
 function segmentRoadMaterial(len,width){
@@ -524,7 +524,7 @@ let skyDome=null,cloudGroup=null,starField=null;
 {
   const sky=new THREE.Mesh(new THREE.SphereGeometry(300,24,14),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,depthTest:false,fog:false,uniforms:skyUniforms,
     vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'uniform vec3 top;uniform vec3 mid;uniform vec3 bot;uniform vec3 sunDir;uniform vec3 sunGlow;uniform float glowAmt;varying vec3 vP;void main(){vec3 d=normalize(vP);float h=d.y;vec3 c=h>.18?mix(mid,top,smoothstep(.18,.72,h)):mix(bot,mid,smoothstep(-.08,.18,h));float s=max(dot(d,normalize(sunDir)),0.);c+=sunGlow*(pow(s,18.)*.38+pow(s,160.)*.85)*glowAmt;gl_FragColor=vec4(c,1.);}'}));
+    fragmentShader:'uniform vec3 top;uniform vec3 mid;uniform vec3 bot;uniform vec3 sunDir;uniform vec3 sunGlow;uniform float glowAmt;varying vec3 vP;void main(){vec3 d=normalize(vP);float h=d.y;vec3 c=h>.18?mix(mid,top,smoothstep(.18,.72,h)):mix(bot,mid,smoothstep(-.08,.18,h));float s=max(dot(d,normalize(sunDir)),0.);c=mix(c,bot,pow(1.-abs(h),6.)*.45);c+=sunGlow*(pow(s,18.)*.38+pow(s,220.)*.95)*glowAmt;gl_FragColor=vec4(c,1.);}'}));
   sky.renderOrder=-10;sky.frustumCulled=false;skyDome=sky;scene.add(sky);
 }
 // Sky clouds
@@ -567,7 +567,7 @@ function segmentRail(a,b,offset,y,mat=steelMat,parent=scene){
 {
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(1560,1560),groundMat);
   ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);markShootable(ground,'ground');
-  const waterMat=new THREE.MeshPhysicalMaterial({map:waterTex,bumpMap:waterTex,bumpScale:.02,roughness:.10,metalness:.08,clearcoat:.7,clearcoatRoughness:.14,transparent:true,opacity:.96,envMapIntensity:1.15}); // v69 rippled water surface
+  const waterMat=new THREE.MeshPhysicalMaterial({map:waterTex,bumpMap:waterTex,bumpScale:.035,roughness:.10,metalness:.08,clearcoat:.7,clearcoatRoughness:.14,transparent:true,opacity:.96,envMapIntensity:1.15}); // v69 rippled water surface
   window.__waterMat=waterMat;
   const addWater=(w,d,x,z)=>{
     const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),waterMat);
@@ -2434,7 +2434,7 @@ function makeCar(x,z,angle,opts={}){
   const paint=new THREE.MeshPhysicalMaterial({
     color:police?0xf2f2f0:type==='taxi'?0xe8b93a:type==='bus'?(opts.color??0xe9e4d2):(opts.color??choice(carColors)),
     map:carPaintTex,roughnessMap:carPaintTex,
-    roughness:.30,metalness:.06,clearcoat:.85,clearcoatRoughness:.16,envMapIntensity:.98 // v69 deeper clearcoat paint
+    roughness:.28,metalness:.06,clearcoat:.85,clearcoatRoughness:.10,envMapIntensity:1.12 // v73 deeper clearcoat paint
   });
   const W=dims.w,L=dims.l;
   // Main shell: rounded lower body, shoulders, hood and trunk/hatch slopes.
@@ -3022,7 +3022,7 @@ const shoeMats=[0x24262a,0xf0eee8,0x7a3b2e,0x315a8c,0x59636b].map((c,i)=>{
 const soleMat=new THREE.MeshStandardMaterial({color:0xe9e4d8,roughness:.92,bumpScale:.004});
 const contactShadowTex=canvasTex(128,128,(x,w,h)=>{
   x.clearRect(0,0,w,h);const g=x.createRadialGradient(64,64,4,64,64,62);
-  g.addColorStop(0,'rgba(0,0,0,.50)');g.addColorStop(.38,'rgba(0,0,0,.32)');g.addColorStop(.72,'rgba(0,0,0,.13)');g.addColorStop(1,'rgba(0,0,0,0)'); // v69: gradient edge restored (was swallowed by a comment)
+  g.addColorStop(0,'rgba(0,0,0,.56)');g.addColorStop(.38,'rgba(0,0,0,.36)');g.addColorStop(.72,'rgba(0,0,0,.13)');g.addColorStop(1,'rgba(0,0,0,0)'); // v69: gradient edge restored (was swallowed by a comment)
   x.fillStyle=g;x.fillRect(0,0,w,h);
 });
 contactShadowTex.wrapS=contactShadowTex.wrapT=THREE.ClampToEdgeWrapping;
@@ -6402,7 +6402,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:72,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:73,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,
@@ -11518,12 +11518,12 @@ function updateEnvironment(dt,now){
   if(skyDome)skyDome.position.copy(camera.position);
   if(cloudGroup)cloudGroup.position.set(player.pos.x,0,player.pos.z);
   if(starField)starField.position.copy(camera.position);
-  hemi.intensity=lerp(.38,1.38,day)*(1-cloud*.24); // v69 more contrast: less flat fill, stronger sun
+  hemi.intensity=lerp(.38,1.30,day)*(1-cloud*.24); // v73 more contrast: less flat fill, stronger sun
   hemi.color.copy(ENV_C.hemiNight).lerp(ENV_C.hemiDay,day).lerp(ENV_C.hemiDusk,dusk*.35);
   hemi.groundColor.copy(ENV_C.groundNight).lerp(ENV_C.groundDay,day);
   fillLight.intensity=lerp(.34,.05,day)+dusk*.12;fillLight.position.set(player.pos.x-140,150,player.pos.z-90);fillLight.target.position.copy(player.pos);
-  renderer.toneMappingExposure=lerp(.98,1.04,day)*(1-cloud*.06);
-  sun.intensity=lerp(.06,3.55,day)*(1-cloud*.62);
+  renderer.toneMappingExposure=lerp(.98,1.07,day)*(1-cloud*.06);
+  sun.intensity=lerp(.06,3.65,day)*(1-cloud*.62);
   sun.color.copy(ENV_C.sunWarm).lerp(ENV_C.sunDay,clamp(day,0,1));
   const sunAngle=(worldState.hour-6)/12*Math.PI;
   {const sx=Math.round(player.pos.x/2)*2,sz=Math.round(player.pos.z/2)*2; // texel-snapped shadow follow: less crawling/shimmer
@@ -12097,7 +12097,7 @@ function updateCompass(){
   marker.style.transform=`translateX(calc(-50% + ${px}px))`;
   marker.style.opacity=Math.abs(rel)>2.4?.35:1;
 }
-const clock=new THREE.Clock();let qualityTimer=0,qualityFrames=0,cullTimer=0,stableFrames=0,frameCount=0;
+const clock=new THREE.Clock();let qualityTimer=0,qualityFrames=0,qualityLongFrames=0,qualityCooldown=0,cullTimer=0,stableFrames=0,frameCount=0;
 const _errSeen=new Set();
 function safe(name,fn){try{fn();}catch(err){if(!_errSeen.has(name)){_errSeen.add(name);console.warn('[safe]',name,err);}}}
 function animate(){
@@ -12150,30 +12150,34 @@ function animateFrame(){
   if(player.insideShop>=0&&shops[player.insideShop].clerkRig){const cv=shops[player.insideShop].clerkVictim;
     if(cv&&cv.dead)poseHuman(shops[player.insideShop].clerkRig,{phase:0,speed:0,moving:0,fall:cv.fall,idle:0});
     else poseHuman(shops[player.insideShop].clerkRig,{phase:0,speed:0,moving:0,idle:now,aim:.07,talk:(talkSpeaker&&talkSpeaker.rig===shops[player.insideShop].clerkRig&&(talkSpeaker.talkT||0)>0)?1:0,crouch:cv&&cv.crouch>0?.72:0,handsUp:cv&&cv.panic>0?1:0,stumble:cv&&cv.stumble>0?clamp(cv.stumble,0,1):0});}
-  qualityTimer+=dt;qualityFrames++;
+  qualityTimer+=dt;qualityFrames++;if(dt>.034)qualityLongFrames++; // v73 long-frame guard: avg fps can hide stutter
   if(started&&Math.random()<dt*.2)safe('save',saveProgress);
   if(qualityTimer>.3){
-    const fps=qualityFrames/qualityTimer;qualityTimer=0;qualityFrames=0;
+    const fps=qualityFrames/qualityTimer,longRatio=qualityLongFrames/Math.max(1,qualityFrames);
+    qualityTimer=0;qualityFrames=0;qualityLongFrames=0;
     const applyQuality=()=>{renderer.setPixelRatio(pixelRatioCap);
       camera.far=[720,520,400,330][qualityLevel];camera.updateProjectionMatrix();
       sun.castShadow=qualityLevel<2;renderer.shadowMap.needsUpdate=true;
       const sr=qualityLevel>=1?44:58;sun.shadow.camera.left=-sr;sun.shadow.camera.right=sr;sun.shadow.camera.top=sr;sun.shadow.camera.bottom=-sr;sun.shadow.camera.updateProjectionMatrix();
       rainGeo.setDrawRange(0,Math.floor(rainCount*[1,.6,.35,.18][qualityLevel]));};
-    // v55: blur was the old logic dropping pixel ratio to .45 and never
-    // restoring it at qualityLevel 1. Now shadows/far/culling go first,
-    // resolution only as a last resort (floor .8), and it recovers.
-    if(fps<52){ // v71: shed load earlier, before stutter builds up
-      if(qualityLevel<3)qualityLevel=Math.min(3,qualityLevel+(fps<34?2:1));
-      else pixelRatioCap=Math.max(.8,pixelRatioCap-.1);
-      stableFrames=0;applyQuality();}
-    else if(fps>57){stableFrames++;
-      if(stableFrames>=10){stableFrames=0; // ~3s of smooth fps: step back up, shadows/far first, then sharpness
-        if(qualityLevel>(innerWidth<900?2:0))qualityLevel--; // v72 phones never re-enable the shadow pass (contact shadows remain)
-        else if(pixelRatioCap<Math.min(pixelRatioMax,1.12))pixelRatioCap=Math.min(pixelRatioMax,1.12,pixelRatioCap+.07);
+    // v73 governor: shed load fast (fps or long frames), recover slowly
+    // with a cooldown so it never oscillates; resolution floor .8 and it
+    // always recovers (the v55 permanent-blur bug stays fixed). Phones
+    // trade the shadow pass for sharpness (contact shadows remain).
+    const beforeQ=qualityLevel,beforeP=pixelRatioCap;
+    if(fps<50||longRatio>.25){
+      if(qualityLevel<3)qualityLevel=Math.min(3,qualityLevel+(fps<36||longRatio>.5?2:1));
+      else pixelRatioCap=Math.max(.8,pixelRatioCap-.08);
+      stableFrames=0;qualityCooldown=4; // ~1.2s before any step back up
+    }else if(fps>57&&longRatio<.08){
+      if(qualityCooldown>0)qualityCooldown--;
+      else if(++stableFrames>=6){stableFrames=0; // ~1.8s truly smooth
+        if(qualityLevel>(innerWidth<900?2:0))qualityLevel--;
+        else if(pixelRatioCap<Math.min(pixelRatioMax,innerWidth<900?1.25:pixelRatioMax))pixelRatioCap=Math.min(pixelRatioMax,innerWidth<900?1.25:pixelRatioMax,pixelRatioCap+.08);
         else if(qualityLevel>0)qualityLevel--;
-        else if(pixelRatioCap<pixelRatioMax)pixelRatioCap=Math.min(pixelRatioMax,pixelRatioCap+.06);
-        applyQuality();}}
-    else stableFrames=0;
+      }
+    }else stableFrames=0;
+    if(qualityLevel!==beforeQ||pixelRatioCap!==beforeP)applyQuality(); // no realloc when nothing changed
   }
   cullTimer-=dt;
   if(cullTimer<=0){cullTimer=.5;const cullScale=[1,.5,.32,.2][qualityLevel]; // v71
