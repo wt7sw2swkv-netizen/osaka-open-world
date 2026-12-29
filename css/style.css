@@ -685,3 +685,18 @@ body.driving.busdrive #sideButtons #btnInteract{display:block!important;min-widt
 #scopeButtons button:active,#scopeButtons button.on{background:#ffd23f;color:#111}
 body.telescoping #crosshair{display:none}
 @media(max-height:500px){#scopeButtons{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 8px)}#scopeLabel{top:calc(max(8px,env(safe-area-inset-top)) + 34px)}}
+
+/* v84 mascon notch bar + stopping guide */
+#masconControl button small{display:block;font-size:10px;font-weight:800;opacity:.75}
+#masconBar{display:flex;gap:2px;justify-content:center;background:rgba(0,0,0,.45);border-radius:8px;padding:4px}
+#masconBar i{width:7px;height:14px;border-radius:2px;background:#5a2b2b;opacity:.45}
+#masconBar i:nth-child(1){background:#ff352e}#masconBar i:nth-child(2){background:#e0524a}
+#masconBar i:nth-child(3){background:#c96a5a}#masconBar i:nth-child(4){background:#b98a6a}
+#masconBar i:nth-child(5){background:#a8a06a}#masconBar i.coast{background:#9fb4bd}
+#masconBar i:nth-child(7){background:#7ab86a}#masconBar i:nth-child(8){background:#57a85e}
+#masconBar i:nth-child(9){background:#3d9e52}#masconBar i:nth-child(10){background:#2e9e5b}
+#masconBar i:nth-child(11){background:#2eff7a}
+#masconBar i.on{opacity:1;outline:2px solid #fff;transform:scaleY(1.25)}
+#masconGuide{text-align:center;color:#dff4ff;font-weight:900;font-size:11px;line-height:1.35;text-shadow:0 1px 4px #000;background:rgba(8,24,40,.62);border:1px solid rgba(127,208,255,.5);border-radius:10px;padding:5px 6px;max-width:150px}
+#masconGuide.warn{color:#fff;background:rgba(140,24,16,.78);border-color:#ffb3a8}
+body.train-drive:not(.train-cab) #masconBar,body.train-drive:not(.train-cab) #masconGuide{display:none}
