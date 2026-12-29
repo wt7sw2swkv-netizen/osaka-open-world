@@ -638,3 +638,27 @@ body.cycling #btnRun{right:76px;bottom:176px;width:62px;height:62px}
 #game canvas{position:fixed;inset:0;width:100%;height:100%;display:block;background:#6f9fc4}
 #driveSub #btnHand{min-width:76px;height:52px;font-size:14px;font-weight:900;background:rgba(106,27,154,.72);border-color:#fff}
 #driveSub #btnHand:active,#driveSub #btnHand.on{background:#ffd23f;color:#151515}
+
+/* v76 flight yoke (replaces the car steering wheel while flying) */
+#yokeControl{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:150px;height:150px;display:none;pointer-events:auto;touch-action:none;z-index:61;filter:drop-shadow(0 10px 22px rgba(0,0,0,.4))}
+body.flying #yokeControl{display:block}
+body.flying #wheelControl{display:none!important}
+#yokeGrip{position:absolute;left:50%;top:16px;width:118px;height:58px;transform:translate(-50%,0);transition:transform .12s ease-out}
+#yokeGrip b{position:absolute;left:50%;top:16px;width:44px;height:34px;transform:translateX(-50%);border-radius:9px;background:linear-gradient(180deg,#3a424c,#171c22);border:2px solid #59636e;box-shadow:inset 0 2px 5px rgba(255,255,255,.25)}
+#yokeGrip b::after{content:"";position:absolute;left:50%;top:50%;width:16px;height:16px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 35% 35%,#e8eef4,#7e8a94);border:2px solid #22282f}
+.yokeArm{position:absolute;top:0;width:20px;height:56px;border-radius:11px;background:linear-gradient(180deg,#454f5a,#14181d);border:2px solid #59636e;box-shadow:inset 0 2px 6px rgba(255,255,255,.28)}
+.yokeArm.left{left:0;transform:rotate(24deg);transform-origin:bottom center}
+.yokeArm.right{right:0;transform:rotate(-24deg);transform-origin:bottom center}
+#yokeColumn{position:absolute;left:50%;top:58px;width:22px;height:72px;transform:translateX(-50%);border-radius:8px;background:linear-gradient(90deg,#59636e,#22282f 55%,#454f5a);border:2px solid #11151a}
+#yokeControl span{position:absolute;left:50%;bottom:-2px;transform:translateX(-50%);color:#fff;font-size:11px;font-weight:900;text-shadow:0 1px 4px #000;pointer-events:none}
+@media (max-width:700px){#yokeControl{width:126px;height:126px}#yokeGrip{width:100px}}
+/* v76 ship's wheel while boating: wooden rim with handles */
+body.boating #wheelRim{border-color:#7a4a22;background:radial-gradient(circle,transparent 52%,rgba(122,74,34,.28) 53%,transparent 72%);box-shadow:inset 0 0 0 7px #8a5a2e,inset 0 0 0 10px #5d3a1a,0 10px 22px rgba(0,0,0,.4)}
+body.boating #wheelRim .spoke{background:#8a5a2e}
+body.boating #wheelRim b{background:radial-gradient(circle at 35% 35%,#d8b078,#7a4a22);border-color:#4a2c12}
+
+/* v76 mascon (train driving) */
+#masconControl{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:none;flex-direction:column;gap:6px;z-index:61;pointer-events:auto}
+body.train-drive #masconControl{display:flex}
+#masconControl button{min-width:104px;padding:13px 10px;border-radius:14px;border:2px solid rgba(255,255,255,.5);background:linear-gradient(180deg,#37474f,#14181d);color:#fff;font-weight:900;font-size:15px}
+#masconNotch{text-align:center;color:#fff;font-weight:900;font-size:14px;text-shadow:0 1px 4px #000;background:rgba(0,0,0,.45);border-radius:10px;padding:5px 4px}
