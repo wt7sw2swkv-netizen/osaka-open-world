@@ -56,10 +56,9 @@ scene.background=new THREE.Color(0x6f9fc4);
 scene.fog=new THREE.Fog(0xaebfca,175,540); // v72 fog ends inside the phone far plane so culling does not pop
 const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.08,innerWidth<900?400:820); // v72 shorter phone far plane (fog covers it)
 scene.add(camera);
-const renderer=new THREE.WebGLRenderer({antialias:innerWidth>=900,powerPreference:'high-performance',stencil:false}); // v72: MSAA is a big phone cost; pixel ratio recovery keeps edges acceptable
-renderer.setSize(innerWidth,innerHeight);
-const pixelRatioMax=Math.min(devicePixelRatio||1,innerWidth<900?1.4:1.5);let pixelRatioCap=innerWidth<900?1.0:pixelRatioMax;let qualityLevel=innerWidth<900?2:0; // v73: phones start at pixelRatio 1.0 (shadows off, far 400); sharpness recovers to 1.25 only while truly smooth, floor stays .8
-renderer.setPixelRatio(pixelRatioCap);
+const renderer=new THREE.WebGLRenderer({antialias:innerWidth>=900,alpha:false,depth:true,powerPreference:'high-performance',stencil:false}); // v74: MSAA off on phones, resolution carries sharpness
+const pixelRatioMax=Math.min(devicePixelRatio||1,innerWidth<900?1.55:1.5);let pixelRatioCap=innerWidth<900?1.3:pixelRatioMax;let qualityLevel=innerWidth<900?2:0; // v74: phones start at pixelRatio 1.3 (1.0 looked blurry on retina); governor drops to .8 floor under load and always recovers
+renderer.setPixelRatio(pixelRatioCap);renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0x6f9fc4,1);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFShadowMap; // v72 cheaper shadow filtering
 renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true; // refreshed every other frame in animateFrame
@@ -85,7 +84,7 @@ scene.add(sun,sun.target);
 function canvasTex(w,h,draw,rx=1,ry=1){
   const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
-  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); // v73 sharper oblique roads/facades; anisotropy is cheap on modern phone GPUs // oblique roads/buildings stay crisp
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy()); // v74: 8 cost too much fill on phones; 4 keeps oblique roads readable
   t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
 }
 function noise(ctx,w,h,n,alpha){for(let i=0;i<n;i++){ctx.fillStyle=`rgba(${srand(255)|0},${srand(255)|0},${srand(255)|0},${alpha})`;ctx.fillRect(srand(w),srand(h),srand(1,3),srand(1,3));}}
@@ -6402,7 +6401,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:73,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:74,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,
@@ -12097,6 +12096,84 @@ function updateCompass(){
   marker.style.transform=`translateX(calc(-50% + ${px}px))`;
   marker.style.opacity=Math.abs(rel)>2.4?.35:1;
 }
+
+// v74: black-screen / heaviness root causes measured in the harness:
+// 241,694 meshes, 113 point lights, 10,067 materials. Every point light
+// is compiled into every lit shader on iPhone, and three.js walks the
+// whole graph each frame. Fix: (1) only the nearest 8 point lights are
+// ever enabled (constant count, so no shader recompiles when they swap),
+// (2) static top-level objects are bucketed into 100m cells and whole
+// cells hide beyond view distance, (3) a lost WebGL context or a render
+// exception is shown on screen and recovered, never silent black.
+const _dynamicRoots=new Set();
+try{const addRoot=o=>{if(o&&o.isObject3D)_dynamicRoots.add(o);};
+  const scan=a=>{for(const it of a||[]){addRoot(it?.group);addRoot(it?.g);addRoot(it?.rig?.group);addRoot(it?.bike?.g);
+    for(const c of it?.cars||[])addRoot(c?.group);}};
+  scan(peds);scan(cars);scan(routeBuses);scan(victims);scan(cats);scan(dogs);scan(pigeons);
+  scan(boats);scan(fishermen);scan(cyclists);scan(parkedBikes);
+  try{scan(trains);}catch(e){}
+  addRoot(playerAvatar);addRoot(skyDome);addRoot(cloudGroup);addRoot(starField);addRoot(rainbow);
+  addRoot(sunSprite);addRoot(moon);addRoot(ferris);addRoot(camera);
+}catch(e){console.warn('[cull-setup]',e);}
+const _pointLights=[];
+scene.traverse(o=>{if(o.isPointLight&&o.parent!==camera)_pointLights.push(o);});
+const _lightPos=new THREE.Vector3();
+function updateLightPool(center){
+  if(_pointLights.length<=8)return;
+  const scored=_pointLights.map(l=>{l.getWorldPosition(_lightPos);
+    return{l,d:_lightPos.distanceToSquared(center)-(l.intensity>0?400:0)};});
+  scored.sort((a,b)=>a.d-b.d);
+  scored.forEach((e,i)=>{e.l.visible=i<8;});
+}
+const _cells=new Map();let _cellList=[];
+try{scene.updateMatrixWorld(true);
+  const box3=new THREE.Box3(),center=new THREE.Vector3(),size=new THREE.Vector3();
+  for(const o of [...scene.children]){
+    if(_dynamicRoots.has(o)||o.isLight||o.isCamera||o===skyDome)continue;
+    if(!o.isMesh&&!o.isGroup&&!o.isSprite&&!o.isLine&&!o.isPoints)continue;
+    box3.setFromObject(o);if(box3.isEmpty())continue;
+    box3.getCenter(center);box3.getSize(size);
+    const radius=Math.max(size.x,size.z)/2;
+    if(!Number.isFinite(center.x)||radius>95)continue; // ground/roads/rivers stay
+    const key=Math.floor(center.x/100)+','+Math.floor(center.z/100);
+    if(!_cells.has(key))_cells.set(key,{x:Math.floor(center.x/100)*100+50,z:Math.floor(center.z/100)*100+50,items:[]});
+    _cells.get(key).items.push(o);
+  }
+  _cellList=[..._cells.values()];
+}catch(e){console.warn('[cell-setup]',e);_cellList=[];}
+function updateCellCulling(center){
+  const view=[380,340,300,260][qualityLevel]+75;
+  for(const cell of _cellList){
+    const vis=Math.hypot(cell.x-center.x,cell.z-center.z)<view;
+    for(const o of cell.items)if(o.visible!==vis)o.visible=vis;
+  }
+}
+let _renderFails=0,_contextLost=false;
+function showRenderProblem(text){
+  try{const m=$('message');if(m){m.textContent=text;m.style.opacity=1;messageTimer=6;}}catch(e){}
+}
+renderer.domElement.addEventListener('webglcontextlost',e=>{
+  e.preventDefault();_contextLost=true;
+  showRenderProblem('描画が止まったため、軽い設定で再読み込みします');
+  try{if(!sessionStorage.getItem('osakaCtxReload')){sessionStorage.setItem('osakaCtxReload','1');
+    setTimeout(()=>location.reload(),900);}}catch(err){}
+});
+renderer.domElement.addEventListener('webglcontextrestored',()=>{
+  _contextLost=false;showRenderProblem('描画が復帰しました');
+});
+function renderFrame(){
+  if(_contextLost)return;
+  try{renderer.render(scene,camera);_renderFails=0;}
+  catch(err){
+    _renderFails++;console.warn('[render]',err);
+    // staged recovery instead of silent black: shed the expensive parts
+    if(_renderFails===1){sun.castShadow=false;renderer.shadowMap.enabled=false;
+      showRenderProblem('描画エラーのため影を切って続けます');}
+    else if(_renderFails===2){scene.environment=null;pixelRatioCap=.8;renderer.setPixelRatio(.8);
+      showRenderProblem('描画エラーのため軽い設定で続けます');}
+    else if(_renderFails===3){showRenderProblem('描画できません: '+(err&&err.message?err.message:err));}
+  }
+}
 const clock=new THREE.Clock();let qualityTimer=0,qualityFrames=0,qualityLongFrames=0,qualityCooldown=0,cullTimer=0,stableFrames=0,frameCount=0;
 const _errSeen=new Set();
 function safe(name,fn){try{fn();}catch(err){if(!_errSeen.has(name)){_errSeen.add(name);console.warn('[safe]',name,err);}}}
@@ -12106,7 +12183,7 @@ function animate(){
   // HUD + render still run for that frame.
   try{animateFrame();}
   catch(err){if(!_errSeen.has('frame')){_errSeen.add('frame');console.warn('[safe] frame',err);}
-    safe('hud',()=>updateHUD(0));safe('render',()=>renderer.render(scene,camera));}
+    safe('hud',()=>updateHUD(0));renderFrame();}
 }
 function animateFrame(){
   const dt=Math.min(clock.getDelta(),.05),now=performance.now()/1000;
@@ -12173,14 +12250,14 @@ function animateFrame(){
       if(qualityCooldown>0)qualityCooldown--;
       else if(++stableFrames>=6){stableFrames=0; // ~1.8s truly smooth
         if(qualityLevel>(innerWidth<900?2:0))qualityLevel--;
-        else if(pixelRatioCap<Math.min(pixelRatioMax,innerWidth<900?1.25:pixelRatioMax))pixelRatioCap=Math.min(pixelRatioMax,innerWidth<900?1.25:pixelRatioMax,pixelRatioCap+.08);
+        else if(pixelRatioCap<Math.min(pixelRatioMax,innerWidth<900?1.55:pixelRatioMax))pixelRatioCap=Math.min(pixelRatioMax,innerWidth<900?1.55:pixelRatioMax,pixelRatioCap+.08);
         else if(qualityLevel>0)qualityLevel--;
       }
     }else stableFrames=0;
     if(qualityLevel!==beforeQ||pixelRatioCap!==beforeP)applyQuality(); // no realloc when nothing changed
   }
   cullTimer-=dt;
-  if(cullTimer<=0){cullTimer=.5;const cullScale=[1,.5,.32,.2][qualityLevel]; // v71
+  if(cullTimer<=0){cullTimer=.5;const _cc=started?player.pos:camera.position;safe('cells',()=>updateCellCulling(_cc));safe('lights',()=>updateLightPool(_cc));const cullScale=[1,.5,.32,.2][qualityLevel]; // v71
     for(const ped of peds)ped.group.visible=ped.active!==false&&ped.group.position.distanceToSquared(player.pos)<25600*cullScale; // visible <160m, less when quality drops
     for(const cat of cats)cat.g.visible=cat.g.position.distanceToSquared(player.pos)<25600*cullScale;
     for(const pg of pigeons)pg.g.visible=pg.g.position.distanceToSquared(player.pos)<25600||pg.state==='fly';
@@ -12198,7 +12275,7 @@ function animateFrame(){
   frameCount++;
   if(qualityLevel<2&&frameCount%(qualityLevel>=1?4:3)===0)renderer.shadowMap.needsUpdate=true; // shadows at 1/2-1/3 rate
   safe('hud',()=>updateHUD(dt));if(frameCount%3===0)safe('compass',()=>updateCompass());
-  safe('render',()=>renderer.render(scene,camera));
+  renderFrame();
 }
 let _restored=false;
 try{_restored=restoreSavedPosition();}catch(e){console.warn('[restore]',e);_restored=false;}
