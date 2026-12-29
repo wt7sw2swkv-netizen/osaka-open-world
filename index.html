@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1d252d">
 <title>なにわオープンワールド</title>
-<link rel="stylesheet" href="css/style.css?v=76">
+<link rel="stylesheet" href="css/style.css?v=77">
 </head>
 <body>
 <div id="game"></div>
@@ -90,7 +90,7 @@
       <span>左スティック：歩く／画面ドラッグ：視点</span>
       <span>運転：右ハンドルの手元ハンドルを回す・左のアクセル（緑）／ブレーキ（赤・バック）・ブースト。「車を降りる」はいつでも押せる</span>
       <span>ドリフト：走りながらハンドルを切って「ドリフト」ボタンを押し続ける（アクセルも踏んだまま）。車が横滑りしたら成功で、ミッションの回数に数えられる。速度が出ているほど決まりやすい</span>
-      <span>v76：車を全部作り直し（曲面ボディ・ガラス・タイヤ/ホイール・ライト・内装が屋根から出ない）。建物と人を増やし、人は区の人口比＋中心部（北・中央・浪速・天王寺）の昼の集まりで配置。観光スポット全部の外観・内装を詳しくし、そらまちタワー（300m級）とみなみ展望塔の展望台からは城・ツインタワー・ドーム・水族館・観覧車・ムービーパーク・運河まで見渡せる。飛行機・ヘリは操縦桿（左右で旋回、引くと上昇、押すと下降）、ボートは舵輪で水面だけ進み、川・海・運河は泳いで渡れる（波と泳ぐ音つき）。軽さのため歩行者の指・靴・服の細部と看板の解像度は少し簡略化し、遠景は簡易表示。手続き生成なので実写そのものではない</span>
+      <span>v77：観光スポットの位置関係を実際の大阪市に合わせて確認・修正。そらまちタワーは阿倍野区（天王寺駅前・展望塔の南東）、みなみ展望塔は浪速区・新世界、なにわ城は中央区東側、きたまちツインタワーは北区北西、どうとん川は中央区、にしドームは西区、うみべ水族館・大観覧車は港区湾岸、なにわムービーパークは此花区湾岸。人の顔（まぶた・目・肌・頭の形の種類）を少しリアルにし、解像度は落とさずに遠景とテクスチャを軽くした。軽さのため遠くの小物・人・車は簡易表示。手続き生成なので実写そのものではない</span>
       <span>電車運転：先頭車の運転席で運転士を倒す（殴る/撃つ）か脅すと運転を奪える。マスコン▲力行1〜5段・▼ブレーキ1〜5段（W/Sキーも可）、速度計と次駅までの距離を見て駅にぴったり止めると停車成功。「調べる」でドア開閉。車両間は歩いて移動できる。電車のガラス・車体も撃って壊せる</span>
       <span>調べる：家・店・モール・屋台・駅</span>
       <span>電車：駅入口（路線色の看板・リング）に近づくと案内が出る。入口で「調べる」か「乗る」でホームへ。ホームで電車が止まってドアが開いたら「乗る」ボタンで乗車。先に押すと乗車予約になり、電車が来たらすぐ自動で乗る。車内はスティックで見ている向きに歩ける（席は「調べる」で座る）。線路に入っても歩いてホームへ戻れるし、「調べる」でホーム／出口へ戻れる。ホームから飛び降りても出られる（落下ダメージは軽め）。電車が近づいたら「電車に乗る」を先に押すと予約乗車。降りる時は停車中に「降りる」。駅はミニマップ／全体マップの白丸</span>
@@ -139,7 +139,7 @@
   <div class="panel">
     <h1>なにわオープンワールド</h1>
     <button id="startBtn">スタート</button>
-    <div id="versionBadge">v76</div><div id="loadError" class="hidden" style="color:#ffd7d7;font-size:13px;line-height:1.5;text-align:center"></div>
+    <div id="versionBadge">v77</div><div id="loadError" class="hidden" style="color:#ffd7d7;font-size:13px;line-height:1.5;text-align:center"></div>
   </div>
 </div>
 <div id="end" class="hidden">
@@ -168,7 +168,7 @@
     if(el){el.classList.remove('hidden');el.textContent=msg;}
   }
   function load(n){
-    import('./js/main.js?v=76'+(n?'&r='+Date.now():'')).catch(function(err){
+    import('./js/main.js?v=77'+(n?'&r='+Date.now():'')).catch(function(err){
       console.warn('[load]',err);
       if(window.__gameReady)return;
       if(n<2){btn.textContent='読み込み中…';setTimeout(function(){load(n+1);},900);return;}
