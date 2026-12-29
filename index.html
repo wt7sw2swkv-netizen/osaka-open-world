@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1d252d">
 <title>なにわオープンワールド</title>
-<link rel="stylesheet" href="css/style.css?v=70">
+<link rel="stylesheet" href="css/style.css?v=71">
 </head>
 <body>
 <div id="game"></div>
@@ -103,7 +103,7 @@
       <span>なにわムービーパーク：此花区の湾岸（桜島方面）にある映画テーマパーク。区移動の目的地からも行ける。入場ゲートと回る地球儀モニュメント、ジェットコースター／観覧車／水上ライド／メリーゴーラウンドは乗り場で「調べる」で乗れる。ショップ・レストランで買物、パレードとBGM・歓声付き</span>
       <span>昼夜：1日=実時間1時間周期で自動で進む。天候は晴れ/曇り/雨</span>
       <span>空港：南西の湾岸「うみべ空港」。飛行機はアクセルで滑走→上昇、ヘリは上昇ボタンで離陸。ハンドルで向き、下降で着陸</span>
-      <span>音：街のざわめき・店内BGMとレジ・車と自転車・悲鳴・鳥や川の音まで合成音で再生。近くの人の会話は声と字幕で聞こえる</span>
+      <span>音：外の音は控えめに調整済み（下のスライダーで変更可）。人に近づくと会話が声と字幕で聞こえ、離れると小さくなる。店内・家の中では外の音がさらに小さくなる</span>
       <span>倒れた人：起き上がってこない。しばらく倒れたまま消えて、離れた場所に新しい人が現れる</span>
       <span>車：スポーツカーが最速で、次いでマッスル／オープン／パトカー／タクシー／セダン。軽・バン・トラック・バス・リムジンは遅め。加速・最高速・ブレーキ・ハンドリングが車種ごとに違う（速度表示に車種名）。乗り物はぶつかった場所がへこんで塗装が剥げ、傷・ガラスのひび割れ/割れ・タイヤのパンク・ライト破損がその場に残る。傷むと最高速・加速・ハンドリングも落ち、煙→炎→爆発へ進む（速度表示に損傷％）。バス・自転車・船・電車・飛行機/ヘリも同様に傷つく</span>
       <span>街の損傷：壁の弾痕・ひび・煤、ガラス割れ（何度か撃つと割れて落ちる）、看板の傾き、爆発の焦げ跡が撃った場所に残る。店内・電車内・ランドマーク内も同じ。離れて時間が経つと少しずつ直って消える</span>
@@ -113,6 +113,7 @@
       <span>セーブ：位置・向き・所持金などを自動保存し、次回は前回の場所から開始（手配度はリセット）</span>
       <small>PC: WASD / マウス / V視点 / E調べる / F乗降 / Q殴る / Tab武器 / M区移動 / N全体マップ / Y天候 / Space上昇 / C下降 / Esc閉じる</small>
     </div>
+    <label id="outdoorVolRow">外の音量 <input type="range" id="outdoorVol" min="0" max="100" value="55"> <span id="outdoorVolVal">55%</span></label>
     <button id="menuHomeReset">家に戻る（リセット）</button>
     <button id="menuClose">閉じる</button>
   </div>
@@ -132,7 +133,7 @@
   <div class="panel">
     <h1>なにわオープンワールド</h1>
     <button id="startBtn">スタート</button>
-    <div id="versionBadge">v70</div><div id="loadError" class="hidden" style="color:#ffd7d7;font-size:13px;line-height:1.5;text-align:center"></div>
+    <div id="versionBadge">v71</div><div id="loadError" class="hidden" style="color:#ffd7d7;font-size:13px;line-height:1.5;text-align:center"></div>
   </div>
 </div>
 <div id="end" class="hidden">
@@ -161,7 +162,7 @@
     if(el){el.classList.remove('hidden');el.textContent=msg;}
   }
   function load(n){
-    import('./js/main.js?v=70'+(n?'&r='+Date.now():'')).catch(function(err){
+    import('./js/main.js?v=71'+(n?'&r='+Date.now():'')).catch(function(err){
       console.warn('[load]',err);
       if(window.__gameReady)return;
       if(n<2){btn.textContent='読み込み中…';setTimeout(function(){load(n+1);},900);return;}
