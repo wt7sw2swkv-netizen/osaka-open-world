@@ -54,11 +54,38 @@ addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault();},{passive:false});
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x6f9fc4);
 scene.fog=new THREE.Fog(0xaebfca,175,540); // v72 fog ends inside the phone far plane so culling does not pop
-const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.08,innerWidth<900?400:820); // v72 shorter phone far plane (fog covers it)
+// v75: viewport size from visualViewport with guards. In an in-app
+// browser innerWidth/innerHeight can be 0 or stale at module load,
+// which made camera aspect NaN / the drawing buffer mismatch the CSS
+// box (black or stretched-blurry canvas) until a resize happened.
+function viewSize(){
+  const vv=window.visualViewport;
+  const w=Math.round((vv&&vv.width)||innerWidth||document.documentElement.clientWidth||390);
+  const h=Math.round((vv&&vv.height)||innerHeight||document.documentElement.clientHeight||844);
+  return{w:Math.max(240,w),h:Math.max(320,h)};
+}
+const _vs0=viewSize(),_phone=_vs0.w<900;
+const camera=new THREE.PerspectiveCamera(72,_vs0.w/_vs0.h,.08,_phone?340:620); // v75 far plane inside fog
 scene.add(camera);
-const renderer=new THREE.WebGLRenderer({antialias:innerWidth>=900,alpha:false,depth:true,powerPreference:'high-performance',stencil:false}); // v74: MSAA off on phones, resolution carries sharpness
-const pixelRatioMax=Math.min(devicePixelRatio||1,innerWidth<900?1.55:1.5);let pixelRatioCap=innerWidth<900?1.3:pixelRatioMax;let qualityLevel=innerWidth<900?2:0; // v74: phones start at pixelRatio 1.3 (1.0 looked blurry on retina); governor drops to .8 floor under load and always recovers
-renderer.setPixelRatio(pixelRatioCap);renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0x6f9fc4,1);
+let renderer;
+try{ // v75: MSAA on (jagged edges read as bad quality), no
+  // powerPreference hint (some in-app WebViews mishandle it)
+  renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,depth:true,stencil:false,failIfMajorPerformanceCaveat:false});
+}catch(e1){
+  try{renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,depth:true,stencil:false,failIfMajorPerformanceCaveat:false});}
+  catch(e2){const el=document.getElementById('loadError');
+    if(el){el.classList.remove('hidden');el.textContent='このブラウザでは3D描画を開始できません（'+String((e2&&e2.message)||e2)+'）。別のブラウザで開いてください。';}
+    throw e2;}
+}
+const pixelRatioMax=Math.min(devicePixelRatio||1,_phone?1.75:1.5);let pixelRatioCap=_phone?1.45:pixelRatioMax;let qualityLevel=_phone?2:0; // v75: start sharper (1.45, up to 1.75); governor drops to .8 floor under load and always recovers
+function syncRendererSize(){
+  const{w,h}=viewSize();
+  camera.aspect=w/h;camera.updateProjectionMatrix();
+  renderer.setPixelRatio(pixelRatioCap);
+  renderer.setSize(w,h,false); // CSS owns the box (100dvh); buffer matches it exactly
+  renderer.domElement.style.width='100%';renderer.domElement.style.height='100%';
+}
+syncRendererSize();renderer.setClearColor(0x6f9fc4,1);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFShadowMap; // v72 cheaper shadow filtering
 renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true; // refreshed every other frame in animateFrame
@@ -84,13 +111,29 @@ scene.add(sun,sun.target);
 function canvasTex(w,h,draw,rx=1,ry=1){
   const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
-  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy()); // v74: 8 cost too much fill on phones; 4 keeps oblique roads readable
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); // v75: oblique roads/signs stay readable; culling pays for it
   t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
+}
+// v75: every texture clone is a separate GPU upload (building/road/
+// floor clones alone estimated >1.5GB and iOS killed the page).
+// Quantize repeat values and share clones through one cache.
+const _cloneTexCache=new Map();
+function quantRepeat(v){
+  const steps=[1,2,3,4,6,8,12,16,24,32,48,64,96];
+  let best=steps[0];for(const st of steps)if(Math.abs(Math.log(st/Math.max(1,v)))<Math.abs(Math.log(best/Math.max(1,v))))best=st;
+  return best;
+}
+function clonedTex(base,rx,ry,ox=0){
+  rx=quantRepeat(rx);ry=quantRepeat(ry);
+  const key=base.uuid+'|'+rx+'|'+ry+'|'+ox;
+  if(_cloneTexCache.has(key))return _cloneTexCache.get(key);
+  const tex=base.clone();tex.repeat.set(rx,ry);tex.offset.set(ox,0);tex.needsUpdate=true;
+  _cloneTexCache.set(key,tex);return tex;
 }
 function noise(ctx,w,h,n,alpha){for(let i=0;i<n;i++){ctx.fillStyle=`rgba(${srand(255)|0},${srand(255)|0},${srand(255)|0},${alpha})`;ctx.fillRect(srand(w),srand(h),srand(1,3),srand(1,3));}}
 // v62: one shared 1024 asphalt (aggregate, tar seams, patches, oil) reused
 // by every road material; no baked lane markings (they alias/shimmer).
-const asphaltTex=canvasTex(1024,1024,(x,w,h)=>{x.fillStyle='#33373c';x.fillRect(0,0,w,h);
+const asphaltTex=canvasTex(640,640,(x,w,h)=>{x.fillStyle='#33373c';x.fillRect(0,0,w,h);
   for(let i=0;i<34;i++){x.fillStyle=`rgba(${20+srand(38)|0},${22+srand(38)|0},${25+srand(38)|0},${srand(.05,.16)})`;x.beginPath();x.ellipse(srand(w),srand(h),srand(40,210),srand(18,95),srand(3),0,7);x.fill();}
   for(let i=0;i<9;i++){x.fillStyle=`rgba(16,17,19,${srand(.10,.24)})`;x.beginPath();x.ellipse(srand(w),srand(h),srand(14,60),srand(8,34),srand(3),0,7);x.fill();} // oil / tyre polish
   for(let i=0;i<26000;i++){const g=38+srand(95)|0;x.fillStyle=`rgba(${g},${g+3},${g+7},${srand(.25,.8)})`;x.fillRect(srand(w),srand(h),srand(1,2.6),srand(1,2.6));} // aggregate stones
@@ -99,7 +142,7 @@ const asphaltTex=canvasTex(1024,1024,(x,w,h)=>{x.fillStyle='#33373c';x.fillRect(
   x.strokeStyle='rgba(12,13,15,.20)';x.lineWidth=1.4;for(let i=0;i<12;i++){x.beginPath();let px=srand(w),py=srand(h);x.moveTo(px,py);for(let j=0;j<6;j++){px+=srand(-70,70);py+=srand(20,95);x.lineTo(px,py);}x.stroke();} // cracks
   for(let i=0;i<5;i++){x.fillStyle=`rgba(24,26,29,${srand(.16,.30)})`;const px=srand(w*.8),py=srand(h*.8);x.fillRect(px,py,srand(90,260),srand(70,200));x.strokeStyle='rgba(8,9,10,.4)';x.strokeRect(px,py,90,70);} // repair patches
   },2,80);
-const groundTex=canvasTex(1024,1024,(x,w,h)=>{x.fillStyle='#8f8b7e';x.fillRect(0,0,w,h);
+const groundTex=canvasTex(640,640,(x,w,h)=>{x.fillStyle='#8f8b7e';x.fillRect(0,0,w,h);
   for(let i=0;i<8;i++)for(let j=0;j<8;j++){const px=i*128,py=j*128;
     x.fillStyle=`rgba(${112+srand(48)|0},${109+srand(45)|0},${95+srand(38)|0},.34)`;x.fillRect(px+3,py+3,122,122);
     x.fillStyle='rgba(255,252,240,.20)';x.fillRect(px+3,py+3,122,4);x.fillRect(px+3,py+3,4,122); // bevel light
@@ -122,7 +165,7 @@ const concreteTex=canvasTex(512,512,(x,w,h)=>{x.fillStyle='#a9aaa4';x.fillRect(0
 const waterTex=canvasTex(256,256,(x,w,h)=>{const g=x.createLinearGradient(0,0,w,h);g.addColorStop(0,'#245d6e');g.addColorStop(.5,'#356f7d');g.addColorStop(1,'#1d4f63');x.fillStyle=g;x.fillRect(0,0,w,h);
   x.strokeStyle='rgba(255,255,255,.28)';for(let i=0;i<55;i++){x.beginPath();const y=srand(h);x.moveTo(srand(w),y);x.lineTo(srand(w),y+srand(-4,4));x.stroke();}},3,40);
 function buildingTex(base,windowColor,style='mansion'){
-  return canvasTex(512,1024,(x,w,h)=>{
+  return canvasTex(320,640,(x,w,h)=>{
     const bg=x.createLinearGradient(0,0,w,h);bg.addColorStop(0,base);bg.addColorStop(.55,base);bg.addColorStop(1,'#6f6a61');x.fillStyle=bg;x.fillRect(0,0,w,h);noise(x,w,h,1800,.008);
     x.strokeStyle='rgba(70,68,62,.34)';x.lineWidth=2;for(let y=0;y<h;y+=64){x.beginPath();x.moveTo(0,y);x.lineTo(w,y);x.stroke();}
     for(let x0=0;x0<w;x0+=86){x.beginPath();x.moveTo(x0,0);x.lineTo(x0,h);x.stroke();}
@@ -169,11 +212,12 @@ const cityStats={buildings:0,rejectedBuildings:0,frontage:0,convenienceFrontage:
 const parkTreeSpots=[],parkingLineTransforms=[],containerTransforms=[];
 const buildingFaceCache=new Map();
 function buildingFaceMat(index,width,height){
-  const rx=Math.max(1,Math.round(width/25)),ry=Math.max(1,Math.round(height/37));
+  const rx=clamp(Math.round(width/25),1,3),ry=clamp(Math.round(height/37),1,3); // v75 few variants: each clone is a GPU texture
   const key=`${index}:${rx}:${ry}`;
   if(buildingFaceCache.has(key))return buildingFaceCache.get(key);
-  const base=buildingMats[index],tex=base.map.clone();
-  tex.repeat.set(rx,ry);tex.offset.set(((index*37+rx*13+ry*7)%10)/10*.6,0);tex.needsUpdate=true; // v62: shift facade phase per size class
+  const base=buildingMats[index];
+  if(buildingFaceCache.size>=64)return base; // v75 memory cap; facade stretches instead of crashing
+  const tex=clonedTex(base.map,rx,ry,((index*37+rx*13+ry*7)%10)/10*.6);
   const mat=base.clone();mat.map=tex;mat.bumpMap=tex;mat.emissiveMap=tex;mat.bumpScale=.006;
   buildingFaceCache.set(key,mat);buildingMats.push(mat);return mat;
 }
@@ -183,10 +227,10 @@ const segmentRoadMat=new THREE.MeshStandardMaterial({map:segmentAsphaltTex,bumpM
 const groundMat=new THREE.MeshStandardMaterial({map:groundTex,bumpMap:groundTex,bumpScale:.0045,roughness:.995,envMapIntensity:.08});
 const segmentRoadMats=[segmentRoadMat],segmentRoadCache=new Map();
 function segmentRoadMaterial(len,width){
-  const rx=Math.max(1,Math.round(len/13)),ry=Math.max(1,Math.round(width/13));
+  const rx=quantRepeat(len/13),ry=quantRepeat(width/13);
   const key=`${rx}:${ry}`;
   if(segmentRoadCache.has(key))return segmentRoadCache.get(key);
-  const tex=segmentAsphaltTex.clone();tex.repeat.set(rx,ry);tex.needsUpdate=true;
+  const tex=clonedTex(segmentAsphaltTex,rx,ry);
   const mat=segmentRoadMat.clone();mat.map=tex;mat.bumpMap=tex;
   segmentRoadCache.set(key,mat);segmentRoadMats.push(mat);return mat;
 }
@@ -521,7 +565,7 @@ function markShootable(mesh,kind,extra={}){
 const skyUniforms={top:{value:new THREE.Color(0x3f7fbd)},mid:{value:new THREE.Color(0x9db8c8)},bot:{value:new THREE.Color(0xe3ddcb)},sunDir:{value:new THREE.Vector3(.6,.5,.3)},sunGlow:{value:new THREE.Color(0xffd9a0)},glowAmt:{value:.5}}; // v69 sun glow in the sky dome
 let skyDome=null,cloudGroup=null,starField=null;
 {
-  const sky=new THREE.Mesh(new THREE.SphereGeometry(300,24,14),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,depthTest:false,fog:false,uniforms:skyUniforms,
+  const sky=new THREE.Mesh(new THREE.SphereGeometry(235,24,14),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,depthTest:false,fog:false,uniforms:skyUniforms,
     vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:'uniform vec3 top;uniform vec3 mid;uniform vec3 bot;uniform vec3 sunDir;uniform vec3 sunGlow;uniform float glowAmt;varying vec3 vP;void main(){vec3 d=normalize(vP);float h=d.y;vec3 c=h>.18?mix(mid,top,smoothstep(.18,.72,h)):mix(bot,mid,smoothstep(-.08,.18,h));float s=max(dot(d,normalize(sunDir)),0.);c=mix(c,bot,pow(1.-abs(h),6.)*.45);c+=sunGlow*(pow(s,18.)*.38+pow(s,220.)*.95)*glowAmt;gl_FragColor=vec4(c,1.);}'}));
   sky.renderOrder=-10;sky.frustumCulled=false;skyDome=sky;scene.add(sky);
@@ -531,11 +575,11 @@ let skyDome=null,cloudGroup=null,starField=null;
   const cloudTex=canvasTex(256,128,(x,w,h)=>{x.clearRect(0,0,w,h);for(let i=0;i<48;i++){const g=x.createRadialGradient(srand(35,220),srand(45,88),2,srand(35,220),srand(45,88),srand(22,58));g.addColorStop(0,'rgba(255,255,255,.82)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,w,h);}});
   const cm=new THREE.SpriteMaterial({map:cloudTex,transparent:true,depthWrite:false,opacity:.85,fog:false});window.__cloudMat=cm;
   cloudGroup=new THREE.Group();scene.add(cloudGroup);
-  for(let i=0;i<30;i++){const s=new THREE.Sprite(cm);const a=srand(Math.PI*2),r=srand(120,265);s.position.set(Math.cos(a)*r,srand(95,175),Math.sin(a)*r);s.scale.set(srand(80,170),srand(24,48),1);cloudGroup.add(s);}
+  for(let i=0;i<30;i++){const s=new THREE.Sprite(cm);const a=srand(Math.PI*2),r=srand(95,205);s.position.set(Math.cos(a)*r,srand(95,175),Math.sin(a)*r);s.scale.set(srand(80,170),srand(24,48),1);cloudGroup.add(s);}
 }
 
 const sunSprite=new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTex(128,128,(x,w,h)=>{const g=x.createRadialGradient(64,64,2,64,64,64);g.addColorStop(0,'rgba(255,255,240,1)');g.addColorStop(.18,'rgba(255,236,170,.95)');g.addColorStop(.45,'rgba(255,205,110,.32)');g.addColorStop(1,'rgba(255,190,90,0)');x.fillStyle=g;x.fillRect(0,0,w,h);}),transparent:true,depthWrite:false,fog:false}));
-sunSprite.scale.set(120,120,1);scene.add(sunSprite);
+sunSprite.scale.set(95,95,1);scene.add(sunSprite);
 // Rainbow that appears opposite the sun while the ground is still wet.
 const rainbow=new THREE.Group();const rainbowMats=[];
 {
@@ -543,13 +587,13 @@ const rainbow=new THREE.Group();const rainbowMats=[];
   cols.forEach((c,i)=>{
     const mat=new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:0,depthWrite:false,fog:false,side:THREE.DoubleSide});
     rainbowMats.push(mat);
-    const arc=new THREE.Mesh(new THREE.TorusGeometry(300-i*9,4.4,6,72,Math.PI),mat);
+    const arc=new THREE.Mesh(new THREE.TorusGeometry(205-i*7,3.4,6,72,Math.PI),mat);
     rainbow.add(arc);
   });
   rainbow.visible=false;scene.add(rainbow);
 }
 const starMat=new THREE.PointsMaterial({color:0xffffff,size:1.7,sizeAttenuation:false,transparent:true,opacity:0,fog:false,depthWrite:false});
-{const n=700,pos=new Float32Array(n*3);for(let i=0;i<n;i++){const a=srand(Math.PI*2),e=srand(.08,1.35),r=285;pos[i*3]=Math.cos(a)*Math.cos(e)*r;pos[i*3+1]=Math.sin(e)*r;pos[i*3+2]=Math.sin(a)*Math.cos(e)*r;}
+{const n=700,pos=new Float32Array(n*3);for(let i=0;i<n;i++){const a=srand(Math.PI*2),e=srand(.08,1.35),r=228;pos[i*3]=Math.cos(a)*Math.cos(e)*r;pos[i*3+1]=Math.sin(e)*r;pos[i*3+2]=Math.sin(a)*Math.cos(e)*r;}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));const stars=new THREE.Points(g,starMat);stars.frustumCulled=false;starField=stars;scene.add(stars);}
 // Ground, Osaka-like rivers / bay, grid + radial roads and bridges
 function segmentStrip(a,b,width,y,mat,parent=scene,thickness=.09){
@@ -772,9 +816,15 @@ function districtAt(x,z){
   if(x<210)return D.sumiyoshi;
   return x<315?D.higashisumiyoshi:D.hirano;
 }
+const _signTexCache=new Map();
 function signTexture(word,color){
-  return canvasTex(256,128,(x,w,h)=>{x.fillStyle=color;x.fillRect(0,0,w,h);x.strokeStyle='#fff';x.lineWidth=7;x.strokeRect(8,8,w-16,h-16);
+  // v75: cache by word+color. This was called per sign instance
+  // (stations, trains, taxis, shops...), creating ~1,900 textures.
+  const key=word+'|'+color;
+  if(_signTexCache.has(key))return _signTexCache.get(key);
+  const tex=canvasTex(256,128,(x,w,h)=>{x.fillStyle=color;x.fillRect(0,0,w,h);x.strokeStyle='#fff';x.lineWidth=7;x.strokeRect(8,8,w-16,h-16);
     x.fillStyle='#fff';x.font=`900 ${word.length>5?34:word.length>4?42:52}px sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(word,w/2,h/2);});
+  _signTexCache.set(key,tex);return tex;
 }
 const signMats=signWords.map((w,i)=>new THREE.MeshBasicMaterial({map:signTexture(w,['#c62828','#1565c0','#ef6c00','#00897b','#6a1b9a','#ad1457'][i%6]),toneMapped:false}));
 const signMatByWord=Object.fromEntries(signWords.map((w,i)=>[w,signMats[i]]));
@@ -1413,7 +1463,7 @@ function signalPhase(now=performance.now()/1000){
   return {ns:'red',ew:'red'};
 }
 {
-  const sidewalkTex=groundTex.clone();sidewalkTex.repeat.set(1,12);sidewalkTex.needsUpdate=true;
+  const sidewalkTex=clonedTex(groundTex,1,12);
   const sidewalkMat=new THREE.MeshStandardMaterial({map:sidewalkTex,bumpMap:sidewalkTex,bumpScale:.006,color:0xcfc9b8,roughness:.96});
   const blockCenters=[];for(let i=0;i<ROADS.length-1;i++)blockCenters.push((ROADS[i]+ROADS[i+1])/2);
   for(const r of ROADS)for(const c of blockCenters){
@@ -1937,7 +1987,7 @@ buildTrackInstances(trackInst.tunnelFloor,new THREE.MeshStandardMaterial({color:
 
 // Stations: platforms, roofs, signs, entrances (culled by distance)
 const stationRoofMat=new THREE.MeshStandardMaterial({color:0x46525c,roughness:.55,metalness:.35});
-const platformTex=groundTex.clone();platformTex.repeat.set(1,10);platformTex.needsUpdate=true;
+const platformTex=clonedTex(groundTex,1,10);
 const platformMat=new THREE.MeshStandardMaterial({map:platformTex,bumpMap:platformTex,bumpScale:.008,color:0xd8d2c2,roughness:.94});
 const tactileMat=new THREE.MeshStandardMaterial({color:0xd9b93a,roughness:.9});
 for(const station of railStations){
@@ -4692,7 +4742,7 @@ function shopExterior(shop){
 }
 function shopShell(shop){
   const c=shop.interior,b=shop.bounds;
-  const floorTex=groundTex.clone();floorTex.repeat.set(b.hx/2.2,b.hz/2.2);floorTex.needsUpdate=true;
+  const floorTex=clonedTex(groundTex,b.hx/2.2,b.hz/2.2);
   const floorMat=new THREE.MeshStandardMaterial({map:floorTex,color:shop.type==='cafe'||shop.type==='bakery'?0xc9a06a:0xe9e4d8,roughness:.48,metalness:.04,envMapIntensity:.35});
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(b.hx*2,b.hz*2),floorMat);
   floor.rotation.x=-Math.PI/2;floor.position.set(c.x,.02,c.z);floor.receiveShadow=true;scene.add(floor);
@@ -4995,7 +5045,7 @@ function buildMall(shop){
 
   // Interior: atrium, skylight, two floors, escalators, store rows, food court.
   shop.bounds={hx:42,hz:28,height:13};
-  const floorTex=groundTex.clone();floorTex.repeat.set(20,13);floorTex.needsUpdate=true;
+  const floorTex=clonedTex(groundTex,20,13);
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(84,56),new THREE.MeshStandardMaterial({map:floorTex,color:0xe9e2d2,roughness:.42,envMapIntensity:.4}));
   floor.rotation.x=-Math.PI/2;floor.position.set(c.x,.02,c.z);floor.receiveShadow=true;scene.add(floor);
   markShootable(floor,'shopFloor',{shop});
@@ -6401,7 +6451,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:74,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:75,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,
@@ -7256,7 +7306,7 @@ function spawnImpact(hit,weapon=null,scale=1){
     puff(point,0xd8d2c4,13,2.6);puff(point,0x9a9488,8,2.1);puff(point,0xffd27a,4,3.0);
     addDecal(hit,'chip',.72*big); // v68 chipped crater + cracks
     addDecal(hit,'hole',.40*big);
-    if(kind==='shop'&&hit.object&&point.y>2.1)hit.object.rotation.z=clamp((hit.object.rotation.z||0)+rand(-.05,.05),-.14,.14); // sign knocked askew
+    if(kind==='shop'&&hit.object&&point.y>2.1)hit.object.matrixAutoUpdate=true;hit.object.rotation.z=clamp((hit.object.rotation.z||0)+rand(-.05,.05),-.14,.14); // sign knocked askew (unfreeze its matrix)
     impactRing(point,normal,0xffe28a,.38*big);
   }
 }
@@ -9348,6 +9398,7 @@ function startGame(){
   // re-hides the panel even if an earlier attempt half-failed.
   const panel=$('start');if(panel)panel.style.display='none';
   if(started)return;started=true;
+  try{syncRendererSize();}catch(e){} // v75: buffer matches the real viewport at tap time
   try{initAudio();}catch(e){}
   try{const p=audioCtx?.resume();if(p&&p.catch)p.catch(()=>{});}catch(e){}
   try{pickNaviVoice();}catch(e){}
@@ -9359,7 +9410,9 @@ $('startBtn').addEventListener('pointerdown',e=>{e.preventDefault();startGame();
 $('startBtn').addEventListener('click',startGame);
 addEventListener('keydown',e=>{if(!started&&(e.code==='Enter'||e.code==='Space')){e.preventDefault();startGame();}});
 {let at=0;const go=e=>{e.preventDefault();const n=performance.now();if(n-at<500)return;at=n;if(player.arrested)respawnAfterArrest();else location.reload();};$('restartBtn').addEventListener('pointerdown',go);$('restartBtn').addEventListener('touchstart',go,{passive:false});$('restartBtn').addEventListener('click',go);}
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(pixelRatioCap);renderer.setSize(innerWidth,innerHeight);});
+addEventListener('resize',syncRendererSize);
+addEventListener('orientationchange',()=>setTimeout(syncRendererSize,60));
+if(window.visualViewport)visualViewport.addEventListener('resize',syncRendererSize);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&started)saveProgress();else if(started)audioCtx?.resume();});
 addEventListener('pagehide',()=>{if(started)saveProgress();});
 addEventListener('beforeunload',()=>{if(started)saveProgress();});
@@ -10004,13 +10057,13 @@ function updatePlayer(dt,now){
         car.speed-=Math.sign(car.speed)*Math.min(Math.abs(car.speed),(2.2+Math.abs(car.speed)*.08)*dt); // engine braking
       }
       car.speed-=car.speed*(hand?.018:.032)*dt; // aero drag
-      if(hand)car.speed-=car.speed*(Math.abs(car.slip||0)>.34?.30:.55)*dt; // retain speed once sliding
+      if(hand)car.speed-=car.speed*(Math.abs(car.slip||0)>.20?.16:.30)*dt; // v75 retain speed once sliding so drift can complete
       car.speed=clamp(car.speed,-(perf.rev||8),topNow);if(car.tailMat)car.tailMat.color.setHex(brake||keys.KeyS||throttle<-.15?0xff2630:0x8f1218);
       const steerPower=clamp(Math.abs(car.speed)/10,.18,1.26)*(car.perf?.steer||1)*dmgF.steer/(1+Math.abs(car.speed)/58)*(hand?1.55:1)*(worldState.rainAmount>.35?.90:1); // v68
       if(Math.abs(car.speed)>.35)car.angle+=(steer*steerPower+dmgF.pull*clamp(Math.abs(car.speed)/12,0,1)+Math.sin(now*9)*carFlatTires(car)*.012*clamp(Math.abs(car.speed)/14,0,1))*dt*Math.sign(car.speed); // v68 alignment pull / flat wobble
       const wetSlip=worldState.rainAmount>.35?1.18:worldState.wetness>.55?1.08:1;
       const counterSteer=(car.slip||0)*steer>0; // steering into the slide
-      const targetSlip=hand?-steer*clamp(Math.abs(car.speed)/30,0,1)*.60*wetSlip:-steer*clamp(Math.abs(car.speed)/55,0,.14)*wetSlip;
+      const targetSlip=hand?-Math.sign(steer)*clamp(Math.abs(steer)*1.35,0,1)*clamp(Math.abs(car.speed)/24,0,1)*.72*wetSlip:-steer*clamp(Math.abs(car.speed)/55,0,.14)*wetSlip; // v75 modest wheel input still breaks traction
       car.slip=lerp(car.slip||0,counterSteer&&!hand?targetSlip*.25:targetSlip,1-Math.exp(-dt*(hand?5.2:counterSteer?7.5:3.2)));
       if(counterSteer&&Math.abs(car.slip)>.22&&Math.abs(car.speed)>14)player.boost=clamp(player.boost+dt*7,0,100);
     }else{car.speed=0;car.slip=0;}
@@ -10083,9 +10136,9 @@ function updatePlayer(dt,now){
       puff(car.group.position.clone().add(new THREE.Vector3(rand(-1,1),.22,rand(-1.6,1.6))),wetRoad?0xd7e8f2:0xe8e8e8,1,wetRoad?1.55:1.1);
       if(!wetRoad&&Math.random()<.30)addGroundDecal(car.group.position.clone().add(new THREE.Vector3(rand(-.8,.8),.035,rand(-1.5,1.5))),'scorch',rand(.65,1.05));
     }
-    if(hand&&Math.abs(car.slip||0)>.24&&Math.abs(car.speed)>13){car.driftTime=(car.driftTime||0)+dt;player.boost=clamp(player.boost+dt*16,0,100);
-      if(car.driftTime>1.0){car.driftTime=0;addCombo('ドリフト！',350);noteMissionEvent('drift');}}
-    else car.driftTime=0;
+    if(Math.abs(car.slip||0)>.18&&Math.abs(car.speed)>10&&(hand||Math.abs(car.slip||0)>.30)){car.driftTime=(car.driftTime||0)+dt;player.boost=clamp(player.boost+dt*16,0,100);
+      if(car.driftTime>.55){car.driftTime=0;addCombo('ドリフト！',350);noteMissionEvent('drift');}}
+    else car.driftTime=Math.max(0,(car.driftTime||0)-dt*2); // brief straightening does not wipe progress
     if(boosting&&Math.random()<dt*30){const back=car.group.position.clone().addScaledVector(forward,-2.45);back.y+=.42;puff(back,Math.random()<.5?0xff7a18:0x38c8ff,2,1.6);}
     if((worldState.rainAmount>.3||worldState.wetness>.5)&&Math.abs(car.speed)>11&&Math.random()<dt*16){const back=car.group.position.clone().addScaledVector(forward,-2.1);back.y+=.22;back.x+=rand(-.75,.75);back.z+=rand(-.75,.75);puff(back,0xd7e8f2,1,1.25);}
   }
@@ -11513,7 +11566,7 @@ function updateEnvironment(dt,now){
   const bot=ENV_C.tmpBot.copy(ENV_C.nightBot).lerp(ENV_C.dayBot,day).lerp(ENV_C.duskBot,dusk*.35);
   skyUniforms.top.value.copy(top);skyUniforms.mid.value.copy(mid);skyUniforms.bot.value.copy(bot);
   scene.background.copy(mid);scene.fog.color.copy(bot).lerp(mid,.55); // warm horizon haze, not a blue wash
-  const rainFog=worldState.rainAmount;scene.fog.near=lerp(120,250,day)*(1-cloud*.30)*(1-rainFog*.38);scene.fog.far=Math.min(lerp(460,780,day)*(1-cloud*.34)*(1-rainFog*.44),[700,500,420,340][qualityLevel]);
+  const rainFog=worldState.rainAmount;scene.fog.near=lerp(120,250,day)*(1-cloud*.30)*(1-rainFog*.38);scene.fog.far=Math.min(lerp(460,780,day)*(1-cloud*.34)*(1-rainFog*.44),[620,460,340,280][qualityLevel]);
   if(skyDome)skyDome.position.copy(camera.position);
   if(cloudGroup)cloudGroup.position.set(player.pos.x,0,player.pos.z);
   if(starField)starField.position.copy(camera.position);
@@ -11528,8 +11581,8 @@ function updateEnvironment(dt,now){
   {const sx=Math.round(player.pos.x/2)*2,sz=Math.round(player.pos.z/2)*2; // texel-snapped shadow follow: less crawling/shimmer
   sun.position.set(sx+Math.cos(sunAngle)*260,Math.max(28,Math.sin(sunAngle)*300),sz+120);
   sun.target.position.set(sx,0,sz);}
-  moon.visible=day<.55;moon.position.set(player.pos.x-150,190,player.pos.z-230);
-  sunSprite.position.set(player.pos.x+Math.cos(sunAngle)*255,Math.max(28,Math.sin(sunAngle)*210),player.pos.z+110);
+  moon.visible=day<.55;moon.position.set(player.pos.x-110,140,player.pos.z-165);
+  sunSprite.position.set(player.pos.x+Math.cos(sunAngle)*195,Math.max(24,Math.sin(sunAngle)*165),player.pos.z+85);
   sunSprite.material.opacity=clamp(day+.25,0,1)*(1-cloud*.82);
   skyUniforms.sunDir.value.set(Math.cos(sunAngle)*255,Math.max(20,Math.sin(sunAngle)*210),110).normalize(); // v69
   skyUniforms.glowAmt.value=clamp(day+.3,0,1)*(1-cloud*.85);
@@ -11543,7 +11596,7 @@ function updateEnvironment(dt,now){
     rainbow.visible=strength>.03;
     if(rainbow.visible){
       const az=Math.atan2(Math.cos(sunAngle),.43); // away from the sun sprite azimuth
-      rainbow.position.set(player.pos.x-Math.cos(sunAngle)*250,0,player.pos.z-110);
+      rainbow.position.set(player.pos.x-Math.cos(sunAngle)*185,0,player.pos.z-82);
       rainbow.rotation.y=Math.atan2(Math.cos(sunAngle),.43)+Math.PI/2;
       rainbowMats.forEach((m,i)=>m.opacity=strength*(.34-i*.028));
     }
@@ -12097,7 +12150,7 @@ function updateCompass(){
   marker.style.opacity=Math.abs(rel)>2.4?.35:1;
 }
 
-// v74: black-screen / heaviness root causes measured in the harness:
+// v74/v75: black-screen / heaviness root causes measured in the harness:
 // 241,694 meshes, 113 point lights, 10,067 materials. Every point light
 // is compiled into every lit shader on iPhone, and three.js walks the
 // whole graph each frame. Fix: (1) only the nearest 8 point lights are
@@ -12141,8 +12194,36 @@ try{scene.updateMatrixWorld(true);
   }
   _cellList=[..._cells.values()];
 }catch(e){console.warn('[cell-setup]',e);_cellList=[];}
+// v75: freeze static matrices. updateMatrixWorld walked ~292k
+// objects every frame even when cell-culled; that was the main CPU
+// cost. Dynamic roots and known animated objects keep auto-updating;
+// anything spawned later (effects/decals/projectiles) is unaffected.
+try{
+  const keepAuto=new Set();
+  const keep=root=>{if(root&&root.isObject3D)root.traverse(o=>keepAuto.add(o));};
+  for(const r of _dynamicRoots)keep(r);
+  try{for(const b of birds)keep(b.g);}catch(e){}
+  try{for(const person of PARK.staff)keep(person.rig&&person.rig.group);}catch(e){}
+  keep(PARK.globe);keep(PARK.globeRing);keep(PARK.parkWheel);keep(PARK.carousel);keep(PARK.waterBoat);
+  for(const f of PARK.flags||[])keep(f.obj);
+  for(const c of PARK.coasterTrain||[])keep(c);
+  for(const f of PARK.floats||[]){keep(f.g);keep(f.star);}
+  try{for(const shop of shops){keep(shop.door);for(const a of shop.anim||[])keep(a.obj);
+    if(shop.clerkRig)keep(shop.clerkRig.group);}}catch(e){}
+  try{for(const d of home.doors||[])keep(d.pivot);}catch(e){}
+  try{for(const item of breakables)keep(item.group);}catch(e){}
+  try{for(const st of railStations)keep(st.ring);}catch(e){}
+  keep(missionMarker);keep(rain);keep(headlight);keep(headlight.target);
+  scene.updateMatrixWorld(true);
+  let frozen=0;
+  scene.traverse(o=>{
+    if(o===scene||o.isLight||keepAuto.has(o))return;
+    o.updateMatrix();o.matrixAutoUpdate=false;frozen++;
+  });
+  window.__frozenCount=frozen;
+}catch(e){console.warn('[freeze-static]',e);}
 function updateCellCulling(center){
-  const view=[380,340,300,260][qualityLevel]+75;
+  const view=[330,285,240,200][qualityLevel]; // v75: fog hides the cut; fewer draw calls
   for(const cell of _cellList){
     const vis=Math.hypot(cell.x-center.x,cell.z-center.z)<view;
     for(const o of cell.items)if(o.visible!==vis)o.visible=vis;
@@ -12161,9 +12242,34 @@ renderer.domElement.addEventListener('webglcontextlost',e=>{
 renderer.domElement.addEventListener('webglcontextrestored',()=>{
   _contextLost=false;showRenderProblem('描画が復帰しました');
 });
+let _blackChecks=0,_blackStep=0;
+function checkBlackFrame(){
+  // v75: sample the drawing buffer right after render. An all-zero
+  // buffer means shaders/context failed silently; recover in stages
+  // and say so on screen instead of leaving a black canvas.
+  try{
+    const gl=renderer.getContext(),w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
+    if(!w||!h)return;
+    const px=new Uint8Array(4);let lit=0;
+    for(let i=1;i<=5;i++)for(let j=1;j<=5;j++){
+      gl.readPixels(Math.floor(w*i/6),Math.floor(h*j/6),1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);
+      if(px[0]+px[1]+px[2]>12)lit++;
+    }
+    if(lit>0){_blackChecks=0;return;}
+    if(++_blackChecks<2)return;
+    _blackChecks=0;_blackStep++;
+    if(_blackStep===1){syncRendererSize();pixelRatioCap=Math.min(pixelRatioCap,1.2);syncRendererSize();
+      showRenderProblem('描画が黒いため、画面サイズを合わせ直しました');}
+    else if(_blackStep===2){if(skyDome)skyDome.visible=false;scene.environment=null;
+      scene.background=new THREE.Color(0x8fb6d4);renderer.setClearColor(0x8fb6d4,1);
+      showRenderProblem('描画が黒いため、空と反射を切って続けます');}
+    else if(_blackStep===3){showRenderProblem('3D描画ができません。ブラウザを再読み込みするか、別のブラウザで開いてください');}
+  }catch(e){}
+}
 function renderFrame(){
   if(_contextLost)return;
-  try{renderer.render(scene,camera);_renderFails=0;}
+  try{renderer.render(scene,camera);_renderFails=0;
+    if(frameCount%90===30)checkBlackFrame();}
   catch(err){
     _renderFails++;console.warn('[render]',err);
     // staged recovery instead of silent black: shed the expensive parts
@@ -12232,8 +12338,8 @@ function animateFrame(){
   if(qualityTimer>.3){
     const fps=qualityFrames/qualityTimer,longRatio=qualityLongFrames/Math.max(1,qualityFrames);
     qualityTimer=0;qualityFrames=0;qualityLongFrames=0;
-    const applyQuality=()=>{renderer.setPixelRatio(pixelRatioCap);
-      camera.far=[720,520,400,330][qualityLevel];camera.updateProjectionMatrix();
+    const applyQuality=()=>{syncRendererSize();
+      camera.far=[620,460,340,280][qualityLevel];camera.updateProjectionMatrix();
       sun.castShadow=qualityLevel<2;renderer.shadowMap.needsUpdate=true;
       const sr=qualityLevel>=1?44:58;sun.shadow.camera.left=-sr;sun.shadow.camera.right=sr;sun.shadow.camera.top=sr;sun.shadow.camera.bottom=-sr;sun.shadow.camera.updateProjectionMatrix();
       rainGeo.setDrawRange(0,Math.floor(rainCount*[1,.6,.35,.18][qualityLevel]));};
@@ -12244,18 +12350,20 @@ function animateFrame(){
     const beforeQ=qualityLevel,beforeP=pixelRatioCap;
     if(fps<50||longRatio>.25){
       if(qualityLevel<3)qualityLevel=Math.min(3,qualityLevel+(fps<36||longRatio>.5?2:1));
-      else pixelRatioCap=Math.max(.8,pixelRatioCap-.08);
+      else pixelRatioCap=Math.max(fps<30?.8:1.0,pixelRatioCap-.08); // v75: below 1.0 reads as pixelated; only under real load
       stableFrames=0;qualityCooldown=4; // ~1.2s before any step back up
     }else if(fps>57&&longRatio<.08){
       if(qualityCooldown>0)qualityCooldown--;
       else if(++stableFrames>=6){stableFrames=0; // ~1.8s truly smooth
         if(qualityLevel>(innerWidth<900?2:0))qualityLevel--;
-        else if(pixelRatioCap<Math.min(pixelRatioMax,innerWidth<900?1.55:pixelRatioMax))pixelRatioCap=Math.min(pixelRatioMax,innerWidth<900?1.55:pixelRatioMax,pixelRatioCap+.08);
+        else if(pixelRatioCap<pixelRatioMax)pixelRatioCap=Math.min(pixelRatioMax,pixelRatioCap+.08);
         else if(qualityLevel>0)qualityLevel--;
       }
     }else stableFrames=0;
     if(qualityLevel!==beforeQ||pixelRatioCap!==beforeP)applyQuality(); // no realloc when nothing changed
   }
+  if(frameCount%60===0){const{w,h}=viewSize();
+    if(Math.abs(camera.aspect-w/h)>.01)syncRendererSize();} // v75 in-app browser chrome show/hide
   cullTimer-=dt;
   if(cullTimer<=0){cullTimer=.5;const _cc=started?player.pos:camera.position;safe('cells',()=>updateCellCulling(_cc));safe('lights',()=>updateLightPool(_cc));const cullScale=[1,.5,.32,.2][qualityLevel]; // v71
     for(const ped of peds)ped.group.visible=ped.active!==false&&ped.group.position.distanceToSquared(player.pos)<25600*cullScale; // visible <160m, less when quality drops
