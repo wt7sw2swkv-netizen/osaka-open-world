@@ -5,6 +5,16 @@ import { RoomEnvironment } from './RoomEnvironment.js?v=59';
 // generation is under way, so its watchdog never mistakes a slow
 // iPhone load for a failed one and flips スタート to 再読み込み.
 window.__moduleStarted=true;
+// v70: earliest possible start fallback. Generation below is one long
+// synchronous run; if anything in it throws, this handler (plus the
+// bootstrap queue in index.html) still lets a tap hide the panel and
+// queue the start instead of leaving a dead button.
+window.__startFallback=function(){
+  if(window.__gameReady&&typeof window.__startGameFn==='function'){window.__startGameFn();return;}
+  window.__startQueued=true;
+  var b=document.getElementById('startBtn');if(b)b.textContent='読み込み中…';
+};
+{const b=document.getElementById('startBtn');if(b){const go=e=>{if(window.__gameReady)return;e.preventDefault();window.__startFallback();};b.addEventListener('pointerdown',go);b.addEventListener('touchstart',go,{passive:false});b.addEventListener('click',go);}}
 
 const $ = id => document.getElementById(id);
 function tapButton(id,fn){const el=$(id);if(!el)return;el.type='button';let at=0;const go=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();if(n-at<380)return;at=n;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),160);try{fn();}catch(err){console.warn('[tap]',id,err);}};el.addEventListener('pointerdown',go);el.addEventListener('touchstart',go,{passive:false});el.addEventListener('click',go);el.addEventListener('contextmenu',e=>e.preventDefault());}
@@ -175,6 +185,7 @@ function segmentRoadMaterial(len,width){
 const concreteMat=new THREE.MeshStandardMaterial({map:concreteTex,bumpMap:concreteTex,bumpScale:.0025,roughness:.95,envMapIntensity:.18});
 const steelMat=new THREE.MeshStandardMaterial({color:0x707982,roughness:.42,metalness:.68,envMapIntensity:.85});
 const darkMat=new THREE.MeshStandardMaterial({color:0x20242a,roughness:.65,metalness:.25});
+const chromeMat=new THREE.MeshPhysicalMaterial({color:0xd7dde2,roughness:.12,metalness:.9,clearcoat:.7,envMapIntensity:1.35}); // v70: defined early; the v69 park carousel used it before the old car-section definition (TDZ) and the whole module died before start
 const glassMat=new THREE.MeshPhysicalMaterial({color:0x141b20,roughness:.06,metalness:.05,clearcoat:.75,clearcoatRoughness:.12,transparent:true,opacity:.90,envMapIntensity:.95}); // v69 crisper glass reflections
 const whiteMat=new THREE.MeshStandardMaterial({color:0xf4f4ef,roughness:.55});
 
@@ -1145,7 +1156,9 @@ let parkRide=null;
   }
 
   // --- v69: movie theme park (Konohana bay side, fictional name) ---
-  {
+  // v70: isolated in try/catch - a park build failure must never
+  // stop the module (and therefore the start button) again.
+  try{
     const px=PARK.x,pz=PARK.z;
     const slabMat=new THREE.MeshStandardMaterial({color:0xd8cfb8,roughness:.95});
     const pathMat=new THREE.MeshStandardMaterial({color:0xb8543f,roughness:.92});
@@ -1311,7 +1324,7 @@ let parkRide=null;
       {kind:'food',label:'食事する ¥1,200',pos:new THREE.Vector3(-294,0,40.6),r:4.2,price:1200,heal:55,msg:'パークレストランで食事した。体力回復'},
       {kind:'gate',label:'なにわムービーパーク',pos:new THREE.Vector3(-280.5,0,45),r:5.2,msg:'なにわムービーパーク：ゲートから入れる。乗り場で「調べる」で乗車、区移動からも来れる'}
     ];
-  }
+  }catch(e){console.warn('[park]',e);window.__parkError=String((e&&e.message)||e);}
   // --- Street realism infill: low houses near home (west) + utility wires ---
   {
     const houseMats=[0xe8e0cc,0xdccbb4,0xcfd8dc,0xe6d3c3].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.92}));
@@ -2272,7 +2285,7 @@ const carPaintTex=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#f4f4f4';x.fillRect(0
   for(let i=0;i<14;i++){x.fillStyle=`rgba(60,64,68,${srand(.02,.06)})`;x.beginPath();x.ellipse(srand(w),srand(h),srand(16,70),srand(5,18),srand(3),0,7);x.fill();}},3,3);
 const tireMat=new THREE.MeshStandardMaterial({color:0x111315,roughness:.97});
 const rimMat=new THREE.MeshPhysicalMaterial({color:0xb9c2c9,roughness:.24,metalness:.85,clearcoat:.5,envMapIntensity:1.15});
-const chromeMat=new THREE.MeshPhysicalMaterial({color:0xd7dde2,roughness:.12,metalness:.9,clearcoat:.7,envMapIntensity:1.35});
+// chromeMat is defined with the shared materials near the top (v70)
 const carInteriorMat=new THREE.MeshStandardMaterial({color:0x2b2e33,roughness:.94});
 const carSeatMat=new THREE.MeshStandardMaterial({color:0x3a4149,roughness:.98});
 function roundedBoxPart(w,h,d,mat,x,y,z,parent,detail=false){
@@ -6375,7 +6388,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:69,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:70,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,
@@ -9246,6 +9259,7 @@ function startGame(){
   try{message(savedProgress&&savedProgress.pos?'前回の場所からスタート。右上マップで全体マップ、メニューで家リセット':'家からスタート。玄関から外へ、駐車スペースに自分のスポーツカー。ベッド回復/セーブ、クローゼット着替え',4.2);}catch(e){}
   try{saveProgress();}catch(e){}
 }
+window.__startGameFn=startGame;
 $('startBtn').addEventListener('pointerdown',e=>{e.preventDefault();startGame();});$('startBtn').addEventListener('touchstart',e=>{e.preventDefault();startGame();},{passive:false});
 $('startBtn').addEventListener('click',startGame);
 addEventListener('keydown',e=>{if(!started&&(e.code==='Enter'||e.code==='Space')){e.preventDefault();startGame();}});
