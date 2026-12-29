@@ -628,3 +628,7 @@ body.cycling #btnRun{right:76px;bottom:176px;width:62px;height:62px}
   body.cycling #btnEnter{bottom:158px;width:60px;height:60px}
   body.cycling #btnRun{right:68px;bottom:162px;width:56px;height:56px}
 }
+/* v71 outdoor volume slider in menu */
+#outdoorVolRow{display:flex;align-items:center;gap:10px;width:100%;margin-top:12px;padding:11px 13px;border-radius:14px;background:rgba(255,255,255,.14);color:#fff;font-size:15px;font-weight:800;box-sizing:border-box}
+#outdoorVolRow input[type=range]{flex:1;min-width:0;height:28px;accent-color:#ffd23f;touch-action:pan-x}
+#outdoorVolVal{min-width:44px;text-align:right}
