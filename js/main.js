@@ -2642,7 +2642,12 @@ function updateTrain(train,dt,now){
   if(train.stolen&&player.train!==train&&train.cars[0]&&train.cars[0].group.position.distanceTo(player.pos)>280){
     train.stolen=false;train.playerDrive=false;train.notch=0; // v79 abandoned: back into service (like the bus)
   }
+  const trainDriverDown=!!(train.driver&&(train.driver.dead||train.driver.panic>0))&&!train.playerDrive; // v81
   if(train.dwell>0){
+    if(trainDriverDown){ // v81 driver down at a station: stays put, doors open, no departure announcement
+      train.dwell=Math.max(train.dwell,6);train.speed=0;train.accel=0;
+      train.doorOpen=clamp(train.doorOpen+dt*3.6,0,1);
+    }else
     // v79: a stolen train never departs on its own -- doors stay open
     // while you are in the cabin or have stepped off nearby.
     if(train.stolen){train.dwell=Math.max(train.dwell,6);train.doorOpen=clamp(train.doorOpen+dt*3.6,0,1);}
@@ -2659,7 +2664,8 @@ function updateTrain(train,dt,now){
     if(!(train.playerDrive&&train.speed<.4))train.doorOpen=clamp(train.doorOpen-dt*2.2,0,1); // v80 doors stay open anywhere stopped
     const signedDist=trainStationDistance(train);
     const dist=Math.max(0,signedDist);
-    if(player.train===train&&dist<170&&dist>40&&!train.approachAnnounced){train.approachAnnounced=true;message(`まもなく ${train.nextStation.name}駅です`,2.6);beep(659,.14,'sine',.04);setTimeout(()=>beep(880,.16,'sine',.04),180);showSubtitle(`車内放送「まもなく、${train.nextStation.name}駅です」`,2.8);voiceAt(player.pos,{female:true,pitch:225,dur:1.5,vol:.045,maxDist:30});noiseAt(player.pos,.7,.02,3200,30,.1,'bandpass');}
+    if(player.train===train&&dist<170&&dist>40&&!train.approachAnnounced&&!(train.driver&&(train.driver.dead||train.driver.panic>0))&&!train.stolen){ // v81 no announcements without a driver
+      train.approachAnnounced=true;message(`まもなく ${train.nextStation.name}駅です`,2.6);beep(659,.14,'sine',.04);setTimeout(()=>beep(880,.16,'sine',.04),180);showSubtitle(`車内放送「まもなく、${train.nextStation.name}駅です」`,2.8);voiceAt(player.pos,{female:true,pitch:225,dur:1.5,vol:.045,maxDist:30});noiseAt(player.pos,.7,.02,3200,30,.1,'bandpass');}
     const maxSpeed=(line.type==='subway'?13.5:16.5)*clamp(.45+.55*clamp(train.health/(train.maxHealth||650),0,1),.45,1); // damaged trains slow down
     let desiredAccel;
     if(train.playerDrive&&player.train===train){
@@ -2718,7 +2724,7 @@ function updateTrain(train,dt,now){
           trainComplaint(train,'crossing',train.nextStation);}}
       else{train.crossingStopT=0;train.crossingComplained=false;}
     }else{train.crossingStopT=0;if(train.speed>2)train.crossingComplained=false;}
-    if(!(train.playerDrive&&player.train===train)&&dist<2.4&&train.speed<3.2){ // v72 arrival snaps in instead of crawling the last metres
+    if(!(train.playerDrive&&player.train===train)&&!(train.driver&&(train.driver.dead||train.driver.panic>0))&&!train.stolen&&dist<2.4&&train.speed<3.2){ // v72 arrival snap; v81 not for driver-down/stolen trains
       train.s=train.nextStation.s;train.speed=0;train.accel=0;train.dwell=player.train===train?16:(player.queuedBoard===train?8:14);train.holdForPlayer=0; // v72 shorter dwells, esp. intermediate stops of a reserved train
       train.station=train.nextStation;train.doorWarned=false;train.approachAnnounced=false;
       if(player.queuedBoard===train&&(player.station===train.station||Math.hypot(player.pos.x-train.station.x,player.pos.z-train.station.z)<60)){player.queuedBoard=null;player.station=train.station;boardTrain(train);}
@@ -7411,7 +7417,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:80,trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:81,trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,deck:player.deck?player.deck.id:null,deckShop:player.deckShop,
@@ -8916,7 +8922,15 @@ function spawnRouteBuses(){
       const car=makeCar(pt.x,pt.z,pt.angle,{type:'bus',ai:false,busDest:route.dest,color:i?0xe9e4d2:0xe4ead9});
       car.ai=false;car.occupied=true;car.routeBus=true;car.route=route;
       car.routeS=startS;car.dwell=0;car.dwellStop=null;car.dwellAge=0;car.dwellHold=0;
-      car.stopRequest=false;car.stolen=false;car.busPassengers=[];
+      car.stopRequest=false;car.stolen=false;car.busPassengers=[];car.driverDown=false;
+      // v81: the bus driver is a real person in the driver seat (was only
+      // an occupied flag, so knocking him down changed nothing and the
+      // route AI kept driving/announcing -- the reported defect).
+      const driverRig=makeHuman({style:'shirt',cap:true,bag:false});
+      driverRig.group.position.set(.68,.55,3.18);driverRig.group.rotation.y=0;
+      car.bodyGroup.add(driverRig.group);driverRig.setDetail(false,true);driverRig.setCastShadow(false);
+      poseHuman(driverRig,{phase:0,speed:0,moving:0,idle:0,seated:1,aim:.35});
+      car.busDriver=registerVictim(driverRig,driverRig.group,'driver',{seated:true,bus:car});
       const spots=busSeatSpots().filter(()=>Math.random()<.62).slice(0,6);
       for(const spot of spots){
         const rig=makeHuman({bag:Math.random()<.4});
@@ -8943,10 +8957,19 @@ function nearestBusStop(maxDist=9){
   }
   return best;
 }
+function busDriverDown(car){ // v81 driver dead / threatened / gone
+  return !!car&&(car.driverDown||(car.busDriver&&(car.busDriver.dead||car.busDriver.panic>0)));
+}
+function resetBusDriver(car){ // v81 back into service with a fresh driver
+  car.driverDown=false;car.occupied=true;
+  const v=car.busDriver;
+  if(v){v.dead=false;v.gone=false;v.hp=100;v.fall=0;v.panic=0;v.crouch=0;v.stumble=0;
+    v.group.visible=true;v.group.rotation.set(0,0,0);v.group.position.set(.68,.55,3.18);}
+}
 function boardableBus(){
   const stop=nearestBusStop(13);if(!stop)return null;
   for(const car of routeBuses){
-    if(car.route!==stop.route||car.dwell<=0||car.dwellStop!==stop||car.stolen)continue;
+    if(car.route!==stop.route||car.dwell<=0||car.dwellStop!==stop||car.stolen||busDriverDown(car))continue; // v81 no passenger boarding a driverless bus
     if(Math.hypot(player.pos.x-car.group.position.x,player.pos.z-car.group.position.z)<13)return {car,stop};
   }
   return null;
@@ -8967,8 +8990,16 @@ function nearestStolenBus(maxDist=8){ // v78 your jacked bus stays yours nearby
 }
 function enterBusCabin(car){ // v78 driver seat -> passenger cabin
   if(!car||Math.abs(car.speed)>1.2){message('客席へは停車中だけ移動できる');beep(220,.09,'sine',.04);return;}
+  // v81: land in the cabin aisle (not the front driver-seat trigger zone,
+  // which bounced straight back), clear driving inputs and the cockpit.
   car.speed=0;player.mode='bus';player.bus=car;player.car=null;player.busSeated=false;
-  player.busLocalX=-.35;player.busLocalZ=2.9;player.queuedBusStop=null;
+  player.busLocalX=-.30;player.busLocalZ=1.85;player.queuedBusStop=null;
+  gas=brake=handbrake=boostHeld=false;wheelAngle=0;wheelSteer=0;cockpit.visible=false;
+  if(car.bodyGroup)car.bodyGroup.visible=true;
+  player.busMoveAt=performance.now()/1000;
+  {const fx=Math.sin(car.angle),fz=Math.cos(car.angle),rx=Math.cos(car.angle),rz=-Math.sin(car.angle);
+   player.pos.set(car.group.position.x+rx*player.busLocalX+fx*player.busLocalZ,car.group.position.y+.72,car.group.position.z+rz*player.busLocalX+fz*player.busLocalZ);
+   cameraPos.set(player.pos.x-fx*2.4,player.pos.y+1.7,player.pos.z-fz*2.4);}
   player.faceAngle=car.angle;player.yaw=car.angle+Math.PI;player.pitch=0;
   document.body.classList.remove('driving','busdrive');document.body.classList.add('bus');
   setBusDoors(car,1);car.bodyGroup.position.y=-.075;airBrakeSound(car.group.position);
@@ -8978,11 +9009,19 @@ function enterBusCabin(car){ // v78 driver seat -> passenger cabin
 }
 function returnBusDriver(car){ // v78 passenger cabin -> driver seat
   if(!car)return;
+  if(Math.abs(car.speed)>1.2){message('バスが止まってから運転席へ');beep(220,.09,'sine',.04);return;}
+  // v81 taking the seat of a driver-down bus: move the driver aside so
+  // the seat is free, and the bus is yours from here (no route AI).
+  if(car.busDriver&&(car.driverDown||car.busDriver.dead||car.busDriver.panic>0)){
+    car.busDriver.group.position.set(-.38,.55,2.55);car.busDriver.group.rotation.y=.7;
+  }
+  car.driverDown=false;player.busMoveAt=performance.now()/1000;
+  gas=brake=handbrake=boostHeld=false;wheelAngle=0;wheelSteer=0;
   player.bus=null;player.busSeated=false;
   document.body.classList.remove('bus');
   setBusDoors(car,0);car.bodyGroup.position.y=0;
   finishEnterCar(car);
-  message('運転席に戻った。バスの中では警察にバレない（撃つ・ぶつけるは別）',3.2);
+  message('運転席に座った。自分の操作で運転できる。バスの中では警察にバレない（撃つ・ぶつけるは別）',3.2);
 }
 function stealableBus(){
   let best=null,bd=13.5;
@@ -8992,7 +9031,7 @@ function stealableBus(){
     if(d>=bd)continue;
     const next=nextBusStop(car.route,car.routeS);
     const nearStop=car.dwell>0||busStopDistance(car.route,car.routeS,next)<24;
-    if(Math.abs(car.speed)>2.6||!nearStop)continue;
+    if(Math.abs(car.speed)>2.6||(!nearStop&&!busDriverDown(car)))continue; // v81 driver-down bus can be taken wherever it stopped
     bd=d;best={car,stop:car.dwellStop||next,dist:d};
   }
   return best;
@@ -9052,6 +9091,7 @@ function airBrakeSound(pos){
   noiseAt(pos,.8,.05,420,42,.05,'lowpass');
 }
 function busAnnouncement(car,text){
+  if(busDriverDown(car)||car.stolen)return; // v81 no driver, no announcements
   if(player.bus===car||player.pos.distanceTo(car.group.position)<26){
     message(text,3);showSubtitle('車内放送「'+text+'」',2.8);
     voiceAt(car.group.position,{female:true,pitch:228,dur:1.2,vol:.038,maxDist:30});
@@ -9107,13 +9147,40 @@ function updateRouteBuses(dt,now){
     if(player.car===car)continue;
     if(player.carjack&&player.carjack.car===car){car.speed=0;continue;}
     if(car.stolen){
-      if(player.pos.distanceTo(car.group.position)>190&&player.bus!==car){
-        car.stolen=false;car.occupied=true;repairCar(car); // v68
+      if(player.pos.distanceTo(car.group.position)>190&&player.bus!==car&&player.car!==car){
+        car.stolen=false;repairCar(car);resetBusDriver(car); // v68/v81
         for(const part of car.driverParts)part.visible=true;
         const pt=routePoint(car.route,car.routeS);
         car.group.position.set(pt.x,0,pt.z);car.angle=pt.angle;car.group.rotation.y=pt.angle;
         car.speed=0;car.dwell=0;car.dwellStop=null;car.dwellAge=0;car.dwellHold=0;setBusDoors(car,0);
       }
+      continue;
+    }
+    // v81: driver knocked down / threatened -> emergency brake to a halt,
+    // doors open, no route driving and no announcements until the player
+    // takes the driver seat (front of the cabin, 「運転する」).
+    if(busDriverDown(car)){
+      if(car.driverDown&&player.bus!==car&&player.car!==car&&player.pos.distanceTo(car.group.position)>190){
+        repairCar(car);resetBusDriver(car);
+        const pt=routePoint(car.route,car.routeS);
+        car.group.position.set(pt.x,0,pt.z);car.angle=pt.angle;car.group.rotation.y=pt.angle;
+        car.speed=0;car.dwell=0;car.dwellStop=null;setBusDoors(car,0);continue;
+      }
+      if(!car.driverDown){car.driverDown=true;car.occupied=false;car.dwell=0;car.dwellStop=null;car.stopRequest=false;
+        airBrakeSound(car.group.position);
+        if(player.bus===car)message('運転手が倒れた！バスは非常ブレーキで止まる。前の運転席で「運転する」と自分で運転できる',4);
+        else if(player.pos.distanceTo(car.group.position)<30)message('バスの運転手が倒れてバスが止まった。近づいて「バスに乗る（運転）」で運転できる',3.6);
+      }
+      car.speed=Math.max(0,car.speed-3.6*dt);
+      car.routeS=(car.routeS+car.speed*dt)%car.route.total;
+      const pt=routePoint(car.route,car.routeS);
+      car.group.position.set(pt.x+pt.fz*(car.kerbPull||0),0,pt.z-pt.fx*(car.kerbPull||0));
+      car.angle+=angleDiff(pt.angle,car.angle)*Math.min(1,dt*3.2);car.group.rotation.y=car.angle;
+      for(const w of car.wheels)w.rotation.x+=car.speed*dt/.44;
+      car.brakeLight=true;if(car.tailMat)car.tailMat.color.setHex(0xffffff);
+      const openTarget=car.speed<.3?1:0;
+      setBusDoors(car,clamp(car.doorOpen+(openTarget?dt*1.6:-dt*1.6),0,1));
+      car.bodyGroup.position.y=lerp(car.bodyGroup.position.y,car.speed<.3?-.075:0,dt*3);
       continue;
     }
     const route=car.route;
@@ -9235,7 +9302,7 @@ function rideTarget(){
   const bb=stealableBus();
   if(bb){const d=bb.dist;
     const handVehicle=cand.some(c=>(c.kind==='car'||c.kind==='bike')&&c.dist<4.6);
-    cand.push({kind:'busSteal',obj:bb.car,dist:d,score:d-facingDot(bb.car.group.position.x,bb.car.group.position.z)*2.2+(handVehicle?7:0),label:'バスを奪う'});}
+    cand.push({kind:'busSteal',obj:bb.car,dist:d,score:d-facingDot(bb.car.group.position.x,bb.car.group.position.z)*2.2+(handVehicle?7:0),label:busDriverDown(bb.car)?'バスに乗る（運転）':'バスを奪う'});}
   cand.sort((a,b)=>a.score-b.score);
   return cand[0]||null;
 }
@@ -9341,6 +9408,9 @@ function toggleCar(targetCar=null){
   const car=targetCar||nearestCar(6.4);
   if(!car){message('近くに乗れる車がない。バスはバス停で停車中に「バスを奪う」／「調べる」で乗車');return;}
   if(Math.abs(car.speed)>7){message(car.type==='bus'?'バスが走っている。バス停で止まったら「バスを奪う」':'速すぎて奪えない。止まっている車へ');return;}
+  if(car.routeBus&&busDriverDown(car)){ // v81 take the empty driver seat
+    if(car.busDriver)car.busDriver.group.position.set(-.38,.55,2.55);
+    car.driverDown=false;finishEnterCar(car);return;}
   if(car.occupied){startCarjack(car);return;}
   if(car.police&&!car.stolen){addCombo('パトカーを奪う！',1000);witnessCrime(car.group.position,{key:'carjack',stars:2,cap:5,sound:34,label:'パトカー強奪'});panicAround(car.group.position,36,'carjack');}
   finishEnterCar(car);
@@ -9554,7 +9624,7 @@ function toggleEnter(){
       if(Math.abs(car.speed)<1.2){alightBus();return;}
       message('走行中は降りられない。運転席に戻って止めて',2.2);return;
     }
-    if(car&&car.dwell>0){alightBus();return;}
+    if(car&&(car.dwell>0||(busDriverDown(car)&&Math.abs(car.speed)<1.2))){alightBus();return;} // v81 get off a stopped driverless bus
     if(car&&!car.stopRequest){
       car.stopRequest=true;
       const next=nextBusStop(car.route,car.routeS);
@@ -10234,6 +10304,7 @@ function interact(){
   if(parkRide){endParkRide(true);return;} // v69
   if(player.mode==='boat'){honk();return;}
   if(player.mode==='drive'&&player.car&&player.car.type==='bus'){
+    if(performance.now()/1000-(player.busMoveAt||0)<.6)return; // v81 no double-fire bounce
     enterBusCabin(player.car);return; // v78 driver -> cabin (doors open)
   }
   if(player.mode==='walk'&&player.insideShop<0&&!player.insideHome&&!player.station){
@@ -10285,6 +10356,7 @@ function interact(){
     const cabOffset=train.dir*36.5;
     const inCab=Math.abs(player.trainOffset-cabOffset)<5.5;
     if(inCab){
+      if(performance.now()/1000-(player.trainMoveAt||0)<.6)return; // v81 no double-fire bounce
       if(train.playerDrive&&player.trainCab){
         if(train.speed<.4){
           if(train.doorOpen<.5){
@@ -10299,7 +10371,7 @@ function interact(){
               :'駅以外でドアを開けた。「降りる」でここから降りられる。もう一度「調べる」で客席へ',3.2);beep(784,.14,'sine',.05);
           }else{ // v79 driver seat -> passenger cabin (bus rules)
             train.notch=0;player.trainCab=false;player.trainSeated=false;
-            player.trainOffset=train.dir*27.5;player.trainLateral=0;
+            player.trainOffset=train.dir*27.5;player.trainLateral=0;player.trainMoveAt=performance.now()/1000;
             message('客席へ移動した。運転席へは先頭車の前まで歩いて「調べる」',3.4);beep(784,.1,'sine',.045);
           }
         }else message(`マスコン運転中：力行/ブレーキ段数で速度調整。次は${train.nextStation.name}駅まで${Math.max(0,Math.round(trainStationDistance(train)))}m`,2.8);
@@ -10340,7 +10412,12 @@ function interact(){
     toggleTrainSeat();return;
   }
   if(player.mode==='bus'){
-    if(player.bus&&player.bus.stolen&&player.busLocalZ>2.45&&!player.busSeated){returnBusDriver(player.bus);return;}
+    if(performance.now()/1000-(player.busMoveAt||0)<.6)return; // v81
+    const bc=player.bus;
+    if(bc&&player.busLocalZ>2.45&&!player.busSeated){
+      if(bc.stolen||busDriverDown(bc)){returnBusDriver(bc);return;} // v81 運転する
+      message('運転手がいる。倒すか脅せば運転を奪える（殴る/撃つ。近くで撃っても脅せる）',3);beep(330,.1,'sine',.05);return;
+    }
     toggleBusSeat();return;
   }
   if(player.mode==='walk'&&player.station){
@@ -10508,7 +10585,12 @@ function interactLabel(){
     return player.trainSeated?'席を立つ':'席に座る';
   }
   if(player.mode==='walk'&&nearestStolenTrain(16))return '自分の電車に乗る';
-  if(player.mode==='bus')return (player.bus&&player.bus.stolen&&player.busLocalZ>2.45&&!player.busSeated)?'運転席に戻る':player.busSeated?'席を立つ':'席に座る';
+  if(player.mode==='bus'){
+    const bc=player.bus;
+    if(bc&&player.busLocalZ>2.45&&!player.busSeated)
+      return bc.stolen?'運転席に戻る':busDriverDown(bc)?(Math.abs(bc.speed)>1.2?'運転する（停車後）':'運転する'):'運転手（倒して奪う）';
+    return player.busSeated?'席を立つ':'席に座る';
+  }
   if(player.mode==='drive'&&player.car&&player.car.type==='bus')return Math.abs(player.car.speed)>1.2?'客席へ（停車中）':'客席へ移動';
   if(player.mode==='walk'&&player.station){
     const act=stationAction(player.station);
@@ -10695,7 +10777,7 @@ holdButton('btnFlyUp',()=>flyUp=true,()=>flyUp=false);
   const stopDriving=()=>{const t=player.train;if(!t||!t.playerDrive)return;
     t.emergencyStop=true;t.notch=-5;
     player.trainCab=false;player.trainSeated=false;
-    player.trainOffset=t.dir*27.5;player.trainLateral=0;
+    player.trainOffset=t.dir*27.5;player.trainLateral=0;player.trainMoveAt=performance.now()/1000;
     message(t.speed>.4?'運転をやめた。非常ブレーキで止まる。客席に戻った（運転席へは先頭車の前で「調べる」）'
       :'運転をやめた。客席に戻った（運転席へは先頭車の前で「調べる」）',3.6);
     showSubtitle('車掌「非常ブレーキで停車します。おつかまりください」',2.8);
@@ -13659,7 +13741,7 @@ function updateHUD(dt){
     $('btnEnter').classList.toggle('actionable',!!bt);}
   else if(player.mode==='walk'&&rideTarget()){const rt=rideTarget();$('btnEnter').textContent=rt.label;$('btnEnter').classList.add('actionable');}
   else if(player.mode==='walk'&&nearestStationEntrance()&&!stationExitGrace(nearestStationEntrance()))$('btnEnter').textContent='駅に入る'; // v72
-  else if(player.mode==='bus'&&player.bus){$('btnEnter').textContent=player.bus.dwell>0?'バスを降りる':player.bus.stopRequest?'降車ボタン済':'降車ボタン';$('btnEnter').classList.toggle('actionable',player.bus.dwell>0);}
+  else if(player.mode==='bus'&&player.bus){const canAlight=player.bus.dwell>0||player.bus.stolen||(busDriverDown(player.bus)&&Math.abs(player.bus.speed)<1.2);$('btnEnter').textContent=canAlight?'バスを降りる':player.bus.stopRequest?'降車ボタン済':'降車ボタン';$('btnEnter').classList.toggle('actionable',canAlight);}
   else if(player.mode==='walk'){$('btnEnter').textContent='乗る';$('btnEnter').classList.remove('actionable');}$('btnInteract').classList.toggle('actionable',interactText!=='調べる'&&(player.mode==='walk'||player.mode==='train'||player.mode==='bus'));
   $('money').textContent='¥'+player.money.toLocaleString('ja-JP');
   $('place').textContent=placeName();
