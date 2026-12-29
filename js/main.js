@@ -47,11 +47,11 @@ addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault();},{passive:false});
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x6f9fc4);
 scene.fog=new THREE.Fog(0xaebfca,210,640);
-const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.08,innerWidth<900?560:820);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.08,innerWidth<900?440:820); // v71 start at quality-2 far plane on phones
 scene.add(camera);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',stencil:false});
 renderer.setSize(innerWidth,innerHeight);
-const pixelRatioMax=Math.min(devicePixelRatio||1,innerWidth<900?1.4:1.5);let pixelRatioCap=innerWidth<900?1.18:pixelRatioMax;let qualityLevel=innerWidth<900?1:0; // v55: start sharp; shed shadows/far/culling before resolution
+const pixelRatioMax=Math.min(devicePixelRatio||1,innerWidth<900?1.4:1.5);let pixelRatioCap=innerWidth<900?1.0:pixelRatioMax;let qualityLevel=innerWidth<900?2:0; // v71: phones start light (pixelRatio 1.0, shadows off, far 440) and auto-recover upward when fps is smooth; resolution floor stays .8
 renderer.setPixelRatio(pixelRatioCap);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true; // refreshed every other frame in animateFrame
@@ -62,7 +62,7 @@ $('game').appendChild(renderer.domElement);
 
 const hemi=new THREE.HemisphereLight(0xe6edf0,0x776c5c,1.55); scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff2d5,3.2);
-sun.castShadow=true; sun.shadow.mapSize.set(innerWidth<900?512:1400,innerWidth<900?512:1400);
+sun.castShadow=innerWidth>=900; sun.shadow.mapSize.set(innerWidth<900?512:1400,innerWidth<900?512:1400); // v71: shadow pass returns automatically at quality<=1
 {const sr=innerWidth<900?44:58;sun.shadow.camera.left=-sr;sun.shadow.camera.right=sr;sun.shadow.camera.top=sr;sun.shadow.camera.bottom=-sr;}
 sun.shadow.camera.near=10;sun.shadow.camera.far=320;sun.shadow.bias=-0.00012;sun.shadow.normalBias=.03;sun.shadow.radius=2.2; // v69 softer shadow edge, less acne
 const fillLight=new THREE.DirectionalLight(0x8fb4d8,0);fillLight.position.set(-120,140,-80);scene.add(fillLight,fillLight.target); // v69 night/dusk fill
@@ -76,7 +76,7 @@ scene.add(sun,sun.target);
 function canvasTex(w,h,draw,rx=1,ry=1){
   const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
-  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); // oblique roads/buildings stay crisp
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy()); // v71 lighter texture filtering on phones // oblique roads/buildings stay crisp
   t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
 }
 function noise(ctx,w,h,n,alpha){for(let i=0;i<n;i++){ctx.fillStyle=`rgba(${srand(255)|0},${srand(255)|0},${srand(255)|0},${alpha})`;ctx.fillRect(srand(w),srand(h),srand(1,3),srand(1,3));}}
@@ -3880,7 +3880,7 @@ function updatePark(dt,now){
   const notes=[523,587,659,784,880,784,659,587];
   toneAt(PARK.gate,notes[PARK.bgmStep++%notes.length],.42,'triangle',.028,0,85);
   toneAt(PARK.gate,notes[(PARK.bgmStep+2)%notes.length]/2,.5,'sine',.02,0,85,.18);
-  if(Math.random()<.55)noiseAt(new THREE.Vector3(PARK.x,2,PARK.z),1.3,.038,1050,80,0,'bandpass'); // cheers
+  if(Math.random()<.55)noiseAt(new THREE.Vector3(PARK.x,2,PARK.z),1.3,.016,1050,65,0,'bandpass'); // v71 cheers, quiet
   if(Math.random()<.3)voiceAt(PARK.gate,{female:Math.random()<.5,dur:.9,vol:.04,maxDist:45});
 }
 
@@ -6388,7 +6388,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:70,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:71,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,
@@ -6523,7 +6523,7 @@ function initAudio(){
     // v55 mix bus: gentle glue compression + generated room + short city
     // reflection delay, so one-shot sounds sit in a space instead of
     // sounding like raw oscillators pasted on top of the game.
-    const master=audioCtx.createGain();master.gain.value=.9;
+    const master=audioCtx.createGain();master.gain.value=.72; // v71 calmer overall mix
     const hp=audioCtx.createBiquadFilter();hp.type='highpass';hp.frequency.value=26;hp.Q.value=.5;
     const comp=audioCtx.createDynamicsCompressor();comp.threshold.value=-16;comp.ratio.value=4;comp.knee.value=22;comp.attack.value=.003;comp.release.value=.18;
     master.connect(hp).connect(comp).connect(audioCtx.destination);audioCtx.__master=master;
@@ -6615,10 +6615,13 @@ function noiseBurst(dur=.14,vol=.22,freq=1400){
 // distance and direction relative to the camera; counts are capped so iPhone
 // does not pay for dozens of simultaneous nodes.
 let activeVoices=0,lastScreamAt=0,screamCountWindow=0;
+let outdoorVol=.55;try{const ov=parseFloat(localStorage.getItem('osakaOutdoorVol'));if(Number.isFinite(ov))outdoorVol=clamp(ov,0,1);}catch(e){} // v71 menu slider, modest default
 function audioSpatial(pos,maxDist=55){
   if(!pos)return{vol:1,pan:0,dist:0};
   const dx=pos.x-player.pos.x,dz=pos.z-player.pos.z,dist=Math.hypot(dx,dz);
-  const vol=clamp(1-dist/maxDist,0,1);const v=vol*vol;
+  const vol=clamp(1-dist/maxDist,0,1);let v=Math.pow(vol,2.6); // v71 steeper distance falloff: nearby is clear, far fades fast
+  const indoors=player.insideShop>=0||player.insideHome||player.mode==='train'||player.mode==='bus';
+  if(dist>7)v*=outdoorVol*(indoors?.38:1); // v71 outdoor sounds muffled indoors; close-up voices stay natural
   // camera right vector from yaw (forward = -sin,-cos in this world)
   const rx=Math.cos(player.yaw),rz=-Math.sin(player.yaw);
   const pan=dist>.1?clamp((dx*rx+dz*rz)/dist,-.85,.85):0;
@@ -6657,7 +6660,7 @@ function noiseAt(pos,dur=.14,vol=.16,freq=1200,maxDist=55,delay=0,type='lowpass'
 // Formant-ish murmur: pitch + two vowel resonances + syllable envelope.
 // Intelligibility comes from the subtitle; the sound is a nearby voice.
 function voiceAt(pos,opts={}){
-  if(!audioCtx||!started||activeVoices>=4)return 0;
+  if(!audioCtx||!started||activeVoices>=3)return 0; // v71 at most 3 simultaneous voices
   const sp=audioSpatial(pos,opts.maxDist||26);if(sp.vol<=.01)return 0;
   const female=!!opts.female,pitch=opts.pitch||(female?rand(195,245):rand(105,145));
   const dur=opts.dur||rand(1.1,1.9),vol=(opts.vol||.055)*sp.vol;
@@ -6832,9 +6835,12 @@ function gunSound(weapon){
   if(id==='rocket')gunNoiseLayer(t+.05,{type:'bandpass',f0:700,f1:240,q:.7,vol:.5,dur:.55});
   if(id==='flamethrower')gunNoiseLayer(t,{type:'bandpass',f0:520,f1:300,q:.6,vol:.42,dur:.24});
 }
-// A person hitting the ground: clothes rustle, torso thud, then a smaller
-// limb/head tap and surface scrape. Timed to the fall animation contact,
-// spatialised, harder/brighter on train/shop/bus floors than asphalt.
+// A person hitting the ground (v71 heavier): knees/hands catch first,
+// then the torso lands with a deep dull thud and ground resonance,
+// shoulder/head second thud, limbs settle with clothes scrape. Timed
+// to the fall animation contact (~370ms), spatialised, harder and
+// brighter on train/shop/bus floors than asphalt. Weight is in the
+// low end; overall level stays modest.
 function bodyFallSound(pos,cause='gun',delayMs=370){
   if(!audioCtx||!started||!pos)return;
   const at=pos.clone?pos.clone():new THREE.Vector3(pos.x,pos.y||0,pos.z);
@@ -6842,13 +6848,51 @@ function bodyFallSound(pos,cause='gun',delayMs=370){
   setTimeout(()=>{
     if(!audioCtx)return;
     const sp=audioSpatial(at,52);if(sp.vol<=.004)return;
-    const t=audioCtx.currentTime,v=sp.vol*(cause==='blast'||cause==='car'?1.15:1);
-    gunNoiseLayer(t-.07,{type:'bandpass',f0:1500,f1:800,q:.7,vol:.10*v,dur:.16,attack:.02,pan:sp.pan}); // clothes
-    gunNoiseLayer(t,{type:'lowpass',f0:hard?720:520,f1:90,q:.6,vol:.62*v,dur:.24,attack:.003,pan:sp.pan}); // torso
-    gunThump(t,hard?86:74,34,.55*v,.30,sp.pan);
-    gunNoiseLayer(t+.10,{type:'bandpass',f0:hard?2100:1300,f1:600,q:1.1,vol:.20*v,dur:.09,attack:.002,pan:sp.pan}); // limb/head tap
-    gunNoiseLayer(t+.16,{type:'bandpass',f0:hard?2600:1900,f1:900,q:.7,vol:.09*v,dur:.20,attack:.015,pan:sp.pan}); // scrape/settle
+    const t=audioCtx.currentTime,v=sp.vol*(cause==='blast'||cause==='car'?1.15:1),pan=sp.pan;
+    gunNoiseLayer(t-.10,{type:'bandpass',f0:1700,f1:850,q:.7,vol:.13*v,dur:.18,attack:.018,pan}); // clothes rushing
+    gunNoiseLayer(t-.045,{type:'lowpass',f0:hard?820:560,f1:140,q:.6,vol:.30*v,dur:.11,attack:.003,pan}); // knees/hands catch
+    gunThump(t-.04,hard?92:80,40,.34*v,.18,pan);
+    gunNoiseLayer(t,{type:'lowpass',f0:hard?760:500,f1:72,q:.55,vol:.82*v,dur:.30,attack:.0025,pan}); // torso lands
+    gunThump(t,hard?78:66,29,.88*v,.44,pan); // deep body weight
+    gunThump(t+.012,hard?54:46,26,.5*v,.5,pan); // ground resonance tail
+    gunNoiseLayer(t+.02,{type:'bandpass',f0:1150,f1:520,q:.8,vol:.16*v,dur:.12,attack:.004,pan}); // flesh/clothing slap
+    gunNoiseLayer(t+.13,{type:'lowpass',f0:hard?680:460,f1:95,q:.6,vol:.42*v,dur:.18,attack:.003,pan}); // shoulder/head second thud
+    gunThump(t+.13,hard?84:72,36,.4*v,.26,pan);
+    gunNoiseLayer(t+.15,{type:'bandpass',f0:hard?2300:1500,f1:650,q:1.1,vol:.13*v,dur:.08,attack:.002,pan}); // limb tap
+    gunNoiseLayer(t+.24,{type:'bandpass',f0:hard?2700:1900,f1:850,q:.7,vol:.10*v,dur:.26,attack:.02,pan}); // settle scrape
+    gunNoiseLayer(t+.34,{type:'bandpass',f0:1500,f1:800,q:.7,vol:.05*v,dur:.18,attack:.03,pan}); // clothes settle
   },delayMs);
+}
+// v71 heavy melee impact: fist/bat/blade/wall each sound different.
+// A punch is a deep body thump + flesh slap + clothes rustle, not a
+// soft pink-noise puff with a square beep (the old gutless sound).
+// Overall level stays modest; weight comes from the low end.
+function punchHitSound(pos,cause='punch',killed=false){
+  if(!audioCtx||!started)return;
+  const kind=cause==='blade'?'blade':cause==='wall'?'wall':(typeof currentWeapon==='function'&&currentWeapon().id==='bat')?'bat':'fist';
+  const sp=pos?audioSpatial(pos,42):{vol:1,pan:0};if(sp.vol<=.004)return;
+  const t=audioCtx.currentTime,v=sp.vol*(killed?1.18:1),pan=sp.pan;
+  if(kind==='fist'){
+    gunThump(t,118,42,.62*v,.30,pan); // chest/body weight
+    gunNoiseLayer(t,{type:'lowpass',f0:460,f1:85,q:.6,vol:.58*v,dur:.17,attack:.002,pan}); // flesh body
+    gunNoiseLayer(t,{type:'bandpass',f0:1350,f1:700,q:.8,vol:.20*v,dur:.055,attack:.001,pan}); // knuckle slap
+    gunNoiseLayer(t+.015,{type:'bandpass',f0:2400,f1:1200,q:.7,vol:.07*v,dur:.10,attack:.008,pan}); // clothes
+    if(killed)gunThump(t+.02,84,34,.5*v,.38,pan); // dropping weight, bodyFallSound lands ~370ms later
+  }else if(kind==='bat'){
+    gunThump(t,96,38,.66*v,.34,pan);
+    gunNoiseLayer(t,{type:'bandpass',f0:820,f1:300,q:1.6,vol:.42*v,dur:.13,attack:.0015,pan}); // wood knock
+    gunNoiseLayer(t,{type:'lowpass',f0:380,f1:80,q:.6,vol:.5*v,dur:.19,attack:.002,pan});
+    gunNoiseLayer(t+.01,{type:'bandpass',f0:2600,f1:1400,q:2.2,vol:.08*v,dur:.07,attack:.001,pan}); // bat ring
+    if(killed)gunThump(t+.02,76,32,.52*v,.4,pan);
+  }else if(kind==='blade'){
+    gunNoiseLayer(t-.03,{type:'highpass',f0:2600,f1:5200,q:.6,vol:.13*v,dur:.11,attack:.012,pan}); // slice
+    gunNoiseLayer(t,{type:'lowpass',f0:520,f1:110,q:.6,vol:.34*v,dur:.15,attack:.003,pan}); // wet thud
+    gunThump(t,102,46,.34*v,.24,pan);
+  }else{ // wall / structure: dull knock, no flesh
+    gunThump(t,92,44,.4*v,.22,pan);
+    gunNoiseLayer(t,{type:'bandpass',f0:640,f1:260,q:1.1,vol:.3*v,dur:.11,attack:.002,pan});
+    gunNoiseLayer(t,{type:'bandpass',f0:2100,f1:1100,q:.8,vol:.07*v,dur:.06,attack:.001,pan});
+  }
 }
 function shoutAt(pos,text,female=false){
   showSubtitle((female?'女性':'男性')+'「'+text+'」',1.5);
@@ -6884,6 +6928,7 @@ const TALK_LINES={
          ['いい匂いしてるね','お腹すいてきた']]],
  home:[[['テレビ','明日の天気は、晴れのち曇りの予報です'],['テレビ','川沿いの遊歩道では、夕方の散歩を楽しむ人の姿が見られました'],
         ['ラジオ','この時間の交通情報です。都心環状線は順調に流れています']]],
+ park:[['あのジェットコースター、すごい回転やね','次はあれ乗ろ'],['地球儀の前で写真撮ろ','パレードももうすぐやで'],['ポップコーンの匂いする','お土産も見てこか']],
  landmark:{
   twin:[['空中庭園、風気持ちいいね','双子の塔の間やからね'],['エレベーター速かった','耳、少しキーンとした']],
   castle:[['鎧、思ったより大きいね','最上階からの眺めもええよ'],['堀の桜、春はきれいやろうね','また来たいね']],
@@ -6894,7 +6939,7 @@ const TALK_LINES={
   aquarium:[['ジンベエザメでっかい','クラゲもきれいやね'],['ペンギンこっち見てる','餌やりの時間、もうすぐや']],
   ferris:[['一番上、湾が一望やね','夜景もきれいやろうね'],['ゴンドラ少し揺れる','大丈夫、ゆっくりやから']]}
 };
-let talkCd=5,talkQueue=[],talkTimer=0,talkSpeaker=null;
+let talkCd=2.5,talkQueue=[],talkTimer=0,talkSpeaker=null; // v71 first conversation comes sooner when near people
 function queueTalk(lines,speakers,labels){
   talkQueue=lines.map((text,i)=>({text,speaker:speakers[i%speakers.length],label:labels[i%labels.length]}));
   talkTimer=0;
@@ -6912,9 +6957,9 @@ function updateConversations(dt){
       const dur=clamp(.75+line.text.length*.13,1.15,2.6);
       if(line.speaker){line.speaker.talkT=dur;if(line.speaker.rig)line.speaker.rig.talkT=dur;}
       showSubtitle(line.label+'「'+line.text+'」',dur+.25);
-      voiceAt(pos,{female,dur:dur*.82,vol:.052,question:/[？?]/.test(line.text),maxDist:24});
+      voiceAt(pos,{female,dur:dur*.82,vol:.062,question:/[？?]/.test(line.text),maxDist:19}); // v71 clear up close, fades by ~19m
       talkTimer=dur+.18;
-      if(!talkQueue.length)talkCd=rand(7,14);
+      if(!talkQueue.length)talkCd=rand(4,8); // v71 conversations recur a bit sooner
     }
     return;
   }
@@ -6944,8 +6989,13 @@ function updateConversations(dt){
     talkCd=6;return;
   }
   if(player.insideHome){const pair=choice(TALK_LINES.home);queueTalk([pair[1]], [null],[pair[0]]);return;}
+  if(PARK.staff.length&&Math.hypot(player.pos.x-PARK.x,player.pos.z-PARK.z)<48){
+    const nearPark=PARK.staff.filter(pp=>pp.rig&&pp.rig.group&&pp.rig.group.position.distanceToSquared(player.pos)<144&&!(pp.victim&&pp.victim.dead));
+    if(nearPark.length>=2){queueTalk(choice(TALK_LINES.park),nearPark.slice(0,2).map(pp=>({group:pp.rig.group,rig:pp.rig})),['客','客']);return;}
+    if(nearPark.length===1){queueTalk(choice(TALK_LINES.park),[nearPark[0],nearPark[0]].map(pp=>({group:pp.rig.group,rig:pp.rig})),['客','客']);return;}
+  }
   // street: nearest calm pair, or a phone call
-  const near=peds.filter(p=>!p.dead&&p.panic<=0&&p.flee<=0&&p.group.position.distanceToSquared(player.pos)<121)
+  const near=peds.filter(p=>!p.dead&&p.panic<=0&&p.flee<=0&&p.group.position.distanceToSquared(player.pos)<169) // v71 within 13m
     .sort((a,b)=>a.group.position.distanceToSquared(player.pos)-b.group.position.distanceToSquared(player.pos));
   if(near.length&&near[0].phone&&Math.random()<.35){
     queueTalk(choice(TALK_LINES.phone),[near[0]],['電話中']);return;
@@ -6958,7 +7008,7 @@ function updateConversations(dt){
       return;
     }
   }
-  talkCd=rand(2.5,5);
+  talkCd=rand(1.2,3); // v71 retry sooner while walking among people
 }
 // ---- ambient scheduler: BGM, register, birds, passing cars, footsteps ----
 let ambSchedT=0,bgmStep=0,registerCd=6,birdCd=3,stepNpcCd=0;
@@ -6979,16 +7029,16 @@ function updateAmbientSounds(dt,day){
       noiseAt(player.pos,.05,.004,6500,30,0,'bandpass'); // brushed hat
     }
     // distant city details: crossing chime / construction / siren far away
-    if(!indoors&&player.mode!=='train'&&Math.random()<.10){
+    if(!indoors&&player.mode!=='train'&&Math.random()<.045){ // v71 distant details rarer
       const a=rand(Math.PI*2),pos=new THREE.Vector3(player.pos.x+Math.cos(a)*rand(35,70),0,player.pos.z+Math.sin(a)*rand(35,70));
       const kind=Math.random();
-      if(kind<.4){toneAt(pos,880,.16,'sine',.03,0,95);toneAt(pos,880,.16,'sine',.03,0,95,.24);}
-      else if(kind<.7)noiseAt(pos,.09,.05,900,95);
-      else{toneAt(pos,720,.5,'sine',.018,260,110);toneAt(pos,980,.5,'sine',.016,-260,110,.5);}
+      if(kind<.4){toneAt(pos,880,.16,'sine',.014,0,80);toneAt(pos,880,.16,'sine',.014,0,80,.24);}
+      else if(kind<.7)noiseAt(pos,.09,.02,900,80); // v71 construction clank, quiet
+      else{toneAt(pos,720,.5,'sine',.008,260,90);toneAt(pos,980,.5,'sine',.007,-260,90,.5);}
     }
     // water lapping near bay / rivers / canal
     const nearWater=player.pos.x<GEO.bayX+55||Math.abs(player.pos.z-GEO.yodo.center)<70||Math.abs(player.pos.z-GEO.yamato.center)<70||Math.abs(player.pos.x-GEO.canal.center)<60;
-    if(nearWater&&!indoors)noiseAt(player.pos,1.1,.020,520,40,0,'bandpass');
+    if(nearWater&&!indoors)noiseAt(player.pos,1.1,.010,520,40,0,'bandpass'); // v71
   }
   if(player.insideShop>=0&&registerCd<=0){
     registerCd=rand(5,11);
@@ -7002,7 +7052,7 @@ function updateAmbientSounds(dt,day){
     if(day>.35&&worldState.rainAmount<.3&&!indoors&&player.mode!=='train'){
       const a=rand(Math.PI*2),pos=new THREE.Vector3(player.pos.x+Math.cos(a)*rand(10,30),6,player.pos.z+Math.sin(a)*rand(10,30));
       const f=rand(2400,3600),n=2+(Math.random()*3|0);
-      for(let i=0;i<n;i++)toneAt(pos,f*rand(.92,1.1),.09,'sine',.020,-f*.28,55,i*.16);
+      for(let i=0;i<n;i++)toneAt(pos,f*rand(.92,1.1),.09,'sine',.011,-f*.28,45,i*.16); // v71
     }else if(day<.25&&worldState.rainAmount<.2&&!indoors){
       // evening insects, very quiet
       for(let i=0;i<4;i++)toneAt(player.pos,rand(4200,4800),.06,'sine',.006,0,30,i*.11);
@@ -7013,7 +7063,7 @@ function updateAmbientSounds(dt,day){
     stepNpcCd=.5;
     let best=null,bd=64;
     for(const p of peds){if(p.dead||p.currentSpeed<.4)continue;const d=p.group.position.distanceToSquared(player.pos);if(d<bd){bd=d;best=p;}}
-    if(best){noiseAt(best.group.position,.05,.028,700,14);noiseAt(best.group.position,.04,.018,1500,14,.28,'bandpass');}
+    if(best){noiseAt(best.group.position,.05,.02,700,12);noiseAt(best.group.position,.04,.012,1500,12,.28,'bandpass');} // v71
   }
 }
 
@@ -7522,7 +7572,7 @@ function hitPed(ped,amount,cause='gun',fromPos=player.pos){
     ped.kbX=(ped.kbX||0)+away.x*kb;ped.kbZ=(ped.kbZ||0)+away.z*kb;
     ped.fleeAngle=Math.atan2(away.x,away.z)+rand(-.4,.4);ped.angle=ped.fleeAngle;ped.flee=3.6;}
   puff(ped.group.position.clone().add(new THREE.Vector3(0,1.15,0)),0x9e2a2a,cause==='punch'?5:16,2.6);if(cause==='punch'||cause==='blade')gaspAt(ped.group.position,!!ped.rig.female);else screamAt(ped.group.position,!!ped.rig.female,1);
-  noiseBurst(.12,.2,cause==='punch'?520:900);
+  if(cause==='punch'||cause==='blade')punchHitSound(ped.group.position,cause,ped.hp<=0);else noiseBurst(.12,.2,900); // v71
   if(ped.hp<=0){killPed(ped,cause);showHitmarker(true);addCombo(cause==='punch'?'殴り倒した！':cause==='blade'?'切り倒した！':cause==='fire'?'燃やした！':'倒した！',700);return true;}
   showHitmarker(false);addCombo(cause==='punch'?'パンチ命中！':cause==='blade'?'斬撃命中！':cause==='fire'?'炎が命中！':'命中！',120);
   witnessCrime(ped.group.position,{key:'violence',stars:1,cap:5,sound:cause==='gun'?62:cause==='fire'?52:cause==='blast'?88:20,
@@ -7539,7 +7589,7 @@ function hitVictim(v,amount,cause='gun',fromPos=player.pos){
   v.rig.hitReactSide=Math.random()<.5?-1:1;
   const wp=victimWorldPos(v);
   puff(wp.clone().add(new THREE.Vector3(0,1.15,0)),0x9e2a2a,cause==='punch'?5:14,2.4);if(cause==='punch'||cause==='blade')gaspAt(wp,!!v.rig.female);else screamAt(wp,!!v.rig.female,1);
-  noiseBurst(.12,.2,cause==='punch'?520:900);
+  if(cause==='punch'||cause==='blade')punchHitSound(wp,cause,v.hp<=0);else noiseBurst(.12,.2,900); // v71
   if(v.hp<=0){
     v.dead=true;v.deadT=rand(40,55);v.gone=false;v.fall=0;player.money+=Math.floor(rand(300,1400));
     bodyFallSound(wp,cause,v.seated?300:370);
@@ -8418,7 +8468,7 @@ function meleeAttack(weapon){
   player.punchDur=weapon.id==='bat'?.62:weapon.id==='knife'?.42:.46;
   const impactMs=(weapon.id==='bat'?.30:weapon.id==='knife'?.20:.22)*1000;
   // Whoosh as the strike launches, after the windup.
-  setTimeout(()=>{if(started&&!player.dead){noiseBurst(.09,.09,weapon.sound[1]);beep(weapon.sound[0],.07,'square',.03,-50);}},impactMs*.55);
+  setTimeout(()=>{if(started&&!player.dead)noiseAt(player.pos,.13,weapon.id==='bat'?.05:.035,weapon.id==='knife'?2600:1500,10,0,'bandpass');},impactMs*.55); // v71 whoosh = air only, no beep; hit sound lands at impact
   const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
   const cause=weapon.type==='blade'?'blade':'punch';
   let best=null,bd=weapon.range+.45,bestPos=null;
@@ -8489,7 +8539,7 @@ function meleeAttack(weapon){
       spawnImpact(hit,weapon,.82);
       if(u.kind==='train')damageTrain(u.train,weapon.damage,hit.point);
       if(u.kind==='glass'||u.kind==='carGlass')crimeWanted('property',1,2,9,hit.point,{sound:30,label:'ガラスを割るところ'});
-      noiseBurst(.09,.14,760);shake=Math.min(1,shake+.08);
+      punchHitSound(hit.point,'wall');shake=Math.min(1,shake+.08); // v71 dull wall knock
     },impactMs);
   }
 }
@@ -8694,7 +8744,7 @@ function hitOfficer(officer,amount,cause='gun',fromPos=player.pos){
     const kb=cause==='blast'?4.8:cause==='punch'?2.5:cause==='blade'?2.0:1.3;
     officer.kbX=(officer.kbX||0)+away.x*kb;officer.kbZ=(officer.kbZ||0)+away.z*kb;}
   puff(officer.group.position.clone().add(new THREE.Vector3(0,1.18,0)),0x9e2a2a,cause==='punch'?5:12,2.0);
-  noiseBurst(.12,.2,cause==='punch'?520:900);
+  if(cause==='punch'||cause==='blade')punchHitSound(officer.group.position,cause,officer.hp<=0);else noiseBurst(.12,.2,900); // v71
   player.resistCd=performance.now()/1000+6;player.busted=Math.max(0,player.busted-.5);
   if(officer.hp<=0){
     officer.dead=true;officer.fall=0;officer.removeT=rand(34,46);
@@ -8855,7 +8905,7 @@ function interact(){
       parkRide={point:parkPt,t:0,u0:PARK.coasterU||0,a0:parkPt.kind==='wheel'?(PARK.parkWheel?PARK.parkWheel.rotation.z:0):parkPt.kind==='carousel'?(PARK.carousel?PARK.carousel.rotation.y:0):performance.now()/1000*(Math.PI*2/18)};
       player.vel.set(0,0,0);message(parkPt.msg+'（「調べる」で途中で降りれる）',3.2);
       beep(660,.1,'sine',.06);setTimeout(()=>beep(990,.14,'sine',.055),130);
-      noiseAt(parkPt.pos,1.1,.05,1100,50,0,'bandpass'); // cheers
+      noiseAt(parkPt.pos,1.1,.022,1100,45,0,'bandpass'); // v71 cheers, quiet
       return;
     }
     const rt=rideTarget();
@@ -9180,6 +9230,8 @@ tapButton('btnArea',()=>{toggleAreaPanel();if(!$('areaPanel').classList.contains
 }
 tapButton('btnCallCar',()=>callOwnCar());
 tapButton('menuClose',()=>toggleMenuPanel(false));
+{const ov=$('outdoorVol');if(ov){ov.value=Math.round(outdoorVol*100);const lab=$('outdoorVolVal');if(lab)lab.textContent=ov.value+'%';
+  ov.addEventListener('input',()=>{outdoorVol=clamp(ov.value/100,0,1);if(lab)lab.textContent=ov.value+'%';try{localStorage.setItem('osakaOutdoorVol',String(outdoorVol));}catch(e){}});}} // v71 outdoor volume slider
 $('menuPanel')?.addEventListener('pointerdown',e=>{if(e.target===$('menuPanel'))toggleMenuPanel(false);});$('menuPanel')?.addEventListener('touchstart',e=>{if(e.target===$('menuPanel')){e.preventDefault();toggleMenuPanel(false);}},{passive:false});
 tapButton('menuHomeReset',()=>{toggleMenuPanel(false);resetToHome();});
 tapButton('minimap',()=>{if(started)toggleMapPanel(true);});
@@ -10048,7 +10100,7 @@ let targetSpeed=(car.cruise||(car.cruise=(car.perf?.cruise||11)*rand(.88,1.08)))
          if(follow<.7&&leaderGap>5.2)follow=.7; // creep: queues never fully deadlock
          targetSpeed=Math.min(targetSpeed,follow);
          car.queued=targetSpeed<1.2;
-         if(car.queued&&car.group.position.distanceTo(player.pos)<46&&Math.random()<dt*.05)hornSound(car.group.position,.06,.26); // impatient horn
+         if(car.queued&&car.group.position.distanceTo(player.pos)<46&&Math.random()<dt*.018)hornSound(car.group.position,.028,.24); // v71 impatient horn, quiet
        }else car.queued=false;}
     }
     const phase=signalPhase();
@@ -10060,7 +10112,7 @@ let targetSpeed=(car.cruise||(car.cruise=(car.perf?.cruise||11)*rand(.88,1.08)))
     }
     const prevSpeed=car.speed;const maxDelta=(targetSpeed<car.speed?clamp((car.perf?.brake||20)*.22,2.4,5.6):clamp((car.perf?.accel||11)*.16,.9,2.6))*dt;car.speed=clamp(car.speed+clamp(targetSpeed-car.speed,-maxDelta,maxDelta),0,car.perf?.top||14);
     if(car.tailMat)car.tailMat.color.setHex(targetSpeed<prevSpeed-1.5||(targetSpeed===0&&car.speed<.4)?0xff2630:0x8f1218);
-    if(targetSpeed===0&&prevSpeed>3&&car.group.position.distanceTo(player.pos)<42&&Math.random()<dt*.25)hornSound(car.group.position,.075,.30);
+    if(targetSpeed===0&&prevSpeed>3&&car.group.position.distanceTo(player.pos)<42&&Math.random()<dt*.09)hornSound(car.group.position,.034,.28); // v71
     car.moveAngle=angleLerp(car.moveAngle,car.angle,1-Math.exp(-2.6*dt));
     car.group.position.x+=Math.sin(car.moveAngle)*car.speed*dt;
     car.group.position.z+=Math.cos(car.moveAngle)*car.speed*dt;
@@ -10422,9 +10474,9 @@ function updatePeds(dt){
     const distSq=g.position.distanceToSquared(player.pos);
     const lod=distSq<2025?2:distSq<8100?1:0; // detail <45m, medium <90m, silhouette beyond
     if(!ped.active){g.visible=false;continue;} // v65: off-duty at this hour (parked off-map)
-    g.visible=distSq<28900||ped.dead; // v68: hidden beyond ~170m (fog covers the pop)
+    g.visible=distSq<[28900,19600,13225,8100][qualityLevel]||ped.dead; // v71: visible 170/140/115/90m by quality (fog covers the pop)
     if(lod!==ped.detail){ped.detail=lod;ped.rig.setDetail(lod===2,lod>=1);}
-    const wantShadow=distSq<4900; // real cast shadows within ~70m; contact blob beyond
+    const wantShadow=distSq<2025; // v71 real cast shadows within ~45m; contact blob beyond
     if(wantShadow!==ped.shadowCast){ped.shadowCast=wantShadow;ped.rig.setCastShadow(wantShadow);}
     if(ped.dead){
       if(ped.umbrella)ped.umbrella.visible=false;
@@ -10522,7 +10574,7 @@ function updatePeds(dt){
     ped.rig.crouchAmt=lerp(ped.rig.crouchAmt,ped.crouch>0?1:0,1-Math.exp(-8*dt));
     const handsUp=ped.panic>0&&ped.crouch>0?1:0;
     // Pose throttling: near people every frame, mid every 3rd, far every 6th.
-    const poseEvery=distSq<2025?1:distSq<8100?3:6;
+    const poseEvery=distSq<625?1:distSq<3600?3:6; // v71 pose throttling starts closer
     if((pedFrame+pedIndex)%poseEvery===0)poseHuman(ped.rig,{
       phase:ped.phase,speed:clamp(speed/4.85,0,1.10),actualSpeed:speed,moving:clamp(speed/1.25,0,1),run:pedRun,dt,
       crouch:ped.rig.crouchAmt,handsUp,lean:ped.lean||0,accel:ped.accelLean||0,fatigue:ped.flee>0?.35:ped.panic>0?.18:0,lookYaw:(ped.waiting||ped.pause>0)?Math.sin(nowSec*1.7+ped.phase)*.55:(ped.panic>0||(player.mode==='walk'&&distSq<72))?clamp(((Math.atan2(player.pos.x-g.position.x,player.pos.z-g.position.z)-ped.moveAngle+Math.PI*3)%(Math.PI*2))-Math.PI,-.65,.65):0,
@@ -10596,7 +10648,7 @@ function updateCarCollisions(dt){
   // burning / smoke / explosion handled by updateVehicleDamage + damageCar
 }
 
-let hornCd=8;
+let hornCd=8,audioBedT=0; // v71 audio bed sampling throttle
 // Animals are not invincible: cats, dogs, pigeons and gulls share one
 // hit/flee/fall/respawn system with invisible raycast proxies.
 // Declared before the birds block below, which registers gulls at load:
@@ -11464,29 +11516,32 @@ function updateEnvironment(dt,now){
     }
     rainGeo.attributes.position.needsUpdate=true;
   }
-  if(ambienceGain)ambienceGain.gain.value=started?.006+day*.006+worldState.rainAmount*.002:0;
+  if(ambienceGain)ambienceGain.gain.value=started?(.003+day*.003+worldState.rainAmount*.001)*outdoorVol*((player.insideShop>=0||player.insideHome)?.35:1):0; // v71
   { // crowd / shop / traffic / water / insect beds, sampled cheaply
     const inShop=player.insideShop>=0,inHome=player.insideHome,inTrain=player.mode==='train';
+    audioBedT-=dt;
+    if(audioBedT<=0){audioBedT=.25; // v71 sample crowd/traffic beds 4x/s (was every frame over 280 peds + 104 cars)
     let nearPeds=0,trafficLevel=0;
     if(started&&!inShop&&!inHome){for(const p of peds){if(p.dead)continue;const d2=p.group.position.distanceToSquared(player.pos);if(d2<1600)nearPeds+=1-Math.sqrt(d2)/40;}}
     if(started&&!inHome){for(const c of cars){if(c===player.car||c.dead)continue;const d=c.group.position.distanceTo(player.pos);if(d<55)trafficLevel=Math.max(trafficLevel,(1-d/55)*clamp(Math.abs(c.speed||0)/16,0,1));}}
-    const smooth=(g,v)=>{if(g)g.gain.value=lerp(g.gain.value,v,Math.min(1,dt*2.5));};
-    smooth(crowdGain,started&&!inHome?clamp(nearPeds*.006,0,.030)*(inShop?.55:inTrain?.4:1):0);
-    smooth(shopGain,inShop?.020:inHome?.004:0);
-    smooth(trafficGain,started&&!inShop&&!inHome?trafficLevel*.045*(player.mode==='drive'?.55:1):0);
+    const smooth=(g,v)=>{if(g)g.gain.value=lerp(g.gain.value,v,.55);};
+    const ov=outdoorVol; // v71 outdoor beds roughly halved and slider-controlled
+    smooth(crowdGain,started&&!inHome?clamp(nearPeds*.003,0,.014)*ov*(inShop?.5:inTrain?.35:1):0);
+    smooth(shopGain,inShop?.016:inHome?.003:0);
+    smooth(trafficGain,started&&!inShop&&!inHome?trafficLevel*.020*ov*(player.mode==='drive'?.5:1):0);
     const nearWater=player.pos.x<GEO.bayX+55||Math.abs(player.pos.z-GEO.yodo.center)<70||Math.abs(player.pos.z-GEO.yamato.center)<70;
-    smooth(waterGain,started&&nearWater&&!inShop&&!inHome?.012:0);
-    smooth(insectGain,started&&day<.28&&worldState.rainAmount<.2&&!inShop&&!inHome?.006:0);
+    smooth(waterGain,started&&nearWater&&!inShop&&!inHome?.006*ov:0);
+    smooth(insectGain,started&&day<.28&&worldState.rainAmount<.2&&!inShop&&!inHome?.003*ov:0);}
     safe('talk',()=>updateConversations(dt));safe('ambSnd',()=>updateAmbientSounds(dt,day));
   }
-  const indoors=player.insideShop>=0||player.station||player.mode==='train'||player.insideHome;if(rainGain)rainGain.gain.value=worldState.rainAmount*(indoors?.006:.026);if(rainGain2)rainGain2.gain.value=worldState.rainAmount*(indoors?.0015:.009);if(engineNoiseFilter&&engineOsc)engineNoiseFilter.frequency.value=clamp(engineOsc.frequency.value*7.5,520,3200);
-  if(windGain){const spd=player.mode==='drive'&&player.car?Math.abs(player.car.speed):player.mode==='train'&&player.train?player.train.speed*.55:player.vel.length();windGain.gain.value=started?clamp((spd-4.2)/38,0,1)*.016:0;}
+  const indoors=player.insideShop>=0||player.station||player.mode==='train'||player.insideHome;if(rainGain)rainGain.gain.value=worldState.rainAmount*(indoors?.004:.014*outdoorVol+.004);if(rainGain2)rainGain2.gain.value=worldState.rainAmount*(indoors?.001:.005*outdoorVol+.001); /* v71 */ if(engineNoiseFilter&&engineOsc)engineNoiseFilter.frequency.value=clamp(engineOsc.frequency.value*7.5,520,3200);
+  if(windGain){const spd=player.mode==='drive'&&player.car?Math.abs(player.car.speed):player.mode==='train'&&player.train?player.train.speed*.55:player.vel.length();windGain.gain.value=started?clamp((spd-4.2)/38,0,1)*.008*outdoorVol:0; /* v71 */ }
   if(trainGain){
     let trainLevel=0;
-    if(player.mode==='train'&&player.train)trainLevel=.018+clamp(player.train.speed/25,0,1)*.075;
+    if(player.mode==='train'&&player.train)trainLevel=.012+clamp(player.train.speed/25,0,1)*.05; // v71
     else{
       let nearestTrain=999;for(const t of trains)for(const c of t.cars)nearestTrain=Math.min(nearestTrain,c.group.position.distanceTo(player.pos));
-      if(nearestTrain<85)trainLevel=(1-nearestTrain/85)*.045;
+      if(nearestTrain<85)trainLevel=(1-nearestTrain/85)*.022*outdoorVol; // v71 passing trains quieter outdoors
     }
     trainGain.gain.value=lerp(trainGain.gain.value,trainLevel,dt*4);
     trainClackCd-=dt;
@@ -11495,7 +11550,7 @@ function updateEnvironment(dt,now){
   }
   hornCd-=dt;
   if(started&&worldState.weather==='rain'&&Math.random()<dt*.018){noiseBurst(1.4,.16,180);shake=Math.min(1,shake+.12);}
-  if(started&&hornCd<=0){hornCd=rand(7,18);{const hc=cars.find(c=>!c.police&&c.group.position.distanceTo(player.pos)<55);if(hc)hornSound(hc.group.position,.07,.34);}}
+  if(started&&hornCd<=0){hornCd=rand(16,34);{const hc=cars.find(c=>!c.police&&c.group.position.distanceTo(player.pos)<45);if(hc)hornSound(hc.group.position,.032,.3);} /* v71 ambient horns rare + quiet */ }
 }
 function updateHomeDoors(dt){
   if(!home.doors)return;
@@ -12031,7 +12086,7 @@ function animateFrame(){
     else poseHuman(shops[player.insideShop].clerkRig,{phase:0,speed:0,moving:0,idle:now,aim:.07,talk:(talkSpeaker&&talkSpeaker.rig===shops[player.insideShop].clerkRig&&(talkSpeaker.talkT||0)>0)?1:0,crouch:cv&&cv.crouch>0?.72:0,handsUp:cv&&cv.panic>0?1:0,stumble:cv&&cv.stumble>0?clamp(cv.stumble,0,1):0});}
   qualityTimer+=dt;qualityFrames++;
   if(started&&Math.random()<dt*.2)safe('save',saveProgress);
-  if(qualityTimer>.35){
+  if(qualityTimer>.3){
     const fps=qualityFrames/qualityTimer;qualityTimer=0;qualityFrames=0;
     const applyQuality=()=>{renderer.setPixelRatio(pixelRatioCap);
       camera.far=[720,520,440,360][qualityLevel];camera.updateProjectionMatrix();
@@ -12041,21 +12096,21 @@ function animateFrame(){
     // v55: blur was the old logic dropping pixel ratio to .45 and never
     // restoring it at qualityLevel 1. Now shadows/far/culling go first,
     // resolution only as a last resort (floor .8), and it recovers.
-    if(fps<50){
-      if(qualityLevel<3)qualityLevel=Math.min(3,qualityLevel+(fps<30?2:1));
+    if(fps<52){ // v71: shed load earlier, before stutter builds up
+      if(qualityLevel<3)qualityLevel=Math.min(3,qualityLevel+(fps<34?2:1));
       else pixelRatioCap=Math.max(.8,pixelRatioCap-.1);
       stableFrames=0;applyQuality();}
-    else if(fps<54&&qualityLevel<2){qualityLevel++;stableFrames=0;applyQuality();}
-    else if(fps>53){stableFrames++;
-      if(stableFrames>=9){stableFrames=0;
-        if(pixelRatioCap<Math.min(pixelRatioMax,1.18))pixelRatioCap=Math.min(pixelRatioMax,1.18,pixelRatioCap+.09);
-        else if(qualityLevel>(innerWidth<900?1:0))qualityLevel--;
+    else if(fps>57){stableFrames++;
+      if(stableFrames>=10){stableFrames=0; // ~3s of smooth fps: step back up, shadows/far first, then sharpness
+        if(qualityLevel>(innerWidth<900?1:0))qualityLevel--;
+        else if(pixelRatioCap<Math.min(pixelRatioMax,1.18))pixelRatioCap=Math.min(pixelRatioMax,1.18,pixelRatioCap+.09);
+        else if(qualityLevel>0)qualityLevel--;
         else if(pixelRatioCap<pixelRatioMax)pixelRatioCap=Math.min(pixelRatioMax,pixelRatioCap+.06);
         applyQuality();}}
     else stableFrames=0;
   }
   cullTimer-=dt;
-  if(cullTimer<=0){cullTimer=.4;const cullScale=[1,.55,.38,.26][qualityLevel];
+  if(cullTimer<=0){cullTimer=.5;const cullScale=[1,.5,.32,.2][qualityLevel]; // v71
     for(const ped of peds)ped.group.visible=ped.active!==false&&ped.group.position.distanceToSquared(player.pos)<25600*cullScale; // visible <160m, less when quality drops
     for(const cat of cats)cat.g.visible=cat.g.position.distanceToSquared(player.pos)<25600*cullScale;
     for(const pg of pigeons)pg.g.visible=pg.g.position.distanceToSquared(player.pos)<25600||pg.state==='fly';
@@ -12066,7 +12121,7 @@ function animateFrame(){
     for(const car of cars){
       const d2=car.group.position.distanceToSquared(player.pos);
       car.group.visible=car===player.car||car.police||d2<36100*cullScale;
-      setCarDetail(car,car===player.car||d2<2025); // detail <45m
+      setCarDetail(car,car===player.car||d2<1225); // v71 detail <35m
     }
   }
   if(window.__water)window.__water.material.map.offset.y=(now*.012)%1;
