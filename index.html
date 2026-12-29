@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1d252d">
 <title>なにわオープンワールド</title>
-<link rel="stylesheet" href="css/style.css?v=72">
+<link rel="stylesheet" href="css/style.css?v=73">
 </head>
 <body>
 <div id="game"></div>
@@ -102,6 +102,7 @@
       <span>ランドマーク：全部中に入れる。黄色いリングの入口で「調べる」。ツインタワー空中庭園／城の天守展示と最上階／どうとん川アーケード／展望塔／そらまち60F展望台／ドーム球場のスタンド観戦／水族館の大水槽と2Fデッキ／観覧車のゴンドラ。エレベーター・階段・カウンター・スタッフと客、施設ごとの音付き</span>
       <span>なにわムービーパーク：此花区の湾岸（桜島方面）にある映画テーマパーク。区移動の目的地からも行ける。入場ゲートと回る地球儀モニュメント、ジェットコースター／観覧車／水上ライド／メリーゴーラウンドは乗り場で「調べる」で乗れる。ショップ・レストランで買物、パレードとBGM・歓声付き</span>
       <span>昼夜：1日=実時間1時間周期で自動で進む。天候は晴れ/曇り/雨</span>
+      <span>画質：滑らかな時は解像度が上がってくっきりし、重い時は自動で軽くなって回復する（ぼやけたままにはならない）。スマホでは影の代わりに接触影で立体感を出す</span>
       <span>空港：南西の湾岸「うみべ空港」。飛行機はアクセルで滑走→上昇、ヘリは上昇ボタンで離陸。ハンドルで向き、下降で着陸</span>
       <span>音：外の音は控えめに調整済み（下のスライダーで変更可）。人に近づくと会話が声と字幕で聞こえ、離れると小さくなる。店内・家の中では外の音がさらに小さくなる</span>
       <span>倒れた人：起き上がってこない。しばらく倒れたまま消えて、離れた場所に新しい人が現れる</span>
@@ -133,7 +134,7 @@
   <div class="panel">
     <h1>なにわオープンワールド</h1>
     <button id="startBtn">スタート</button>
-    <div id="versionBadge">v72</div><div id="loadError" class="hidden" style="color:#ffd7d7;font-size:13px;line-height:1.5;text-align:center"></div>
+    <div id="versionBadge">v73</div><div id="loadError" class="hidden" style="color:#ffd7d7;font-size:13px;line-height:1.5;text-align:center"></div>
   </div>
 </div>
 <div id="end" class="hidden">
@@ -162,7 +163,7 @@
     if(el){el.classList.remove('hidden');el.textContent=msg;}
   }
   function load(n){
-    import('./js/main.js?v=72'+(n?'&r='+Date.now():'')).catch(function(err){
+    import('./js/main.js?v=73'+(n?'&r='+Date.now():'')).catch(function(err){
       console.warn('[load]',err);
       if(window.__gameReady)return;
       if(n<2){btn.textContent='読み込み中…';setTimeout(function(){load(n+1);},900);return;}
