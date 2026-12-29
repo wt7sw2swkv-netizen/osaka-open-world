@@ -5,13 +5,22 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1d252d">
 <title>なにわオープンワールド</title>
-<link rel="stylesheet" href="css/style.css?v=82">
+<link rel="stylesheet" href="css/style.css?v=83">
 </head>
 <body>
 <div id="game"></div>
 <div id="vignette"></div>
 <div id="damageFlash"></div>
 <div id="crosshair"><span></span></div>
+<div id="scopeOverlay" class="hidden" aria-label="展望台の望遠鏡">
+  <div id="scopeRing"></div>
+  <div id="scopeLabel">望遠鏡</div>
+  <div id="scopeButtons">
+    <button id="scopeZoomOut" aria-label="望遠鏡を縮小">−</button>
+    <button id="scopeExit">やめる</button>
+    <button id="scopeZoomIn" aria-label="望遠鏡を拡大">＋</button>
+  </div>
+</div>
 <div id="hud">
   <div id="status">
     <div id="stars">☆☆☆☆☆</div>
@@ -104,6 +113,7 @@
       <span>車を呼ぶ：自分のスポーツカー（全車種で一番速い）を近くの道路へいつでも呼べる。家の駐車スペースの車も同じ。傷ついた自分の車は呼び直すと修理されて来る</span>
       <span>川・湾：泳いで渡れる（ゆっくり）。桟橋のボートは「乗る」で操船、ハンドルで舵、アクセル／ブレーキ（バック）、汽笛、「船を降りる」</span>
       <span>家：ベッド回復/セーブ・着替え・駐車スペース</span>
+      <span>v83：そらまちタワー（阿倍野）とみなみ展望塔（通天閣）の展望台の望遠鏡を自分で覗ける。展望台の望遠鏡の前、または中の展望フロアの望遠鏡で「調べる」。ドラッグ／スティックで見渡し、＋−ボタン（PCはホイール／＋−キー）で×1.5〜×12ズーム、「やめる」／「調べる」／Escで戻る。見ているスポットの名前と距離も出る。展望台からは城・ツインタワー・ドーム・水族館・観覧車・ムービーパーク・運河まで全部見渡せる。にしドームは南の入口ゲート（黄色いリング・看板）で「調べる」と入れて、中はコンコースからスタンドへ上がって観戦、フィールドとスコアボードが見える。出口はコンコース奥の緑のマット。手続き生成なので実写そのものではない</span>
       <span>ランドマーク：全部中に入れる。黄色いリングの入口で「調べる」。ツインタワー空中庭園／城の天守展示と最上階／どうとん川アーケード／展望塔／そらまち60F展望台／ドーム球場のスタンド観戦／水族館の大水槽と2Fデッキ／観覧車のゴンドラ。エレベーター・階段・カウンター・スタッフと客、施設ごとの音付き</span>
       <span>なにわムービーパーク：此花区の湾岸（桜島方面）にある映画テーマパーク。区移動の目的地からも行ける。入場ゲートと回る地球儀モニュメント、ジェットコースター／観覧車／水上ライド／メリーゴーラウンドは乗り場で「調べる」で乗れる。ショップ・レストランで買物、パレードとBGM・歓声付き</span>
       <span>昼夜：1日=実時間1時間周期で自動で進む。天候は晴れ/曇り/雨</span>
@@ -139,7 +149,7 @@
   <div class="panel">
     <h1>なにわオープンワールド</h1>
     <button id="startBtn">スタート</button>
-    <div id="versionBadge">v82</div><div id="loadError" class="hidden" style="color:#ffd7d7;font-size:13px;line-height:1.5;text-align:center"></div>
+    <div id="versionBadge">v83</div><div id="loadError" class="hidden" style="color:#ffd7d7;font-size:13px;line-height:1.5;text-align:center"></div>
   </div>
 </div>
 <div id="end" class="hidden">
@@ -168,7 +178,7 @@
     if(el){el.classList.remove('hidden');el.textContent=msg;}
   }
   function load(n){
-    import('./js/main.js?v=82'+(n?'&r='+Date.now():'')).catch(function(err){
+    import('./js/main.js?v=83'+(n?'&r='+Date.now():'')).catch(function(err){
       console.warn('[load]',err);
       if(window.__gameReady)return;
       if(n<2){btn.textContent='読み込み中…';setTimeout(function(){load(n+1);},900);return;}
