@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1d252d">
 <title>なにわオープンワールド</title>
-<link rel="stylesheet" href="css/style.css?v=71">
+<link rel="stylesheet" href="css/style.css?v=72">
 </head>
 <body>
 <div id="game"></div>
@@ -88,7 +88,7 @@
       <span>左スティック：歩く／画面ドラッグ：視点</span>
       <span>運転：右ハンドルの手元ハンドルを回す・左のアクセル（緑）／ブレーキ（赤・バック）・ドリフト・ブースト。「車を降りる」はいつでも押せる</span>
       <span>調べる：家・店・モール・屋台・駅</span>
-      <span>電車：駅入口（路線色の看板・リング）に近づくと案内が出る。入口で「調べる」か「乗る」でホームへ。ホームで電車が止まってドアが開いたら「乗る」ボタンで乗車（長めに停車）。線路に入っても歩いてホームへ戻れるし、「調べる」でホーム／出口へ戻れる。ホームから飛び降りても出られる（落下ダメージは軽め）。電車が近づいたら「電車に乗る」を先に押すと予約乗車。降りる時は停車中に「降りる」。駅はミニマップ／全体マップの白丸</span>
+      <span>電車：駅入口（路線色の看板・リング）に近づくと案内が出る。入口で「調べる」か「乗る」でホームへ。ホームで電車が止まってドアが開いたら「乗る」ボタンで乗車。先に押すと乗車予約になり、電車が来たらすぐ自動で乗る。車内はスティックで見ている向きに歩ける（席は「調べる」で座る）。線路に入っても歩いてホームへ戻れるし、「調べる」でホーム／出口へ戻れる。ホームから飛び降りても出られる（落下ダメージは軽め）。電車が近づいたら「電車に乗る」を先に押すと予約乗車。降りる時は停車中に「降りる」。駅はミニマップ／全体マップの白丸</span>
       <span>電車の席：乗車中に「調べる」（席に座る）で空いてる席に座れる。もう一度押すか、スティックを強く倒すと立つ</span>
       <span>バス：緑のバス停（ミニマップ／全体マップの緑の点）で「調べる」と待ち予約、バスが来たら自動で乗車（運賃¥210）。車内では「調べる」で席に座る／立つ、「降車ボタン」で次の停留所で停車、停まったら「バスを降りる」。8系統（きたまち〜ひがし循環）と12系統（にし〜みなみ循環）が走っている。バス停で止まったバスに近づくと「バスを奪う」ボタンが出て、運転手を引きずり出して自分で運転もできる（少し離れた位置でもOK、近くにいる間はバスが少し待つ。乗客として乗るのは「調べる」。運転中は停車中に「調べる」でドア開閉）</span>
       <span>乗る：全ての車を奪う（パトカーも）・電車・バス・自転車・飛行機・ヘリ・ボート</span>
@@ -133,7 +133,7 @@
   <div class="panel">
     <h1>なにわオープンワールド</h1>
     <button id="startBtn">スタート</button>
-    <div id="versionBadge">v71</div><div id="loadError" class="hidden" style="color:#ffd7d7;font-size:13px;line-height:1.5;text-align:center"></div>
+    <div id="versionBadge">v72</div><div id="loadError" class="hidden" style="color:#ffd7d7;font-size:13px;line-height:1.5;text-align:center"></div>
   </div>
 </div>
 <div id="end" class="hidden">
@@ -162,7 +162,7 @@
     if(el){el.classList.remove('hidden');el.textContent=msg;}
   }
   function load(n){
-    import('./js/main.js?v=71'+(n?'&r='+Date.now():'')).catch(function(err){
+    import('./js/main.js?v=72'+(n?'&r='+Date.now():'')).catch(function(err){
       console.warn('[load]',err);
       if(window.__gameReady)return;
       if(n<2){btn.textContent='読み込み中…';setTimeout(function(){load(n+1);},900);return;}
