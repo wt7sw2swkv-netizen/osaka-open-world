@@ -671,3 +671,17 @@ body.train-drive:not(.train-cab) #masconUp,body.train-drive:not(.train-cab) #mas
 
 /* v81 bus cabin move button must stay visible/tappable while driving */
 body.driving.busdrive #sideButtons #btnInteract{display:block!important;min-width:84px;pointer-events:auto}
+
+/* v83 observation-deck telescope overlay */
+#scopeOverlay{position:fixed;inset:0;z-index:58;pointer-events:none}
+#scopeRing{position:absolute;left:50%;top:50%;width:min(92vmin,720px);height:min(92vmin,720px);transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 0 999px rgba(4,8,14,.88),inset 0 0 90px rgba(0,0,0,.55);border:3px solid rgba(255,255,255,.28)}
+#scopeRing::before,#scopeRing::after{content:"";position:absolute;left:50%;top:50%;background:rgba(255,255,255,.35)}
+#scopeRing::before{width:26px;height:1.5px;transform:translate(-50%,-50%)}
+#scopeRing::after{width:1.5px;height:26px;transform:translate(-50%,-50%)}
+#scopeLabel{position:absolute;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 44px);transform:translateX(-50%);max-width:92vw;padding:7px 14px;border-radius:999px;background:rgba(8,16,26,.72);border:1px solid rgba(255,255,255,.45);color:#fff;font-size:13px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scopeButtons{position:absolute;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 118px);transform:translateX(-50%);display:flex;gap:10px;pointer-events:auto}
+#scopeButtons button{min-width:58px;min-height:50px;padding:10px 16px;border-radius:999px;border:2px solid rgba(255,255,255,.65);background:rgba(15,20,30,.72);color:#fff;font-size:18px;font-weight:900;touch-action:none;cursor:pointer}
+#scopeButtons #scopeExit{font-size:15px;background:rgba(249,168,37,.92);color:#1a1200}
+#scopeButtons button:active,#scopeButtons button.on{background:#ffd23f;color:#111}
+body.telescoping #crosshair{display:none}
+@media(max-height:500px){#scopeButtons{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 8px)}#scopeLabel{top:calc(max(8px,env(safe-area-inset-top)) + 34px)}}
