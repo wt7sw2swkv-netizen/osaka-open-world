@@ -91,7 +91,7 @@ renderer.shadowMap.type=THREE.PCFShadowMap; // v72 cheaper shadow filtering
 renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true; // refreshed every other frame in animateFrame
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.07; // v73 richer contrast, free
+renderer.toneMappingExposure=1.10; // v77 richer contrast, free
 $('game').appendChild(renderer.domElement);
 
 const hemi=new THREE.HemisphereLight(0xe6edf0,0x776c5c,1.30); // v73 less flat wash, sun does the modelling
@@ -236,7 +236,7 @@ function buildingFaceMat(index,width,height){
   const key=`${index}:${rx}:${ry}`;
   if(buildingFaceCache.has(key))return buildingFaceCache.get(key);
   const base=buildingMats[index];
-  if(buildingFaceCache.size>=36)return base; // v76 memory cap (was 64); facade stretches instead of crashing
+  if(buildingFaceCache.size>=28)return base; // v77 memory cap (was 36); facade stretches instead of crashing
   const tex=clonedTex(base.map,rx,ry,((index*37+rx*13+ry*7)%10)/10*.6);
   const mat=base.clone();mat.map=tex;mat.bumpMap=tex;mat.emissiveMap=tex;mat.bumpScale=.006;
   buildingFaceCache.set(key,mat);buildingMats.push(mat);return mat;
@@ -303,18 +303,18 @@ const LANDMARKS=[
  {id:'castle',name:'なにわ城公園',x:225,z:-135,r:62},
  {id:'doton',name:'どうとん川・繁華街',x:0,z:45,r:34},
  {id:'tower',name:'みなみ展望塔',x:45,z:225,r:44},
- {id:'supertall',name:'そらまちタワー',x:135,z:315,r:48},
+ {id:'supertall',name:'そらまちタワー',x:135,z:225,r:48}, // v77 Abeno, SE of the observation tower,
  {id:'dome',name:'にしドーム',x:-225,z:135,r:58},
- {id:'aquarium',name:'うみべ水族館',x:-338,z:205,r:46},
- {id:'ferris',name:'うみべ大観覧車',x:-318,z:272,r:42},
+ {id:'aquarium',name:'うみべ水族館',x:-340,z:212,r:46},
+ {id:'ferris',name:'うみべ大観覧車',x:-310,z:238,r:42}, // v77 Tempozan side, east of the aquarium, still Minato,
  {id:'airport',name:'うみべ空港',x:-285,z:302,r:96},
  {id:'moviepark',name:'なにわムービーパーク',x:-315,z:45,r:48}, // v69 Konohana bay side (Sakurajima relative position)
 ];
 const nearLandmark=(x,z,pad=0)=>LANDMARKS.some(l=>Math.hypot(x-l.x,z-l.z)<l.r+pad);
 // v76 exterior observation decks: every spot is visible from both.
 const DECKS={
-  supertall:{id:'supertall',name:'そらまちタワー展望台',x:135,z:315,y:158.5,hx:15.6,hz:15.6,
-    spawn:[128,306],elevator:[124,304],cafe:[135,325]},
+  supertall:{id:'supertall',name:'そらまちタワー展望台',x:135,z:225,y:158.5,hx:15.6,hz:15.6,
+    spawn:[128,216],elevator:[124,214],cafe:[135,235]},
   tower:{id:'tower',name:'みなみ展望塔展望台',x:45,z:225,y:84.35,r:8.4,
     spawn:[41,220],elevator:[49.6,229.6],cafe:[38,231]},
 };
@@ -374,7 +374,7 @@ const RADIAL_ROADS=[
 const INNER_EXPRESSWAY=roundedRectPoints(0,0,158,142,48,20);
 const OUTER_EXPRESSWAY=roundedRectPoints(0,10,398,348,62,24);
 const EXPRESSWAY_RAMPS=[
-  {a:[115,142],b:[115,242],name:'環状高速・南入口'},
+  {a:[90,142],b:[90,242],name:'環状高速・南入口'}, // v77 along the avenue, clear of tower/supertall plazas,
   {a:[-158,-60],b:[-248,-120],name:'環状高速・北西入口'},
   {a:[28,-142],b:[28,-232],name:'環状高速・北入口'},
   {a:[158,0],b:[248,0],name:'環状高速・東入口'},
@@ -774,27 +774,27 @@ const signWords=['たこ焼き','うどん','カラオケ','なにわホテル',
 // Fictional ward districts: geography, fast-travel points and streetscape character.
 const DISTRICTS=[
  {id:'konohana',name:'此花区',desc:'家とムービーパークのある湾岸',spawn:[-194.5,-222],accent:'#1565c0',height:.62,sign:.34,plaza:.12,mats:[1,3,6,2],pop:66,day:4,rect:[-388,-350,208,320]},
- {id:'kita',name:'北区',desc:'ツインタワーとオフィスのキタ',spawn:[-104.5,-180],accent:'#37474f',height:1.22,sign:.55,plaza:.06,mats:[1,3,6,2],pop:139,day:10,rect:[-180,-350,210,290]},
- {id:'fukushima',name:'福島区',desc:'北区の西、川と商店の街',spawn:[-149.5,-104],accent:'#00897b',height:.78,sign:.48,plaza:.08,mats:[0,2,4,7],pop:77,day:5,rect:[-180,-60,90,120]},
- {id:'chuo',name:'中央区',desc:'川沿い繁華街と看板の中心',spawn:[14.5,0],accent:'#c62828',height:1.18,sign:.78,plaza:.05,mats:[0,2,4,7],pop:105,day:10,rect:[-30,-180,180,240]},
- {id:'nishi',name:'西区',desc:'ドーム西側と堀江風の街',spawn:[-104.5,84],accent:'#ef6c00',height:.85,sign:.62,plaza:.07,mats:[5,7,0,2],pop:106,day:6,rect:[-270,-60,240,150]},
- {id:'minato',name:'港区',desc:'水族館・観覧車・港の湾岸',spawn:[-345.5,90],accent:'#0277bd',height:.48,sign:.22,plaza:.05,mats:[1,3,6,6],pop:79,day:5,rect:[-455,-30,185,330]},
- {id:'taisho',name:'大正区',desc:'川に囲まれた下町と屋台',spawn:[-194.5,132],accent:'#6d4c41',height:.62,sign:.58,plaza:.08,mats:[5,7,0,2],pop:63,day:3,rect:[-270,90,150,150]},
- {id:'naniwa',name:'浪速区',desc:'展望塔と下町飲食店街',spawn:[44.5,180],accent:'#ad1457',height:.68,sign:.72,plaza:.06,mats:[2,4,5,7],pop:83,day:9,rect:[-120,60,180,180]},
- {id:'tennoji',name:'天王寺区',desc:'寺町と駅前の街',spawn:[104.5,132],accent:'#6a1b9a',height:.82,sign:.52,plaza:.10,mats:[2,4,5,7],pop:86,day:8,rect:[60,60,150,180]},
- {id:'abeno',name:'阿倍野区',desc:'超高層と商店の下町',spawn:[134.5,270],accent:'#4527a0',height:.88,sign:.55,plaza:.10,mats:[2,4,5,7],pop:111,day:7,rect:[-60,240,210,160]},
- {id:'joto',name:'城東区',desc:'城公園の東、駅前ビルと住宅',spawn:[224.5,-135],accent:'#00897b',height:.78,sign:.42,plaza:.12,mats:[0,1,4,6],pop:166,day:4,rect:[150,-350,150,290]},
+ {id:'kita',name:'北区',desc:'ツインタワーとオフィスのキタ',spawn:[-74.5,-225],accent:'#37474f',height:1.22,sign:.55,plaza:.06,mats:[1,3,6,2],pop:139,day:10,rect:[-180,-350,240,290]},
+ {id:'fukushima',name:'福島区',desc:'北区の西、川と商店の街',spawn:[-149.5,-104],accent:'#00897b',height:.78,sign:.48,plaza:.08,mats:[0,2,4,7],pop:77,day:5,rect:[-180,-180,90,240]},
+ {id:'chuo',name:'中央区',desc:'川沿い繁華街と看板の中心',spawn:[14.5,0],accent:'#c62828',height:1.18,sign:.78,plaza:.05,mats:[0,2,4,7],pop:105,day:10,rect:[-90,-180,360,240]},
+ {id:'nishi',name:'西区',desc:'ドーム西側と堀江風の街',spawn:[-104.5,84],accent:'#ef6c00',height:.85,sign:.62,plaza:.07,mats:[5,7,0,2],pop:106,day:6,rect:[-270,-60,180,210]},
+ {id:'minato',name:'港区',desc:'水族館・観覧車・港の湾岸',spawn:[-345.5,165],accent:'#0277bd',height:.48,sign:.22,plaza:.05,mats:[1,3,6,6],pop:79,day:5,rect:[-455,150,185,150]},
+ {id:'taisho',name:'大正区',desc:'川に囲まれた下町と屋台',spawn:[-135,132],accent:'#6d4c41',height:.62,sign:.58,plaza:.08,mats:[5,7,0,2],pop:63,day:3,rect:[-180,90,90,150]},
+ {id:'naniwa',name:'浪速区',desc:'展望塔と下町飲食店街',spawn:[44.5,180],accent:'#ad1457',height:.68,sign:.72,plaza:.06,mats:[2,4,5,7],pop:83,day:9,rect:[-30,60,120,180]},
+ {id:'tennoji',name:'天王寺区',desc:'寺町と駅前の街',spawn:[104.5,132],accent:'#6a1b9a',height:.82,sign:.52,plaza:.10,mats:[2,4,5,7],pop:86,day:8,rect:[60,60,150,90]},
+ {id:'abeno',name:'阿倍野区',desc:'超高層と商店の下町',spawn:[134.5,270],accent:'#4527a0',height:.88,sign:.55,plaza:.10,mats:[2,4,5,7],pop:111,day:7,rect:[-60,150,270,165]},
+ {id:'joto',name:'城東区',desc:'城公園の東、駅前ビルと住宅',spawn:[269.5,-135],accent:'#00897b',height:.78,sign:.42,plaza:.12,mats:[0,1,4,6],pop:166,day:4,rect:[255,-350,45,290]},
  {id:'ikuno',name:'生野区',desc:'東の商店と住宅の街',spawn:[224.5,132],accent:'#558b2f',height:.60,sign:.50,plaza:.10,mats:[4,2,7,5],pop:129,day:4,rect:[210,-60,160,300]},
  {id:'yodogawa',name:'淀川区',desc:'大河の北岸・住宅と公園',spawn:[-104.5,-405],accent:'#2e7d32',height:.58,sign:.30,plaza:.18,mats:[0,2,4,6],pop:182,day:3,rect:[-455,-455,455,105]},
  {id:'higashiyodogawa',name:'東淀川区',desc:'大河の北東・住宅街',spawn:[134.5,-405],accent:'#43a047',height:.58,sign:.30,plaza:.16,mats:[0,2,4,6],pop:172,day:3,rect:[0,-455,455,105]},
- {id:'suminoe',name:'住之江区',desc:'南港と緑地の湾岸',spawn:[-194.5,330],accent:'#0277bd',height:.55,sign:.28,plaza:.14,mats:[1,3,6,6],pop:121,day:3,rect:[-455,240,395,215]},
- {id:'sumiyoshi',name:'住吉区',desc:'団地と下町・住吉の南',spawn:[44.5,405],accent:'#558b2f',height:.60,sign:.38,plaza:.15,danchi:.72,mats:[4,2,7,5],pop:154,day:3,rect:[60,240,180,215]},
- {id:'higashisumiyoshi',name:'東住吉区',desc:'団地の多い南東の住宅街',spawn:[224.5,270],accent:'#7cb342',height:.60,sign:.40,plaza:.12,danchi:.78,mats:[4,2,7,5],pop:130,day:2,rect:[180,180,150,275]},
+ {id:'suminoe',name:'住之江区',desc:'南港と緑地の湾岸',spawn:[-194.5,330],accent:'#0277bd',height:.55,sign:.28,plaza:.14,mats:[1,3,6,6],pop:121,day:3,rect:[-270,240,210,215]},
+ {id:'sumiyoshi',name:'住吉区',desc:'団地と下町・住吉の南',spawn:[44.5,405],accent:'#558b2f',height:.60,sign:.38,plaza:.15,danchi:.72,mats:[4,2,7,5],pop:154,day:3,rect:[-60,315,270,140]},
+ {id:'higashisumiyoshi',name:'東住吉区',desc:'団地の多い南東の住宅街',spawn:[224.5,270],accent:'#7cb342',height:.60,sign:.40,plaza:.12,danchi:.78,mats:[4,2,7,5],pop:130,day:2,rect:[180,150,135,305]},
  {id:'miyakojima',name:'都島区',desc:'北区の東・川沿いの住宅街',spawn:[104.5,-225],accent:'#00838f',height:.68,sign:.42,plaza:.12,mats:[0,2,4,6],pop:105,day:3,rect:[60,-350,120,170]},
  {id:'nishiyodogawa',name:'西淀川区',desc:'淀川北岸の西・国道2号/43号',spawn:[-284.5,-405],accent:'#2e7d32',height:.55,sign:.34,plaza:.14,mats:[0,2,4,6],pop:96,day:2,rect:[-455,-455,275,105]},
  {id:'higashinari',name:'東成区',desc:'中央区の東・商店と住宅',spawn:[194.5,0],accent:'#ef6c00',height:.62,sign:.52,plaza:.08,mats:[2,4,5,7],pop:83,day:4,rect:[150,-60,105,210]},
  {id:'asahi',name:'旭区',desc:'城東区の北・住宅街',spawn:[194.5,-270],accent:'#43a047',height:.56,sign:.34,plaza:.14,mats:[0,2,4,6],pop:91,day:2,rect:[180,-350,120,170]},
- {id:'nishinari',name:'西成区',desc:'あいりん地区・簡易宿所と下町',spawn:[-14.5,190],accent:'#8d6e63',height:.46,sign:.72,plaza:.04,airin:.85,mats:[5,7,0,2],pop:106,day:6,rect:[-120,150,180,120]},
+ {id:'nishinari',name:'西成区',desc:'あいりん地区・簡易宿所と下町',spawn:[-45,190],accent:'#8d6e63',height:.46,sign:.72,plaza:.04,airin:.85,mats:[5,7,0,2],pop:106,day:6,rect:[-120,150,120,165]},
  {id:'tsurumi',name:'鶴見区',desc:'東の緑地と住宅街',spawn:[374.5,-135],accent:'#26a69a',height:.54,sign:.32,plaza:.20,mats:[0,2,4,6],pop:111,day:2,rect:[300,-350,155,290]},
  {id:'hirano',name:'平野区',desc:'団地の多い東南の住宅街',spawn:[374.5,270],accent:'#7cb342',height:.58,sign:.38,plaza:.14,danchi:.82,mats:[4,2,7,5],pop:197,day:3,rect:[300,60,155,395]},
 ];
@@ -833,39 +833,44 @@ function profileGroundMat(district){
 function districtAt(x,z){
   // 24-ward layout following real Osaka (simplified from OpenStreetMap):
   // Nishiyodogawa/Yodogawa/Higashiyodogawa north of the Yodo; Konohana west;
-  // Kita/Miyakojima/Asahi/Tsurumi north-east; Chuo centre; Nishinari (Airin)
-  // south of Naniwa; Hirano/Higashisumiyoshi/Sumiyoshi danchi south-east.
+  // Kita (twin towers) NW, castle in eastern Chuo, dome in southern Nishi,
+  // observation tower in southern Naniwa (Shinsekai side), supertall in
+  // Abeno SE of it, aquarium/ferris in Minato, movie park in Konohana.
   const D=DISTRICT_BY_ID;
   if(z<-350)return x<-180?D.nishiyodogawa:x<90?D.yodogawa:D.higashiyodogawa;
   if(z>371)return x<-60?D.suminoe:x<210?D.sumiyoshi:x<315?D.higashisumiyoshi:D.hirano;
   if(z<-180){
-    if(x<-180)return D.konohana; if(x<-90)return D.fukushima;
-    if(x<60)return D.kita; if(x<180)return D.miyakojima;
-    if(x<300)return D.asahi; return D.tsurumi;
+    if(x<-180)return D.konohana; if(x<60)return D.kita;
+    if(x<180)return D.miyakojima; if(x<300)return D.asahi; return D.tsurumi;
   }
   if(z<-60){
     if(x<-180)return D.konohana; if(x<-90)return D.fukushima;
-    if(x<30)return D.kita; if(x<150)return D.chuo;
+    if(x<30)return D.kita; if(x<255)return D.chuo; // castle park is Chuo
     if(x<300)return D.joto; return D.tsurumi;
   }
   if(z<60){
-    if(x<-270)return D.konohana; if(x<-90)return D.nishi; // v69: bay strip north of the park is Konohana (Sakurajima side)
+    if(x<-270)return D.konohana; if(x<-90)return D.nishi;
     if(x<150)return D.chuo; if(x<255)return D.higashinari;
     return x<330?D.ikuno:D.hirano;
   }
   if(z<150){
-    if(x<-270)return D.konohana; if(x<-120)return D.taisho; // v69: park south edge still Konohana; Minato starts further south
+    if(x<-270)return D.konohana; if(x<-180)return D.nishi; // dome block
+    if(x<-90)return z<105?D.nishi:D.taisho;
     if(x<60)return D.naniwa; if(x<180)return D.tennoji;
     return x<315?D.ikuno:D.hirano;
   }
   if(z<240){
     if(x<-270)return D.minato; if(x<-120)return D.taisho;
-    if(x<60)return D.nishinari; if(x<180)return D.abeno;
+    if(x<0)return D.nishinari; if(x<90)return D.naniwa; // Shinsekai strip
+    if(x<210)return D.abeno; // supertall / Tennoji station front, Abeno side
     return x<315?D.higashisumiyoshi:D.hirano;
   }
-  if(x<-60)return D.suminoe;
-  if(z<315&&x<90)return D.abeno;
-  if(x<210)return D.sumiyoshi;
+  if(z<300){
+    if(x<-270)return D.minato; if(x<-60)return D.suminoe;
+    if(x<180)return D.abeno;
+    return x<315?D.higashisumiyoshi:D.hirano;
+  }
+  if(x<-60)return D.suminoe; if(x<210)return D.sumiyoshi;
   return x<315?D.higashisumiyoshi:D.hirano;
 }
 const _signTexCache=new Map();
@@ -874,8 +879,8 @@ function signTexture(word,color){
   // (stations, trains, taxis, shops...), creating ~1,900 textures.
   const key=word+'|'+color;
   if(_signTexCache.has(key))return _signTexCache.get(key);
-  const tex=canvasTex(192,96,(x,w,h)=>{x.fillStyle=color;x.fillRect(0,0,w,h);x.strokeStyle='#fff';x.lineWidth=6;x.strokeRect(6,6,w-12,h-12);
-    x.fillStyle='#fff';x.font=`900 ${word.length>5?27:word.length>4?34:42}px sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(word,w/2,h/2);});
+  const tex=canvasTex(176,88,(x,w,h)=>{x.fillStyle=color;x.fillRect(0,0,w,h);x.strokeStyle='#fff';x.lineWidth=5;x.strokeRect(5,5,w-10,h-10); // v77 sign tex slightly smaller
+    x.fillStyle='#fff';x.font=`900 ${word.length>5?25:word.length>4?31:38}px sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(word,w/2,h/2);});
   _signTexCache.set(key,tex);return tex;
 }
 const _signMatCache=new Map();
@@ -1252,7 +1257,7 @@ let parkRide=null;
   }
   // --- Bay SW: aquarium + ferris wheel + harbour promenade ---
   {const a=L('aquarium'),f=L('ferris');
-   box(84,.4,84,concreteMat,-330,.2,228,scene,false); // harbour plaza (v68: off the roads)
+   box(84,.4,84,concreteMat,-332,.2,222,scene,false); // harbour plaza (v68: off the roads)
    const body=box(44,24,52,new THREE.MeshPhysicalMaterial({color:0x1d5f7a,roughness:.22,metalness:.2,clearcoat:.55,envMapIntensity:1.0}),a.x,12,a.z);
    markShootable(body,'building');collide(a.x,a.z,22.5,26.5);
    const wave=new THREE.Mesh(new THREE.CylinderGeometry(23,23,46,20,1,false,0,Math.PI),
@@ -3422,15 +3427,15 @@ const skinMats=[
   // v66: opaque standard material. The old physical material (sheen +
   // clearcoat + env) washed people out to a translucent ghost look in
   // bright/cloudy light, especially light clothing seen from behind.
-  return new THREE.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:.0010,roughness:.68,metalness:0,envMapIntensity:.12,transparent:false,opacity:1,depthWrite:true});
+  return new THREE.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:.0016,roughness:.62,metalness:0,envMapIntensity:.12,transparent:false,opacity:1,depthWrite:true});
 });
 const lipMats=[0xa97868,0x9a685c,0xb08272].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.62,envMapIntensity:.10,transparent:false,opacity:1,depthWrite:true}));
-const eyeWhiteMat=new THREE.MeshStandardMaterial({color:0xd8cfc0,roughness:.5,envMapIntensity:.12,transparent:false,opacity:1,depthWrite:true});
+const eyeWhiteMat=new THREE.MeshStandardMaterial({color:0xe8e2d6,roughness:.42,envMapIntensity:.12,transparent:false,opacity:1,depthWrite:true});
 const irisMats=[0x2b1a12,0x4a2b18,0x1f2a2e].map(c=>{
   const tex=canvasTex(64,64,(x,w,h)=>{const g=x.createRadialGradient(32,32,3,32,32,31);g.addColorStop(0,'#050505');g.addColorStop(.34,'#'+c.toString(16).padStart(6,'0'));g.addColorStop(.78,'#6b4326');g.addColorStop(1,'#160d08');x.fillStyle=g;x.fillRect(0,0,w,h);
     x.strokeStyle='rgba(255,220,170,.28)';for(let i=0;i<36;i++){const a=i/36*Math.PI*2;x.beginPath();x.moveTo(32+Math.cos(a)*8,32+Math.sin(a)*8);x.lineTo(32+Math.cos(a)*29,32+Math.sin(a)*29);x.stroke();}});
   tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;
-  return new THREE.MeshStandardMaterial({map:tex,roughness:.28,envMapIntensity:.25,transparent:false,opacity:1,depthWrite:true});
+  return new THREE.MeshStandardMaterial({map:tex,roughness:.18,envMapIntensity:.35,transparent:false,opacity:1,depthWrite:true});
 });
 const pupilMat=basicMat(0x050505);
 const highlightMat=basicMat(0xffffff);
@@ -3440,7 +3445,7 @@ const mouthMat=new THREE.MeshBasicMaterial({color:0x6e4038,transparent:false,opa
 const faceLineMat=new THREE.MeshBasicMaterial({color:0x9a6a4c,transparent:false,opacity:1,depthWrite:true});
 const phoneMat=new THREE.MeshStandardMaterial({color:0x14181f,roughness:.35,metalness:.25});
 function fabricTexture(hex,style){
-  return canvasTex(256,256,(x,w,h)=>{
+  return canvasTex(192,192,(x,w,h)=>{
     x.fillStyle=hex;x.fillRect(0,0,w,h);
     // woven cloth
     for(let y=0;y<h;y+=3){x.fillStyle=y%6?'rgba(255,255,255,.045)':'rgba(0,0,0,.055)';x.fillRect(0,y,w,1);}
@@ -3471,7 +3476,7 @@ const denimMats=[0x35485e,0x2b333e,0x565e66,0x3d4046,0x6b6257].map((c,i)=>{
   return new THREE.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:.011,roughness:.95,metalness:0,envMapIntensity:.08,transparent:false,opacity:1,depthWrite:true});
 });
 function hairTexture(hex){
-  return canvasTex(256,256,(x,w,h)=>{
+  return canvasTex(192,192,(x,w,h)=>{
     x.fillStyle=hex;x.fillRect(0,0,w,h);
     for(let i=0;i<980;i++){
       const sx=srand(w),sy=srand(-20,h),len=srand(28,105),bend=srand(-13,13);
@@ -3500,19 +3505,19 @@ const contactShadowMat=new THREE.MeshBasicMaterial({map:contactShadowTex,transpa
 // Shared unit geometries: dimensions come from mesh scale, avoiding a new
 // geometry for every body-type variation.
 const humanGeo={
-  sphere:new THREE.SphereGeometry(.5,24,18),
+  sphere:new THREE.SphereGeometry(.5,22,16),
   sphereLow:new THREE.SphereGeometry(.5,14,11),
-  capsule:new THREE.CapsuleGeometry(.5,.72,6,14),
-  cylinder:new THREE.CylinderGeometry(.5,.5,1,20),
-  tapered:new THREE.CylinderGeometry(.42,.55,1,20),
+  capsule:new THREE.CapsuleGeometry(.5,.72,6,12),
+  cylinder:new THREE.CylinderGeometry(.5,.5,1,18),
+  tapered:new THREE.CylinderGeometry(.42,.55,1,18),
   box:new THREE.BoxGeometry(1,1,1),
-  torus:new THREE.TorusGeometry(.5,.075,8,24),
+  torus:new THREE.TorusGeometry(.5,.075,8,20),
   cone:new THREE.ConeGeometry(.5,1,14)
 };
 function headGeometry(variant){
   return cachedGeo('humanHead'+variant,()=>{
     const g=new THREE.SphereGeometry(.5,28,22),pos=g.attributes.position;
-    const jaw=[.88,.92,.86,.95][variant%4],fore=[.98,1.0,.97,1.01][variant%4];
+    const jaw=[.88,.92,.86,.95,.90,.94,.87,.91][variant%8],fore=[.98,1.0,.97,1.01,.99,.96,1.02,.98][variant%8];
     for(let i=0;i<pos.count;i++){
       let x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
       const t=clamp((.18-y)/.68,0,1);              // forehead -> jaw/chin taper
@@ -3706,7 +3711,7 @@ if(chin)detailList.push(chin);
     part(humanGeo.sphereLow,iris,eye,0,0,.004,.010,.010,.003,true);
     if(!activeHumanLists?.crowd)part(humanGeo.sphereLow,pupilMat,eye,0,0,.0065,.005,.005,.002,true);
     if(!activeHumanLists?.crowd)part(humanGeo.sphereLow,highlightMat,eye,.0035,.004,.0085,.0018,.0018,.0012,true);
-    const lid=activeHumanLists?.crowd?null:part(humanGeo.capsule,mouthMat,eye,0,.0105,.004,.027,.0028,.0028,true);
+    const lid=activeHumanLists?.crowd?null:part(humanGeo.capsule,skin,eye,0,.0105,.004,.027,.0032,.0032,true); // v77 skin eyelid, not a brown bar
     if(lid){lid.rotation.z=side*.06;detailList.push(lid);}
     const brow=part(humanGeo.capsule,browMat||hairMats[2],face,side*headW*.198,headH*.158,z*.875,.035,.0035,.0035,true);
     brow.rotation.z=side*-.10;brow.rotation.y=side*.12;
@@ -3864,7 +3869,7 @@ function makeHuman(opts={}){
   const neck=part(humanGeo.tapered,skin,neckRig,0,.038,0,.118,.155,.118);
   if(!crowd){const adam=part(humanGeo.sphereLow,skin,neckRig,0,.035,.052,.035,.045,.030,true);detailList.push(adam);}
   const headRig=new THREE.Group();headRig.position.y=.132;neckRig.add(headRig);
-  const head=part(headGeometry(opts.headVariant??Math.floor(rand(4))),skin,headRig,0,headH*.34,0,headW,headH,headW*1.04);
+  const head=part(headGeometry(opts.headVariant??Math.floor(rand(8))),skin,headRig,0,headH*.34,0,headW,headH,headW*1.04);
   head.userData.kind='ped';
   const faceInfo=addFace(headRig,skin,choice(lipMats),choice(irisMats),headW,headH,detailList,age,hairMat);
   faceInfo.face.position.y=headH*.34;
@@ -4345,7 +4350,7 @@ for(const station of railStations.filter(st=>Math.hypot(st.x,st.z)<190).slice(0,
 }
 // v76 observation-deck guests (crowd detail, same hit/fall system).
 for(const [x,y,z,ry] of [
-  [122,158.5,300.5,Math.PI],[148,158.5,300.5,Math.PI],[120.5,158.5,323,Math.PI/2],[149.5,158.5,323,-Math.PI/2],[135,158.5,330,0],
+  [122,158.5,210.5,Math.PI],[148,158.5,210.5,Math.PI],[120.5,158.5,233,Math.PI/2],[149.5,158.5,233,-Math.PI/2],[135,158.5,240,0],
   [37.5,84.35,219,2.4],[52.5,84.35,219,-2.4],[45,84.35,232.5,0],[37,84.35,231,.8],
 ]){
   const rig=makeHuman({crowd:true,bag:Math.random()<.5});
@@ -4993,23 +4998,23 @@ const shops=[
    bounds:{hx:40,hz:18,height:13},interior:new THREE.Vector3(3550,0,700),wallColor:0xf0dfc8,floorColor:0xe6d3ae,
    enterMsg:'どうとん川アーケード：屋台と提灯、運河の船が見える',exitMsg:'アーケードを出た。運河沿いの遊歩道'},
   {name:'みなみ展望塔',type:'landmark',landmark:'tower',x:45,z:225,side:1,sign:'展望塔',color:0x8a1f2d,
-   item:{label:'展望塔グッズ＋お菓子',price:700,kind:'heal'},returnPos:new THREE.Vector3(45,0,240),gateYaw:0,exitYaw:0,entranceYaw:Math.PI,
+   item:{label:'展望塔グッズ＋お菓子',price:700,kind:'heal'},returnPos:new THREE.Vector3(45,0,236),gateYaw:0,exitYaw:0,entranceYaw:Math.PI,
    bounds:{hx:18,hz:18,height:30},interior:new THREE.Vector3(3800,0,700),wallColor:0xf0e2d2,
    enterMsg:'みなみ展望塔：お土産とおみくじ、エレベーターで展望台へ',exitMsg:'展望塔を出た。下町の飲食店街'},
-  {name:'そらまちタワー',type:'landmark',landmark:'supertall',x:135,z:315,side:1,sign:'そらまち',color:0x4527a0,
-   item:{label:'60F展望台カフェセット',price:1200,kind:'healArmor'},returnPos:new THREE.Vector3(135,0,342),gateYaw:0,exitYaw:0,entranceYaw:Math.PI,
+  {name:'そらまちタワー',type:'landmark',landmark:'supertall',x:135,z:225,side:1,sign:'そらまち',color:0x4527a0,
+   item:{label:'60F展望台カフェセット',price:1200,kind:'healArmor'},returnPos:new THREE.Vector3(135,0,252),gateYaw:0,exitYaw:0,entranceYaw:Math.PI,
    bounds:{hx:24,hz:20,height:42},interior:new THREE.Vector3(4050,0,700),wallColor:0xe9e4f2,
    enterMsg:'そらまちタワー：ロビーからエレベーターで60F展望台へ',exitMsg:'そらまちタワーを出た'},
   {name:'にしドーム球場',type:'landmark',landmark:'dome',x:-225,z:135,side:1,sign:'にしドーム',color:0x315a8c,
    item:{label:'球場グルメセット',price:1000,kind:'healArmor'},returnPos:new THREE.Vector3(-225,0,178),gateYaw:0,exitYaw:0,entranceYaw:Math.PI,
    bounds:{hx:42,hz:32,height:25},interior:new THREE.Vector3(4300,0,700),wallColor:0xdfe6ee,lightPower:420,
    enterMsg:'にしドーム球場：試合中！スタンドへ上がって観戦できる',exitMsg:'ドームを出た'},
-  {name:'うみべ水族館',type:'landmark',landmark:'aquarium',x:-338,z:205,side:1,sign:'水族館',color:0x0d4d66,
-   item:{label:'水族館グッズ＋ドリンク',price:850,kind:'stamina'},returnPos:new THREE.Vector3(-310,0,205),gateYaw:Math.PI/2,exitYaw:-Math.PI/2,entranceYaw:Math.PI,
+  {name:'うみべ水族館',type:'landmark',landmark:'aquarium',x:-340,z:212,side:1,sign:'水族館',color:0x0d4d66,
+   item:{label:'水族館グッズ＋ドリンク',price:850,kind:'stamina'},returnPos:new THREE.Vector3(-312,0,212),gateYaw:Math.PI/2,exitYaw:-Math.PI/2,entranceYaw:Math.PI,
    bounds:{hx:34,hz:24,height:17},interior:new THREE.Vector3(4550,0,700),wallColor:0x1d3d56,floorColor:0xbcd2d8,lightPower:200,
    enterMsg:'うみべ水族館：大水槽・クラゲ・ペンギン、2F観覧デッキへ',exitMsg:'水族館を出た。湾岸の遊歩道'},
-  {name:'うみべ大観覧車',type:'landmark',landmark:'ferris',x:-318,z:272,side:1,sign:'観覧車',color:0x8a2d5b,
-   item:{label:'観覧車グッズ＋ジュース',price:650,kind:'stamina'},returnPos:new THREE.Vector3(-306,0,272),gateYaw:Math.PI/2,exitYaw:-Math.PI/2,entranceYaw:Math.PI,
+  {name:'うみべ大観覧車',type:'landmark',landmark:'ferris',x:-310,z:238,side:1,sign:'観覧車',color:0x8a2d5b,
+   item:{label:'観覧車グッズ＋ジュース',price:650,kind:'stamina'},returnPos:new THREE.Vector3(-298,0,238),gateYaw:Math.PI/2,exitYaw:-Math.PI/2,entranceYaw:Math.PI,
    bounds:{hx:26,hz:20,height:26},interior:new THREE.Vector3(4800,0,700),wallColor:0xf2e2ec,
    enterMsg:'うみべ大観覧車：乗り場からゴンドラに乗れる',exitMsg:'観覧車乗り場を出た'},
   // v54: enterable convenience stores spread across the wards (fictional names).
@@ -7004,7 +7009,7 @@ const missionDefs=[
   {kind:'escape',title:'手配を振り切る',target:new THREE.Vector3(-360,0,360),reward:10000},
   {kind:'photo',title:'みなみ展望塔の前で写真スポットに立つ',target:new THREE.Vector3(45,0,205),reward:4500,hold:3},
   {kind:'race',title:'チェックポイントへ急げ（車で）',target:new THREE.Vector3(-270,0,-180),reward:12000,needCar:true,timeLimit:75},
-  {kind:'highway',title:'都心環状高速の南入口へ行く',target:new THREE.Vector3(115,0,242),reward:5000},
+  {kind:'highway',title:'都心環状高速の南入口へ行く',target:new THREE.Vector3(90,0,242),reward:5000},
   {kind:'train',title:'駅から電車に乗る',target:new THREE.Vector3(0,0,-118),reward:6000},
   {kind:'escape',title:'手配を振り切る',target:new THREE.Vector3(-360,0,360),reward:10000},
   {kind:'delivery',title:'淀川の橋を渡って北へ',target:new THREE.Vector3(90,0,-405),reward:7000},
@@ -7092,7 +7097,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:76,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:77,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,deck:player.deck?player.deck.id:null,deckShop:player.deckShop,
@@ -7117,7 +7122,12 @@ function restoreSavedPosition(){
   player.insideHome=!!saved.insideHome;
   player.deck=saved.deck&&DECKS[saved.deck]?DECKS[saved.deck]:null;
   player.deckShop=Number.isFinite(saved.deckShop)?saved.deckShop:-1;
-  if(player.deck){player.insideHome=false;player.insideShop=-1;}
+  if(player.deck){player.insideHome=false;player.insideShop=-1;
+    const d=player.deck; // v77 supertall moved north: old deck saves clamp in
+    if(d.r){const dx=player.pos.x-d.x,dz=player.pos.z-d.z,dd=Math.hypot(dx,dz);
+      if(dd>d.r){player.pos.x=d.x+dx/dd*d.r;player.pos.z=d.z+dz/dd*d.r;}}
+    else{player.pos.x=clamp(player.pos.x,d.x-d.hx,d.x+d.hx);player.pos.z=clamp(player.pos.z,d.z-d.hz,d.z+d.hz);}
+    player.pos.y=d.y;}
   player.insideShop=Number.isFinite(saved.insideShop)&&saved.insideShop>=0&&saved.insideShop<shops.length?Math.floor(saved.insideShop):-1;
   if(player.insideHome)player.insideShop=-1;
   if(player.insideHome||player.insideShop>=0)player.pos.set(saved.pos.x,saved.pos.y,saved.pos.z);
@@ -12481,7 +12491,7 @@ function updateEnvironment(dt,now){
   hemi.color.copy(ENV_C.hemiNight).lerp(ENV_C.hemiDay,day).lerp(ENV_C.hemiDusk,dusk*.35);
   hemi.groundColor.copy(ENV_C.groundNight).lerp(ENV_C.groundDay,day);
   fillLight.intensity=lerp(.34,.05,day)+dusk*.12;fillLight.position.set(player.pos.x-140,150,player.pos.z-90);fillLight.target.position.copy(player.pos);
-  renderer.toneMappingExposure=lerp(.98,1.07,day)*(1-cloud*.06);
+  renderer.toneMappingExposure=lerp(1.01,1.10,day)*(1-cloud*.06); // v77
   sun.intensity=lerp(.06,3.65,day)*(1-cloud*.62);
   sun.color.copy(ENV_C.sunWarm).lerp(ENV_C.sunDay,clamp(day,0,1));
   const sunAngle=(worldState.hour-6)/12*Math.PI;
@@ -13136,7 +13146,7 @@ try{
   window.__frozenCount=frozen;
 }catch(e){console.warn('[freeze-static]',e);}
 function updateCellCulling(center){
-  const view=[330,285,240,200][qualityLevel]; // v75: fog hides the cut; fewer draw calls
+  const view=[330,285,228,192][qualityLevel]; // v77: fog hides the cut; fewer draw calls
   const high=player.deck||player.pos.y>42; // v76: decks see every spot
   for(const cell of _cellList){
     const vis=Math.hypot(cell.x-center.x,cell.z-center.z)<view;
@@ -13284,7 +13294,7 @@ function animateFrame(){
   if(frameCount%60===0){const{w,h}=viewSize();
     if(Math.abs(camera.aspect-w/h)>.01)syncRendererSize();} // v75 in-app browser chrome show/hide
   cullTimer-=dt;
-  if(cullTimer<=0){cullTimer=.5;const _cc=started?player.pos:camera.position;safe('cells',()=>updateCellCulling(_cc));safe('lights',()=>updateLightPool(_cc));const cullScale=[1,.5,.32,.2][qualityLevel]; // v71
+  if(cullTimer<=0){cullTimer=.5;const _cc=started?player.pos:camera.position;safe('cells',()=>updateCellCulling(_cc));safe('lights',()=>updateLightPool(_cc));const cullScale=[1,.5,.28,.18][qualityLevel]; // v77 far people/cars culled sooner; near detail kept
     for(const ped of peds)ped.group.visible=ped.active!==false&&ped.group.position.distanceToSquared(player.pos)<25600*cullScale; // visible <160m, less when quality drops
     for(const cat of cats)cat.g.visible=cat.g.position.distanceToSquared(player.pos)<25600*cullScale;
     for(const pg of pigeons)pg.g.visible=pg.g.position.distanceToSquared(player.pos)<25600||pg.state==='fly';
