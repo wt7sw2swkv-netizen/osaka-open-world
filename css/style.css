@@ -657,8 +657,10 @@ body.boating #wheelRim{border-color:#7a4a22;background:radial-gradient(circle,tr
 body.boating #wheelRim .spoke{background:#8a5a2e}
 body.boating #wheelRim b{background:radial-gradient(circle at 35% 35%,#d8b078,#7a4a22);border-color:#4a2c12}
 
-/* v77 mascon (train driving) */
-#masconControl{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:none;flex-direction:column;gap:6px;z-index:61;pointer-events:auto}
+/* v77 mascon (train driving); v79 moved above the action buttons so it
+   never overlaps 降りる/殴る/撃つ */
+#masconControl{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 166px);display:none;flex-direction:column;gap:6px;z-index:61;pointer-events:auto}
+body.train-drive #btnRun,body.train-drive #btnJump,body.train-drive #btnReload{display:none!important}
 body.train-drive #masconControl{display:flex}
 #masconControl button{min-width:104px;padding:13px 10px;border-radius:14px;border:2px solid rgba(255,255,255,.5);background:linear-gradient(180deg,#37474f,#14181d);color:#fff;font-weight:900;font-size:15px}
 #masconNotch{text-align:center;color:#fff;font-weight:900;font-size:14px;text-shadow:0 1px 4px #000;background:rgba(0,0,0,.45);border-radius:10px;padding:5px 4px}
