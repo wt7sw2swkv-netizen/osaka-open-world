@@ -2348,6 +2348,7 @@ const trainInteriorMat=stdMat(0xb9b2a2,.92); // v79 darker: cream blew out to wh
 const trainEndMat=stdMat(0x66727c,.85,.15); // gangway/cab end walls read as structure, not white
 const trainGlassClear=new THREE.MeshPhysicalMaterial({color:0x9fc4d8,roughness:.08,metalness:.05,transparent:true,opacity:.30,envMapIntensity:1.0,side:THREE.DoubleSide}); // windshield you can see through
 const trainSeatMat=stdMat(0x315a8c,.96);
+const _routeStripMats=new Map(); // v82 shared route-strip materials
 const bogieMat=stdMat(0x22262b,.62,.55);
 function makeTrainCar(line,isFront,isRear,carIndex=0){
   const g=new THREE.Group();scene.add(g);
@@ -2367,10 +2368,10 @@ function makeTrainCar(line,isFront,isRear,carIndex=0){
       // v80 wide windshield: slim pillars, low sill, high header and no
       // centre pillar, so the cab eye sees track/station/scenery instead
       // of a pillar + dial close-up (「まだ見えない」).
-      bodyParts.push(box(2.9,.85,.22,trainBodyMat,0,1.42,end*9.42,g)); // below window
-      bodyParts.push(box(2.9,.42,.22,trainBodyMat,0,3.38,end*9.42,g)); // header
-      for(const sx of[-1,1])bodyParts.push(box(.30,1.34,.22,trainBodyMat,sx*1.30,2.50,end*9.42,g));
-      const shield=box(2.32,1.28,.05,trainGlassClear,0,2.50,end*9.46,g,false);
+      bodyParts.push(box(2.9,.72,.22,trainBodyMat,0,1.36,end*9.42,g)); // below window
+      bodyParts.push(box(2.9,.34,.22,trainBodyMat,0,3.42,end*9.42,g)); // header
+      for(const sx of[-1,1])bodyParts.push(box(.18,1.52,.22,trainBodyMat,sx*1.36,2.49,end*9.42,g));
+      const shield=box(2.56,1.48,.05,trainGlassClear,0,2.49,end*9.46,g,false);
       shield.userData.windshield=true;glassParts.push(shield);
       const wiper=box(.04,.78,.04,darkMat,-.55,2.42,end*9.52,g,false);wiper.rotation.z=.5;detail.push(wiper);
       const wiper2=box(.04,.78,.04,darkMat,.55,2.42,end*9.52,g,false);wiper2.rotation.z=-.5;detail.push(wiper2);
@@ -2398,6 +2399,13 @@ function makeTrainCar(line,isFront,isRear,carIndex=0){
     if(outerEnd){
       // sloped cab nose, destination display and lights
       const nose=box(2.78,1.15,.85,trainBodyMat,0,1.48,end*9.72,g);nose.rotation.x=end*-.18;
+      // v82 front stripe, skirt and lamp housings
+      const frontStripe=box(2.62,.30,.06,stripeMat,0,1.94,end*10.02,g,false);detail.push(frontStripe);
+      const skirt=box(2.45,.55,.30,darkMat,0,.72,end*9.78,g,false);detail.push(skirt);
+      for(const side of[-1,1]){
+        const housing=box(.52,.34,.07,darkMat,side*.92,1.52,end*10.03,g,false);detail.push(housing);
+        const cabWin=box(.05,.72,.95,trainGlassMat,side*1.49,2.62,end*8.85,g,false);glassParts.push(cabWin);
+      }
       box(2.2,.52,.08,darkMat,0,3.18,end*9.58,g,false);
       const dest=new THREE.Mesh(planeGeo(1.9,.42),
         new THREE.MeshBasicMaterial({map:signTexture(line.name,line.css)}));
@@ -2413,6 +2421,7 @@ function makeTrainCar(line,isFront,isRear,carIndex=0){
     }
   }
   const doors=[],straps=[];
+  const doorLampMat=new THREE.MeshBasicMaterial({color:0x554411}); // v82 lit while doors open
   for(const side of[-1,1]){
     const x=side*1.475;
     bodyParts.push(box(.10,.92,18.8,trainBodyMat,x,1.52,0,g)); // lower side panel
@@ -2433,10 +2442,23 @@ function makeTrainCar(line,isFront,isRear,carIndex=0){
         doors.push(door);
       }
       box(.07,.18,1.72,darkMat,x,3.12,dc,g,false);
+      // v82 interior door lamp + route strip above each door
+      const lampIn=box(.04,.09,1.25,doorLampMat,side*1.40,3.20,dc,g,false);detail.push(lampIn);
+      if(!_routeStripMats.has(line.name))_routeStripMats.set(line.name,
+        new THREE.MeshBasicMaterial({map:signTexture(line.name,line.css)}));
+      const routeStrip=new THREE.Mesh(planeGeo(1.55,.30),_routeStripMats.get(line.name));
+      routeStrip.position.set(side*1.41,3.34,dc);routeStrip.rotation.y=side>0?-Math.PI/2:Math.PI/2;
+      g.add(routeStrip);detail.push(routeStrip);
     }
     // interior: bench seats, seat backs, straps, poles, adverts, ceiling lights
     const seat=box(.52,.18,15.8,trainSeatMat,side*1.08,1.42,0,g,false);detail.push(seat);
     const back=box(.16,.72,15.8,trainSeatMat,side*1.34,1.82,0,g,false);detail.push(back);
+    // v82 luggage rack + priority-seat ends
+    const rack=box(.42,.04,15.8,steelMat,side*1.16,3.02,0,g,false);detail.push(rack);
+    for(const ez of[-7.35,7.35]){
+      const prio=box(.54,.20,1.05,stdMat(0xc25e3a,.96),side*1.08,1.44,ez,g,false);detail.push(prio);
+      const prioBack=box(.17,.74,1.05,stdMat(0xc25e3a,.96),side*1.34,1.84,ez,g,false);detail.push(prioBack);
+    }
     for(let z=-7.2;z<=7.2;z+=1.8){
       const strap=new THREE.Mesh(cachedGeo('strap',()=>new THREE.TorusGeometry(.11,.018,6,14)),whiteMat);
       strap.position.set(side*.72,2.72,z);strap.rotation.y=Math.PI/2;strap.userData.phase=z*.37+side;g.add(strap);detail.push(strap);straps.push(strap);
@@ -2477,35 +2499,40 @@ function makeTrainCar(line,isFront,isRear,carIndex=0){
   for(let z=-7.5;z<=7.5;z+=3){
     const light=box(1.35,.06,1.9,basicMat(0xfff6d8),0,3.42,z,g,false);detail.push(light);
   }
+  let cabSeatParts=null,cabNeedle=null,cabLever=null,cabBrakeLever=null;
   if(isFront){ // v79 cab: desk, mascon lever, speedometer, partition
-    // v80 low, compact desk/panel: sits in the bottom of the cab view
-    const desk=box(2.15,.48,.52,darkMat,0,1.58,9.04,g,false);detail.push(desk);
-    const panel=box(2.0,.36,.08,stdMat(0x2b333b,.5,.3),0,2.02,9.20,g,false);panel.rotation.x=-.28;detail.push(panel);
+    // v82 low, compact desk/panel: the v81 eye sat BEHIND the driver
+    // seat, so its backrest/headrest filled the lower half of the
+    // screen as a pale box (「電車の運転席 なんでこーなった？」).
+    const desk=box(1.72,.36,.46,darkMat,.18,1.50,9.08,g,false);detail.push(desk);
+    const panel=box(1.58,.28,.07,stdMat(0x2b333b,.5,.3),.18,1.88,9.22,g,false);panel.rotation.x=-.28;detail.push(panel);
     // v79 instrument cluster: speedometer + pressure gauge + lamps,
     // readable from the driver seat (「運転席もない」)
-    for(const [dx,r] of[[.58,.13],[.20,.09],[-.14,.09]]){
+    for(const [dx,r] of[[.62,.105],[.28,.075],[-.02,.075]]){
       const dial=new THREE.Mesh(cachedGeo('cabDial'+r,()=>new THREE.CircleGeometry(r,20)),basicMat(0xf4f7fa));
-      dial.position.set(dx,2.06,9.14);dial.rotation.y=Math.PI;dial.rotation.x=.28;g.add(dial);detail.push(dial);
-      const needle=box(.018,r*1.5,.02,basicMat(0xc22e2e),dx,2.06,9.12,g,false);
-      needle.rotation.z=-.8;needle.rotation.x=.28;detail.push(needle);
+      dial.position.set(dx,1.91,9.16);dial.rotation.y=Math.PI;dial.rotation.x=.28;g.add(dial);detail.push(dial);
+      const needle=box(.015,r*1.5,.02,basicMat(0xc22e2e),dx,1.91,9.14,g,false);
+      needle.rotation.z=-.8;needle.rotation.x=.28;detail.push(needle);if(dx>.5)cabNeedle=needle; // v82 live speedometer
     }
     for(let i=0;i<5;i++){
-      const lamp=new THREE.Mesh(cachedGeo('cabLamp',()=>new THREE.CircleGeometry(.045,10)),
+      const lamp=new THREE.Mesh(cachedGeo('cabLamp',()=>new THREE.CircleGeometry(.038,10)),
         basicMat([0x37d67a,0xffc93c,0xff5a4d,0x4db8ff,0x37d67a][i]));
-      lamp.position.set(-.62+i*.15,1.88,9.13);lamp.rotation.y=Math.PI;lamp.rotation.x=.28;g.add(lamp);detail.push(lamp);
+      lamp.position.set(-.42+i*.13,1.76,9.15);lamp.rotation.y=Math.PI;lamp.rotation.x=.28;g.add(lamp);detail.push(lamp);
     }
-    const lever=box(.06,.42,.06,steelMat,.30,1.94,8.86,g,false);lever.rotation.x=-.5;detail.push(lever);
-    const knob=new THREE.Mesh(cachedGeo('cabKnob',()=>new THREE.SphereGeometry(.085,10,8)),darkMat);
-    knob.position.set(.30,2.16,8.76);g.add(knob);detail.push(knob);
-    const brakeLever=box(.05,.38,.05,steelMat,.94,1.92,8.88,g,false);brakeLever.rotation.x=.45;detail.push(brakeLever);
-    const brakeKnob=new THREE.Mesh(cachedGeo('cabKnob',()=>new THREE.SphereGeometry(.085,10,8)),basicMat(0xc22e2e));
-    brakeKnob.position.set(.94,2.12,8.98);g.add(brakeKnob);detail.push(brakeKnob);
-    // driver seat (cushion, backrest, pedestal) at the right-hand desk
+    const lever=box(.055,.36,.055,steelMat,.34,1.82,8.90,g,false);lever.rotation.x=-.5;detail.push(lever);cabLever=lever;
+    const knob=new THREE.Mesh(cachedGeo('cabKnob',()=>new THREE.SphereGeometry(.075,10,8)),darkMat);
+    knob.position.set(.34,2.01,8.82);g.add(knob);detail.push(knob);
+    const brakeLever=box(.045,.34,.045,steelMat,.92,1.80,8.92,g,false);brakeLever.rotation.x=.45;detail.push(brakeLever);cabBrakeLever=brakeLever;
+    const brakeKnob=new THREE.Mesh(cachedGeo('cabKnob',()=>new THREE.SphereGeometry(.075,10,8)),basicMat(0xc22e2e));
+    brakeKnob.position.set(.92,1.98,9.00);g.add(brakeKnob);detail.push(brakeKnob);
+    // driver seat (cushion, backrest, pedestal) at the right-hand desk;
+    // hidden from the seated first-person eye so it cannot block the view
     const seatMat2=stdMat(0x274b73,.95);
     const cushion=box(.58,.16,.55,seatMat2,.62,1.52,8.02,g,false);detail.push(cushion);
     const backrest=box(.58,.85,.15,seatMat2,.62,2.02,7.72,g,false);backrest.rotation.x=.10;detail.push(backrest);
     const pedestal=box(.34,.42,.34,darkMat,.62,1.24,8.02,g,false);detail.push(pedestal);
     const headrest=box(.34,.22,.12,seatMat2,.62,2.58,7.68,g,false);detail.push(headrest);
+    cabSeatParts=[cushion,backrest,pedestal,headrest];
     for(const sx of[-1,1]){const part=box(.58,2.45,.12,trainInteriorMat,sx*1.16,2.28,7.02,g,false);detail.push(part);}
     const partTop=box(2.9,.55,.12,trainInteriorMat,0,3.28,7.02,g,false);detail.push(partTop);
     const cabSign=new THREE.Mesh(planeGeo(1.5,.4),new THREE.MeshBasicMaterial({map:signTexture('運転室',line.css),side:THREE.DoubleSide}));
@@ -2546,7 +2573,7 @@ function makeTrainCar(line,isFront,isRear,carIndex=0){
   addProxy(2.98,.20,19.1,0,3.66,0);addProxy(2.98,.20,19.1,0,.92,0);
   if(isFront)addProxy(2.98,2.86,.20,0,2.28,9.52);
   if(isRear)addProxy(2.98,2.86,.20,0,2.28,-9.52);
-  return {group:g,doors,wheels,detail,pantograph,straps,proxy:proxies[0],proxies,glassParts,bodyParts,stripeMat,glassBroken:0};
+  return {group:g,doors,wheels,detail,pantograph,straps,proxy:proxies[0],proxies,glassParts,bodyParts,stripeMat,glassBroken:0,cabSeatParts,cabNeedle,cabLever,cabBrakeLever,doorLampMat};
 }
 function makeTrain(line,startS,dir=1){
   const cars=[];
@@ -2567,6 +2594,15 @@ function trainStationDistance(train){
   const st=train.nextStation;if(!st)return 999;
   if(train.line.loop)return (((st.s-train.s)*train.dir)%train.line.total+train.line.total)%train.line.total;
   return (st.s-train.s)*train.dir;
+}
+// v82 signed distance: negative once the station is behind the train,
+// including on loop lines (where the plain distance wraps to ~total and
+// the old pass check could miss the crossing entirely).
+function trainStationSignedDistance(train){
+  const st=train.nextStation;if(!st)return 999;
+  let d=(st.s-train.s)*train.dir;
+  if(train.line.loop){const total=train.line.total;d=((d%total)+total)%total;if(d>total/2)d-=total;}
+  return d;
 }
 // v80 passenger service: complaints (passing a station, stopping off the
 // mark, forgetting the doors, blocking a road crossing), praise/bonus for
@@ -2621,6 +2657,18 @@ function trainPraise(train,station,err){
   saveProgress();
   return true;
 }
+// v82 opening the doors near a station judges the stop position
+// (praise within 5m, offset complaint beyond) and marks the station
+// served, so departing afterwards is not also a pass complaint.
+// Returns true when a praise/complaint message was shown.
+function judgeTrainDoorOpen(train){
+  const err=Math.abs(trainStationSignedDistance(train));
+  if(err>=25)return false;
+  train.dwell=Math.max(train.dwell,10);train.station=train.nextStation;
+  train.stoppedStation=train.nextStation;train.stationServed=true;train.stopJudged=true;
+  return err<=5?trainPraise(train,train.nextStation,err)
+    :trainComplaint(train,'offset',train.nextStation,err);
+}
 function advanceTrainNextStation(train){
   const line=train.line,idx=line.stations.indexOf(train.nextStation);
   if(!line.loop&&(idx===0&&train.dir<0||idx===line.stations.length-1&&train.dir>0))train.dir*=-1;
@@ -2628,7 +2676,7 @@ function advanceTrainNextStation(train){
   train.nextStation=line.stations[clamp(ni,0,line.stations.length-1)];
   train.station=null;train.approachAnnounced=false;train.stopJudged=false;
   train.doorOpened=false;train.serviceStation=null;train.serviceKinds=null;
-  train.prevStationDist=null;
+  train.prevStationDist=null;train.stoppedStation=null;train.stationServed=false;
   train.departAt=performance.now()/1000;
   train.sectionPar=Math.max(8,Math.abs(trainStationDistance(train))/11.5);
   return train.nextStation;
@@ -2651,12 +2699,20 @@ function updateTrain(train,dt,now){
     // v79: a stolen train never departs on its own -- doors stay open
     // while you are in the cabin or have stepped off nearby.
     if(train.stolen){train.dwell=Math.max(train.dwell,6);train.doorOpen=clamp(train.doorOpen+dt*3.6,0,1);}
+    // v82: a player-driven train never auto-departs / auto-advances the
+    // next station while the doors are open (that silently skipped the
+    // station service judgement, so passing later drew no complaint).
+    if(train.playerDrive&&player.train===train){
+      train.dwell=Math.max(train.dwell,6);train.speed=0;train.accel=0;
+      train.doorOpen=clamp(train.doorOpen+dt*3.6,0,1);
+    }else{
     train.dwell-=dt;train.speed=0;train.accel=0;
     if(train.dwell<3&&!train.doorWarned){train.doorWarned=true;if(player.train===train||player.station===train.station){message('ドアが閉まります',1.6);beep(988,.12,'sine',.045);setTimeout(()=>beep(988,.12,'sine',.045),220);showSubtitle('駅放送「ドアが閉まります」',1.9);voiceAt(player.pos,{female:true,pitch:232,dur:1.0,vol:.04,maxDist:30});}}
     train.doorOpen=clamp(train.doorOpen+(train.dwell<3?-dt*1.5:dt*3.6),0,1); // v72 doors open fast so boarding starts at once
     // If the player is on this platform, hold the train a while so boarding is easy (capped).
     if(typeof player!=='undefined'&&player.station===train.station&&player.queuedBoard!==train&&train.dwell<7&&(train.holdForPlayer||0)<16){train.dwell=7;train.holdForPlayer=(train.holdForPlayer||0)+dt;train.doorWarned=false;} // v72 shorter hold; reservation boards instantly anyway
-    if(train.dwell<=0){
+    }
+    if(train.dwell<=0&&!(train.playerDrive&&player.train===train)){
       advanceTrainNextStation(train);
       if(player.train===train)message(`${line.name}：次は ${train.nextStation.name}駅`,3);
     }
@@ -2691,32 +2747,52 @@ function updateTrain(train,dt,now){
       train.speed=0;train.accel=0;train.notch=0;train.emergencyStop=false;
       if(player.train===train){message('非常ブレーキで停車した。どこでも「降りる」/ドアボタンでドアを開けられる',3.4);beep(392,.16,'sine',.055);}
     }
+    const beforeSigned=trainStationSignedDistance(train); // v82
     train.s+=train.dir*train.speed*dt;
     if(line.loop)train.s=((train.s%line.total)+line.total)%line.total;
     else train.s=clamp(train.s,0,line.total);
-    // v80: passing the station without stopping = passenger complaint,
-    // and the next station advances (it used to stay behind forever).
+    // v82 passenger service judgement, rebuilt on the SIGNED distance.
+    // v80/v81 compared the wrapped/unsigned distance with a stale
+    // prevStationDist (only updated in one branch, reset by the dwell
+    // auto-advance), so a station could be passed with no complaint --
+    // and the follow-up message overwrote the complaint message in the
+    // same frame anyway (「クレームない すぎてんのに」).
     if(train.playerDrive&&player.train===train){
-      const after=trainStationDistance(train);
-      const prev=train.prevStationDist;
-      // loop lines wrap the distance back to ~total instead of going negative
-      if(prev!==undefined&&prev!==null&&prev<80&&prev>-80&&(after<=-1.5||after>prev+30)){
-        const passed=train.nextStation;
-        trainComplaint(train,'pass',passed);
-        advanceTrainNextStation(train);
-        message(`次は ${train.nextStation.name}駅。止まってドアを開けると評価が戻る`,3.2);
-      }else train.prevStationDist=after;
+      const afterSigned=trainStationSignedDistance(train);
+      const station=train.nextStation;
+      if(train.speed<.25&&Math.abs(afterSigned)<9){
+        train.stoppedStation=station;
+        if(!train.stopJudged){
+          train.stopJudged=true;
+          const err=Math.abs(afterSigned);
+          if(err<=5)trainPraise(train,station,err);
+          else trainComplaint(train,'offset',station,err);
+        }
+      }
+      if(Math.abs(afterSigned)>14&&train.stoppedStation!==station)train.stopJudged=false;
+      const crossed=beforeSigned>0&&afterSigned<=0;
+      const alreadyBehind=afterSigned<-3&&afterSigned>-120;
+      if(crossed||alreadyBehind){
+        if(train.stoppedStation===station||train.stationServed){
+          // stopped here: once actually departing, leaving without
+          // opening the doors = complaint, then advance to next station
+          if(train.speed>=1.2){
+            if(!train.doorOpened)trainComplaint(train,'door',station);
+            advanceTrainNextStation(train);
+            message(`発車：次は ${train.nextStation.name}駅`,2.8);
+          }
+        }else if(train.speed>=1.2||afterSigned<-3){
+          trainComplaint(train,'pass',station);
+          advanceTrainNextStation(train);
+          // keep the complaint visible: do not overwrite it this frame
+          setTimeout(()=>{if(player.train===train)message(`次は ${train.nextStation.name}駅。止まってドアを開けると評価が戻る`,3.2);},2600);
+        }
+      }
+      train.prevStationDist=afterSigned;
     }
-    if(train.playerDrive&&player.train===train&&train.speed<.25&&dist<9&&!train.stopJudged){
-      train.stopJudged=true;
-      const err=Math.abs(dist);
-      if(err<=5)trainPraise(train,train.nextStation,err);
-      else trainComplaint(train,'offset',train.nextStation,err);
-    }
-    if(dist>14)train.stopJudged=false;
     // v80: stopped over a road crossing (踏切) for a while = complaint.
     if(train.speed>3)train.hasMoved=true;
-    if(train.playerDrive&&player.train===train&&train.hasMoved&&train.speed<.3&&line.type!=='subway'&&dist>16){
+    if(train.playerDrive&&player.train===train&&train.hasMoved&&train.speed<.3&&line.type!=='subway'&&Math.abs(trainStationSignedDistance(train))>16){
       const cp=pointAtDistance(line,train.s);
       const overRoad=ROADS.some(r=>Math.abs(cp.x-r)<12||Math.abs(cp.z-r)<12);
       if(overRoad){train.crossingStopT=(train.crossingStopT||0)+dt;
@@ -2734,6 +2810,20 @@ function updateTrain(train,dt,now){
       }
     }
   }
+  // v82 door chime on open/close + brake squeal while braking hard
+  if(player.train===train){
+    const wasOpen=(train.prevDoorOpen||0)>.5,isOpen=train.doorOpen>.5;
+    if(isOpen&&!wasOpen){beep(880,.14,'sine',.05);setTimeout(()=>beep(1175,.18,'sine',.045),160);}
+    if(!isOpen&&wasOpen){beep(1175,.12,'sine',.045);setTimeout(()=>beep(880,.16,'sine',.04),150);}
+    train.soundCd=(train.soundCd||0)-dt;
+    if(train.playerDrive&&(train.notch||0)<=-3&&train.speed>4&&train.soundCd<=0){
+      train.soundCd=.9;noiseBurst(.35,.028,3400); // brake squeal
+    }
+    if(train.playerDrive&&(train.notch||0)>=3&&train.speed>2&&train.speed<13&&train.soundCd<=0){
+      train.soundCd=1.1;beep(180+train.speed*22,.5,'sawtooth',.016,120); // motor rise
+    }
+  }
+  train.prevDoorOpen=train.doorOpen;
   // Place cars along the path (curves, lateral double-track offset, sway/lean)
   train.cars.forEach((car,i)=>{
     const carS=train.s+train.dir*(30.6-i*20.4);
@@ -2753,6 +2843,15 @@ function updateTrain(train,dt,now){
     car.group.visible=near;
     const showDetail=player.train===train||car.group.position.distanceToSquared(player.pos)<3600;
     for(const d of car.detail)d.visible=showDetail;
+    // v82 seated first-person eye is in front of the seat back; hide the
+    // seat itself so no pale box can fill the lower screen.
+    if(car.cabSeatParts&&player.train===train&&player.trainCab&&player.view==='first')
+      for(const d of car.cabSeatParts)d.visible=false;
+    // v82 live cab instruments + door lamps
+    if(car.doorLampMat)car.doorLampMat.color.setHex(train.doorOpen>.25?0xffc93c:0x554411);
+    if(car.cabNeedle)car.cabNeedle.rotation.z=.9-1.8*clamp(train.speed/18,0,1);
+    if(car.cabLever)car.cabLever.rotation.x=-.5-Math.max(0,train.notch||0)*.07;
+    if(car.cabBrakeLever)car.cabBrakeLever.rotation.x=.45+Math.max(0,-(train.notch||0))*.07;
     if(showDetail&&car.straps)for(const strap of car.straps)strap.rotation.x=clamp(-train.accel*.16,-.24,.24)+Math.sin(now*2.3+train.sway+strap.userData.phase)*.045*clamp(train.speed/18,0,1);
   });
 }
@@ -7417,7 +7516,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:81,trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:82,trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,deck:player.deck?player.deck.id:null,deckShop:player.deckShop,
@@ -10363,12 +10462,10 @@ function interact(){
             // v80 doors open anywhere you stop; at a station the stop
             // position is judged (praise / offset complaint).
             train.doorOpen=1;train.doorOpened=true;
-            const sd=trainStationDistance(train),err=Math.abs(sd);
-            if(err<9){train.dwell=Math.max(train.dwell,10);train.station=train.nextStation;
-              if(err<=5)trainPraise(train,train.nextStation,err);
-              else trainComplaint(train,'offset',train.nextStation,err);}
-            message(err<9?'ドアを開けた。発車はマスコンを入れる。もう一度「調べる」で客席へ'
-              :'駅以外でドアを開けた。「降りる」でここから降りられる。もう一度「調べる」で客席へ',3.2);beep(784,.14,'sine',.05);
+            const judged=judgeTrainDoorOpen(train); // v82 signed-distance judgement
+            if(!judged)message(Math.abs(trainStationSignedDistance(train))<25?'ドアを開けた。発車はマスコンを入れる。もう一度「調べる」で客席へ'
+              :'駅以外でドアを開けた。「降りる」でここから降りられる。もう一度「調べる」で客席へ',3.2);
+            beep(784,.14,'sine',.05);
           }else{ // v79 driver seat -> passenger cabin (bus rules)
             train.notch=0;player.trainCab=false;player.trainSeated=false;
             player.trainOffset=train.dir*27.5;player.trainLateral=0;player.trainMoveAt=performance.now()/1000;
@@ -10388,6 +10485,13 @@ function interact(){
         message('運転士がいる。倒すか脅せば運転を奪える（殴る/撃つ。近くで撃っても脅せる）',3);beep(330,.1,'sine',.05);return;
       }
       train.playerDrive=true;train.stolen=true;train.notch=0;train.dwell=0;
+      // v82 service state at takeover: if we are at the next station,
+      // it counts as served (doors were open to board); otherwise the
+      // signed-distance crossing check arms from here.
+      train.prevStationDist=trainStationSignedDistance(train);
+      train.stoppedStation=null;train.stationServed=false;train.stopJudged=false;train.doorOpened=false;
+      if(Math.abs(train.prevStationDist)<9){train.stoppedStation=train.nextStation;
+        train.stationServed=true;train.doorOpened=true;train.station=train.nextStation;}
       player.trainCab=true;player.trainSeated=false;
       {const hp=pointAtDistance(train.line,train.s+player.trainOffset);
        player.yaw=Math.atan2(-hp.tx*train.dir,-hp.tz*train.dir);player.pitch=-.01;} // face the windshield
@@ -10764,12 +10868,13 @@ holdButton('btnFlyUp',()=>flyUp=true,()=>flyUp=false);
     if(d>0)t.emergencyStop=false;
     t.notch=clamp((t.notch||0)+d,-5,5);
     beep(t.notch>0?880:t.notch<0?520:660,.07,'sine',.05);
-    if(t.notch>0&&t.dwell>0){
+    if(t.notch>0&&(t.dwell>0||t.stationServed)){
       // v80 departing a station stop without opening the doors = complaint
-      if(t.station&&!t.doorOpened)trainComplaint(t,'door',t.station);
+      const complained=t.station&&!t.doorOpened?trainComplaint(t,'door',t.station):false;
       t.dwell=0;t.doorOpen=0;
       advanceTrainNextStation(t);
-      message(`発車：次は${t.nextStation.name}駅`,2.6);}};
+      if(complained)setTimeout(()=>{if(player.train===t)message(`発車：次は${t.nextStation.name}駅`,2.6);},2600);
+      else message(`発車：次は${t.nextStation.name}駅`,2.6);}};
   holdButton('masconUp',()=>notchStep(1),null,true);
   holdButton('masconDown',()=>notchStep(-1),null,true);
   window.__notchStep=notchStep;
@@ -10822,11 +10927,8 @@ holdButton('btnFlyUp',()=>flyUp=true,()=>flyUp=false);
   const toggleTrainDoors=()=>{const t=player.train;if(!t||!t.playerDrive)return;
     if(t.speed>.4){message('走行中はドアを開けられない。止まってから',2.2);beep(220,.1,'square',.045);return;}
     if(t.doorOpen<.5){t.doorOpen=1;t.doorOpened=true;
-      const sd=trainStationDistance(t),err=Math.abs(sd);
-      if(err<9){t.dwell=Math.max(t.dwell,10);t.station=t.nextStation;
-        if(err<=5)trainPraise(t,t.nextStation,err);
-        else trainComplaint(t,'offset',t.nextStation,err);}
-      message(err<9?'ドアを開けた':'駅以外でドアを開けた。「降りる」でここから降りられる',3);
+      const judged=judgeTrainDoorOpen(t); // v82
+      if(!judged)message(Math.abs(trainStationSignedDistance(t))<25?'ドアを開けた':'駅以外でドアを開けた。「降りる」でここから降りられる',3);
       beep(784,.14,'sine',.05);noiseBurst(.18,.05,1200);}
     else{t.doorOpen=0;message('ドアを閉めた',2);beep(587,.12,'sine',.045);noiseBurst(.15,.045,900);}};
   holdButton('masconDoor',toggleTrainDoors,null,true);
@@ -11021,11 +11123,12 @@ function updatePlayer(dt,now){
     updateWeaponVisibility();
     if(fist.visible)poseFirstPersonFist();
     if(player.trainCab&&player.view==='first'){
-      // v80 driver-seat eye: behind/above the seat, ~2.3m from the wide
-      // windshield, low panel in the bottom of frame, track/station/
-      // scenery ahead (v79 eye was 1.5m from a huge dial + pillar).
-      const eyePt=pointAtDistance(line,train.s+train.dir*37.72);
-      camera.position.set(eyePt.x+eyePt.nx*(trackLateral+train.dir*.55),line.y+2.72,eyePt.z+eyePt.nz*(trackLateral+train.dir*.55));
+      // v82 driver-seat eye: seated IN the seat (offset 38.45, in front
+      // of the backrest at 38.32), ~1.6m from the wide windshield.
+      // v80/v81 put the eye at 37.72, behind the seat, so the backrest
+      // and headrest filled the lower half of the screen.
+      const eyePt=pointAtDistance(line,train.s+train.dir*38.45);
+      camera.position.set(eyePt.x+eyePt.nx*(trackLateral+train.dir*.58),line.y+2.62,eyePt.z+eyePt.nz*(trackLateral+train.dir*.58));
       cameraPos.copy(camera.position);
       if(!lookPointer){ // settle back to looking down the track
         const fwdYaw=Math.atan2(-eyePt.tx*train.dir,-eyePt.tz*train.dir);
@@ -11698,7 +11801,11 @@ function updatePlayer(dt,now){
     // view (the pink/black slab); the low dashboard overlay remains.
     if(car.bodyGroup)car.bodyGroup.visible=player.view!=='first';
     for(const fg of car.frontWheelGroups||[])fg.visible=player.view!=='first';
-    if(cockpit.visible){if(cockpitNeedle)cockpitNeedle.rotation.z=lerp(.85,-.85,clamp(Math.abs(car.speed)/38,0,1));cockpit.position.y=-.10+Math.sin(car.bounce)*.006*clamp(Math.abs(car.speed)/24,0,1);}
+    if(cockpit.visible){if(cockpitNeedle)cockpitNeedle.rotation.z=lerp(.85,-.85,clamp(Math.abs(car.speed)/38,0,1));
+      // v82 bus cab sits lower/smaller so the dash stays in the bottom
+      // of frame (own body/seat are already hidden in first person).
+      const busCab=car.type==='bus';cockpit.scale.setScalar(busCab?.80:.88);
+      cockpit.position.y=(busCab?-.19:-.10)+Math.sin(car.bounce)*.006*clamp(Math.abs(car.speed)/24,0,1);}
     const behindYaw=car.angle+Math.PI;
     if(!lookPointer&&Math.abs(car.speed)>2)player.yaw=angleLerp(player.yaw,behindYaw,1-Math.pow(.01,dt));
     if(player.view==='first'){
@@ -13750,7 +13857,7 @@ function updateHUD(dt){
   document.body.classList.toggle('train-drive',player.mode==='train'&&!!(player.train&&player.train.playerDrive));
   document.body.classList.toggle('train-cab',player.mode==='train'&&!!(player.train&&player.train.playerDrive&&player.trainCab));
   {const mn=$('masconNotch');if(mn&&player.train)mn.textContent=(player.train.notch||0)>0?'力行'+player.train.notch:(player.train.notch||0)<0?'ブレーキ'+(-player.train.notch):'惰行';}
-  $('speed').textContent=player.mode==='boat'&&player.boat?`${Math.round(Math.abs(player.boat.speed)*3.6)} km/h`:player.mode==='bike'?`${Math.round(Math.abs(player.bikeSpeed)*3.6)} km/h`:player.mode==='fly'&&player.aircraft?`${Math.round(Math.abs(player.aircraft.speed)*3.6)} km/h　高度${Math.max(0,Math.round(player.aircraft.group.position.y))}m`:player.mode==='drive'&&player.car?`${Math.round(Math.abs(player.car.speed)*3.6)} km/h　${player.car.own?'自分の':''}${CAR_LABELS[player.car.police?'police':player.car.type]||''}　ブースト${Math.round(player.boost)}%${player.car.health<player.car.maxHealth*.92?`　損傷${Math.round((1-player.car.health/player.car.maxHealth)*100)}%`:''}`:player.mode==='train'&&player.train?`${Math.round(player.train.speed*3.6)} km/h${player.train.playerDrive&&player.trainCab?`　マスコン${(player.train.notch||0)>0?'力行'+player.train.notch:(player.train.notch||0)<0?'ブレーキ'+(-player.train.notch):'惰行'}　${player.train.nextStation.name}まで${Math.max(0,Math.round(trainStationDistance(player.train)))}m　評価${player.trainRating??100}・クレーム${player.trainComplaints||0}`:''}${player.train.health<(player.train.maxHealth||650)*.92?`　損傷${Math.round((1-player.train.health/(player.train.maxHealth||650))*100)}%`:''}`:player.mode==='bus'&&player.bus?`${Math.round(Math.abs(player.bus.speed)*3.6)} km/h`:(player.stamina<96?`スタミナ ${Math.round(player.stamina)}`:'');
+  $('speed').textContent=player.mode==='boat'&&player.boat?`${Math.round(Math.abs(player.boat.speed)*3.6)} km/h`:player.mode==='bike'?`${Math.round(Math.abs(player.bikeSpeed)*3.6)} km/h`:player.mode==='fly'&&player.aircraft?`${Math.round(Math.abs(player.aircraft.speed)*3.6)} km/h　高度${Math.max(0,Math.round(player.aircraft.group.position.y))}m`:player.mode==='drive'&&player.car?`${Math.round(Math.abs(player.car.speed)*3.6)} km/h　${player.car.own?'自分の':''}${CAR_LABELS[player.car.police?'police':player.car.type]||''}　ブースト${Math.round(player.boost)}%${player.car.health<player.car.maxHealth*.92?`　損傷${Math.round((1-player.car.health/player.car.maxHealth)*100)}%`:''}`:player.mode==='train'&&player.train?`${Math.round(player.train.speed*3.6)} km/h${player.train.playerDrive&&player.trainCab?`　マスコン${(player.train.notch||0)>0?'力行'+player.train.notch:(player.train.notch||0)<0?'ブレーキ'+(-player.train.notch):'惰行'}　${player.train.nextStation.name}まで${(()=>{const sd=Math.round(trainStationSignedDistance(player.train));return sd>=0?sd+'m':'過ぎ'+(-sd)+'m';})()}　評価${player.trainRating??100}・クレーム${player.trainComplaints||0}`:''}${player.train.health<(player.train.maxHealth||650)*.92?`　損傷${Math.round((1-player.train.health/(player.train.maxHealth||650))*100)}%`:''}`:player.mode==='bus'&&player.bus?`${Math.round(Math.abs(player.bus.speed)*3.6)} km/h`:(player.stamina<96?`スタミナ ${Math.round(player.stamina)}`:'');
   if((minimapTick++%3)===0)drawMinimap();
 }
 // GTA-style compass strip: cardinal ticks scroll with heading, ◆ marks the mission bearing.
