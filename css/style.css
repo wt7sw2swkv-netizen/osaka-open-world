@@ -757,5 +757,13 @@ body.boating #wheelControl,body.driving #wheelControl{width:104px;height:104px;r
 #liveComments{position:absolute;right:max(8px,env(safe-area-inset-right));top:32%;width:150px;z-index:43;pointer-events:none;color:#fff;font-size:11px;line-height:1.5;text-shadow:0 1px 3px #000;background:rgba(0,0,0,.32);border-radius:10px;padding:6px 8px}
 #liveComments b{color:#ff8a80}
 #funBar{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 92px);left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:45}
-#funBar button{background:rgba(10,40,70,.88);color:#fff;border:1.5px solid rgba(255,255,255,.65);border-radius:999px;padding:8px 14px;font-weight:900;font-size:13px;pointer-events:auto}
+/* v87: #hud *{pointer-events:none!important} (v46) also killed these
+   buttons -- 「上のボタン反応しない」. Re-enable just the fun bar. */
+#hud #funBar,#hud #funBar button{pointer-events:auto!important}
+#funBar button{background:rgba(10,40,70,.88);color:#fff;border:1.5px solid rgba(255,255,255,.65);border-radius:999px;padding:8px 14px;font-weight:900;font-size:13px;pointer-events:auto;touch-action:none;cursor:pointer;-webkit-user-select:none;user-select:none}
+#funBar button.on{background:rgba(255,210,63,.95);color:#151515}
+/* v87 police alert smaller so it does not cover the view */
+#policeAlert{width:min(320px,64vw);padding:7px 10px 8px}
+#policeAlert b{font-size:clamp(15px,3.6vw,20px)}
+#policeAlert span{font-size:11.5px}
 #funBar.hidden,#newsTicker.hidden,#liveComments.hidden{display:none}
