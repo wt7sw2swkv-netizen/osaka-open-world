@@ -5208,16 +5208,28 @@ function witnessCrime(pos,opts={}){
   const police=witnesses.find(w=>w.police&&w.seen);
   if(police){
     if(now<(witnessCd[key+':police']||0))return 'police';
-    witnessCd[key+':police']=now+(opts.policeCd??9); // v87 slower escalation
-    witnessCd[key]=now+(opts.cd??14); // v87
+    witnessCd[key+':police']=now+(opts.policeCd??25); // v89
+    witnessCd[key]=now+Math.max(opts.cd??0,75); // v89 reports are rare
     if(addWantedTo(cap,stars))message(`警察に見られた！${opts.label||'犯行'}`,2.4);
     return 'police';
   }
+  // v89 gunfire by itself NEVER brings a civilian report or stars --
+  // only police who actually see it (above), or a person/property
+  // actually harmed (those call with other keys). Sound alone never
+  // reports either: heard-only witnesses are dropped. Remaining crimes
+  // are reported only occasionally, by someone who saw it, with a long
+  // cooldown between reports.
+  if(key==='gunfire')return false;
+  const seenWitnesses=witnesses.filter(w=>w.seen);
+  if(!seenWitnesses.length)return false;
   if(now<(witnessCd[key]||0))return 'witnessed';
-  witnessCd[key]=now+(opts.cd??14); // v87
-  const witness=witnesses[0];
+  witnessCd[key]=now+Math.max(opts.cd??0,75); // v89
+  const witness=seenWitnesses[0];
+  const baseChance={violence:.14,property:.05,animal:.05,carjack:.22,airjack:.22,robbery:.30,policeCar:.20,severeCrash:.10}[key]??.08;
+  const reportChance=witness.victim?Math.min(.55,baseChance*2.6):baseChance;
+  if(Math.random()>=reportChance)return 'witnessed'; // saw it, but did not report
   if(witness.kind==='ped'&&witness.obj){
-    const wp=witness.obj;wp.reportT=Math.max(wp.reportT||0,rand(3.4,5.5)); /* v87 */ wp.reaction='report';wp.flee=0;wp.crouch=0;
+    const wp=witness.obj;wp.reportT=Math.max(wp.reportT||0,rand(9,14)); /* v89 slow, rare report */ wp.reaction='report';wp.flee=0;wp.crouch=0;
     if(!wp.phone){wp.phone=box(.075,.15,.014,stdMat(0x14181f,.35,.25),0,-.05,.035,wp.rig.wristL,false);wp.phone.rotation.x=-.5;}
     wp.phone.visible=true;
     // v76: the phone report is visible/audible before stars land;
@@ -5225,7 +5237,7 @@ function witnessCrime(pos,opts={}){
     message('目撃者がスマホで警察に通報している…',2.2);
     showSubtitle('目撃者「もしもし、警察ですか。今ここで…」',2.2);
   }
-  pendingReports.push({t:opts.delay??rand(3.2,5.5), /* v87 */ stars,cap,label:opts.label||'犯行',witness,busExposed:!!opts.busExposed,
+  pendingReports.push({t:opts.delay??rand(9,14), /* v89 */ stars,cap,label:opts.label||'犯行',witness,busExposed:!!opts.busExposed,
     heardOnly:!witness.seen&&witness.heard});
   return 'report';
 }
@@ -7831,7 +7843,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:88,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:89,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,deck:player.deck?player.deck.id:null,deckShop:player.deckShop,
@@ -8430,10 +8442,11 @@ function updateConversations(dt){
     return;
   }
   talkCd-=dt;if(talkCd>0)return;
-  // v86 hijack in progress: scared passenger talk keeps coming
-  const hijackBus=(player.mode==='drive'&&player.car&&player.car.type==='bus'&&player.car.stolen)?player.car
-    :(player.mode==='bus'&&player.bus&&player.bus.stolen)?player.bus:null;
-  const hijackTrain=(player.mode==='train'&&player.train&&player.train.stolen)?player.train:null;
+  // v89 scared hijack talk ONLY during an actual hijack in progress
+  // (fun.hijack) -- never just for driving a bus/train whose stolen
+  // flag is set (reboarding / taking a driverless bus is no hijack).
+  const hijackBus=(typeof fun!=='undefined'&&fun.hijack&&fun.hijack.label==='バス'&&hijackAboard(fun.hijack))?fun.hijack.vehicle:null;
+  const hijackTrain=(typeof fun!=='undefined'&&fun.hijack&&fun.hijack.label==='電車'&&hijackAboard(fun.hijack))?fun.hijack.vehicle:null;
   if(hijackBus||hijackTrain){
     const ps=((hijackBus?hijackBus.busPassengers:hijackTrain.passengers)||[])
       .filter(v=>v&&!v.dead&&v.kind==='passenger');
@@ -9037,8 +9050,8 @@ function panicAround(pos,radius=42,cause='gun'){
     if(d<22||cause==='explosion'||cause==='fire'){ped.reaction='flee';ped.flee=rand(3.5,6.5);ped.crouch=0;ped.recordT=0;ped.reportT=0;}
     else if(d<38&&roll<.72){ped.reaction='flee';ped.flee=rand(3,5.5);ped.crouch=0;}
     else if(d<38){ped.reaction='crouch';ped.crouch=rand(1.2,2.4);ped.flee=0;}
-    else if(roll<.34){ped.reaction='record';ped.recordT=rand(3.5,6.5);ped.flee=0;ped.crouch=0;}
-    else if(roll<.62){ped.reaction='report';ped.reportT=rand(2.8,5);ped.flee=0;ped.crouch=0;
+    else if(roll<.06){ped.reaction='record';ped.recordT=rand(3.5,6.5);ped.flee=0;ped.crouch=0;} // v89 filming is occasional
+    else if(roll<.10){ped.reaction='report';ped.reportT=rand(2.8,5);ped.flee=0;ped.crouch=0; // v89 phoning pose is occasional
       if(!ped.phone){ped.phone=box(.075,.15,.014,stdMat(0x14181f,.35,.25),0,-.05,.035,ped.rig.wristL,false);ped.phone.rotation.x=-.5;}}
     else{ped.reaction='flee';ped.flee=rand(2,4);ped.crouch=0;}
   }
@@ -9059,10 +9072,12 @@ function panicAround(pos,radius=42,cause='gun'){
       else gaspAt(best.group.position,!!best.rig.female);}
     if(Math.random()<.30)shoutAt(pos,choice(['きゃあ！','何それ！','危ない！','逃げて！','警察呼んで！']),Math.random()<.55);
   }
-  // v88 a stream only starts if somebody nearby is actually filming.
-  // Shooting where nobody sees/hears starts no stream and brings no
-  // police (「銃撃つだけで警察はこないよ」).
-  if(started&&(cause==='gun'||cause==='explosion'||cause==='fire'||cause==='carjack')&&witnesses>0)
+  // v89 a stream is an occasional event, not a reflex: it needs
+  // somebody actually filming nearby AND a low probability roll;
+  // liveStream() also enforces a long cooldown between fresh streams.
+  const filming=peds.some(ped=>!ped.dead&&ped.recordT>0&&ped.group.position.distanceTo(pos)<radius);
+  const streamChance=cause==='explosion'?.16:cause==='carjack'?.10:cause==='fire'?.06:.03;
+  if(started&&(cause==='gun'||cause==='explosion'||cause==='fire'||cause==='carjack')&&filming&&Math.random()<streamChance)
     liveStream(cause==='carjack'?'事件現場生配信':cause==='explosion'?'爆発現場生配信':'事件現場生配信',cause);
   // Reactions only. Wanted stars come solely from witnessCrime():
   // police sight, a surviving victim, or a witness report (incl. sound).
@@ -9078,28 +9093,42 @@ const HIJACK_LINES={
   train:[['きゃあ！運転士さんが…！','誰か車掌さん呼んで！'],['やめてください、降ろしてください！','警察に電話しなきゃ…'],
        ['手上げてるから撃たないで！','次の駅で止めて…！'],['うわあ、電車ジャックや！','みんなしゃがんで！']],
 };
-function hijackReaction(passengers,label,vehicle){
+function hijackReaction(passengers,label,vehicle,opts={}){
+  // v89 actual=true ONLY when the player forcibly takes the vehicle
+  // with passengers aboard. A driver going down, taking an empty
+  // driver seat, or reboarding a bus you already took is NOT a
+  // hijack: passengers are merely scared, with no hijack lines,
+  // no news/stream, no hijack state, no report.
+  const actual=!!opts.actual;
   const ps=(passengers||[]).filter(v=>v&&!v.dead&&v.kind==='passenger');
   if(!ps.length)return 0;
-  if(vehicle){if(vehicle.hijackReacted)return ps.length;vehicle.hijackReacted=true;}
+  if(actual&&vehicle){if(vehicle.hijackReacted)return ps.length;vehicle.hijackReacted=true;}
   ps.forEach((v,i)=>{
-    v.panic=Math.max(v.panic,rand(7,11));v.crouch=Math.max(v.crouch,rand(2.2,4));
+    v.panic=Math.max(v.panic,rand(actual?7:3.5,actual?11:6));v.crouch=Math.max(v.crouch,rand(2.2,4));
     v.fleeT=0;if(!v.homePos)v.homePos=v.group.position.clone();
-    if(i%3===0){ // some passengers phone the police, visibly
+    if(actual&&i%3===0){
       if(!v.phone){v.phone=box(.075,.15,.014,stdMat(0x14181f,.35,.25),0,-.05,.035,v.rig.wristL,false);v.phone.rotation.x=-.5;}
-      v.phone.visible=true;v.reportT=rand(3,5);
+      v.phone.visible=true;v.reportT=rand(8,12);
     }
   });
-  const reporter=ps.find(v=>v.phone);
-  if(reporter)pendingReports.push({t:rand(5,8),stars:1,cap:2,label:label+'ジャック', /* v87 */
-    witness:{alive:()=>!reporter.dead},busExposed:true,heardOnly:false});
+  if(actual){
+    const reporter=ps.find(v=>v.phone);
+    if(reporter&&Math.random()<.35)pendingReports.push({t:rand(12,20),stars:1,cap:2,label:label+'ジャック',
+      witness:{alive:()=>!reporter.dead},busExposed:true,heardOnly:false});
+  }
   ps.slice(0,3).forEach((v,i)=>{
     const wp=victimWorldPos(v);
     if(i===0)screamAt(wp,!!v.rig.female,1);else gaspAt(wp,!!v.rig.female);
   });
-  startHijackFun(ps,label,vehicle);
-  queueTalk(choice(HIJACK_LINES[label==='電車'?'train':'bus']),
-    ps.slice(0,2).map(v=>({group:v.group,rig:v.rig})),['乗客','乗客']);
+  if(actual){
+    startHijackFun(ps,label,vehicle);
+    queueTalk(choice(HIJACK_LINES[label==='電車'?'train':'bus']),
+      ps.slice(0,2).map(v=>({group:v.group,rig:v.rig})),['乗客','乗客']);
+  }else{
+    queueTalk(choice([['きゃあ！運転手さんが…！','大丈夫ですか、誰か呼んで！'],
+      ['びっくりした…','降りたほうがいいかな'],['何があったの？','落ち着いて、座ってて']]),
+      ps.slice(0,2).map(v=>({group:v.group,rig:v.rig})),['乗客','乗客']);
+  }
   return ps.length;
 }
 
@@ -9121,14 +9150,16 @@ const LIVE_NAMES=['なにわ民','通りすがり','大阪人','匿名','近所�
 function newsFlash(text){const el=$('newsTicker');if(!el)return;
   el.textContent='速報：'+text;el.classList.remove('hidden');fun.newsT=7;beep(1046,.12,'square',.04);setTimeout(()=>beep(784,.14,'square',.04),150);}
 function liveStream(label,cause=''){
-  // v88 viewers do NOT jump per shot (「銃を撃つたび人が増えるのは
-  // わからない」). An event only adds capped "heat"; the audience then
-  // drifts toward a heat-based level over time, up and down, with noise.
-  const fresh=fun.liveT<=0;
-  fun.liveLabel=label;fun.liveT=Math.max(fun.liveT,16);
-  fun.liveHeat=Math.min(8,(fun.liveHeat||0)+(cause==='explosion'?2.4:cause==='carjack'?1.6:.55));
-  if(fresh){fun.liveViewers=rand(40,220)|0;fun.liveMilestone=0;fun.commentT=0;}
-  const el=$('liveComments');if(el)el.classList.remove('hidden');}
+  // v89 fresh streams are occasional: a long cooldown after each one,
+  // heat only builds while one is already running. Viewers drift with
+  // capped heat, never jump per shot.
+  const nowS=performance.now()/1000,fresh=fun.liveT<=0;
+  if(fresh&&nowS<(fun.streamCdUntil||0))return false;
+  if(fresh)fun.streamCdUntil=nowS+150;
+  fun.liveLabel=label;fun.liveT=Math.max(fun.liveT,12);
+  fun.liveHeat=Math.min(6,(fun.liveHeat||0)+(cause==='explosion'?1.8:cause==='carjack'?1.2:.4));
+  if(fresh){fun.liveViewers=rand(30,160)|0;fun.liveMilestone=0;fun.commentT=0;}
+  const el=$('liveComments');if(el)el.classList.remove('hidden');return true;}
 function addReputation(n,why){player.reputation=clamp((player.reputation||0)+n,-50,100);
   message(`街の評判 ${n>0?'+':''}${n}（${why}）現在${player.reputation}`,2.6);saveProgress();}
 function hijackAboard(h){ // v87 ransom/release only while actually aboard that bus/train
@@ -9138,6 +9169,8 @@ function hijackAboard(h){ // v87 ransom/release only while actually aboard that 
 }
 function startHijackFun(passengers,label,vehicle){
   if(!passengers||!passengers.some(v=>v&&!v.dead&&v.kind==='passenger'))return; // v87 empty vehicle: no hijack buttons
+  const taking=vehicle&&(hijackAboard({label,vehicle})||player.carjack?.car===vehicle); // v89 real takeover only
+  if(!taking)return;
   fun.hijack={passengers,label,vehicle,t:0,negotiated:false,ransom:false,released:false};
   newsFlash(label+'ジャック発生、乗客が人質に');liveStream(label+'ジャック生配信','carjack');
 }
@@ -9208,8 +9241,8 @@ function updateFun(dt,now){
       newsFlash(lm.name+'の近くに宝が隠されているという噂');}}
   if(fun.newsT>0){fun.newsT-=dt;if(fun.newsT<=0)$('newsTicker')?.classList.add('hidden');}
   if(fun.liveT>0){fun.liveT-=dt;fun.commentT-=dt;if((fun.liveHeat||0)>2.5)fun.liveT=Math.max(fun.liveT,4); // stream continues while it's hot
-    fun.liveHeat=Math.max(0,(fun.liveHeat||0)-dt*.16); // attention cools unless something happens
-    const target=90+fun.liveHeat*fun.liveHeat*110+(player.wanted*600);
+    fun.liveHeat=Math.max(0,(fun.liveHeat||0)-dt*.28); // v89 attention cools faster
+    const target=70+fun.liveHeat*fun.liveHeat*55+(player.wanted*250); // v89 smaller audiences
     const drift=(target-fun.liveViewers)*Math.min(1,dt*.22);
     fun.liveViewers=Math.max(12,Math.round(fun.liveViewers+drift+rand(-1,1)*Math.max(2,fun.liveViewers*.012)*dt*8));
     // milestones: audience size has consequences (「何人行ったら何かあるように」)
@@ -9221,13 +9254,14 @@ function updateFun(dt,now){
         if(player.wanted>0)player.escapeTimer=0;} // already wanted: harder to shake, but no dispatch from streaming alone
       else if(ms===4){newsFlash('全国ニュースが事件を速報、視聴者1万人超');addReputation(-3,'全国ニュース');}
     }
-    if(fun.commentT<=0){fun.commentT=fun.liveViewers>3000?rand(.35,.7):rand(.8,1.6);const el=$('liveComments');
+    if(fun.commentT<=0){fun.commentT=fun.liveViewers>3000?rand(.7,1.2):rand(1.4,2.6); /* v89 comments slower */ const el=$('liveComments');
       if(el)el.innerHTML='<b>●LIVE</b> '+fun.liveLabel+'<br>視聴者 '+fun.liveViewers.toLocaleString('ja-JP')+'人<br>'+
         [0,1,2].map(()=>choice(LIVE_NAMES)+'：'+choice(LIVE_COMMENTS)).join('<br>');}
     if(fun.liveT<=0||fun.liveHeat<=0&&fun.liveViewers<160){fun.liveT=0;$('liveComments')?.classList.add('hidden');}}
   // hijack negotiation by police megaphone
   const h=fun.hijack;
-  if(h&&!h.released){h.t+=dt;
+  if(h&&!h.released&&h.t>6&&!hijackAboard(h))fun.hijack=null; // v89 got off: hijack over
+  else if(h&&!h.released){h.t+=dt;
     if(h.t>10&&!h.negotiated){h.negotiated=true;
       showSubtitle('警察（拡声器）「乗客を解放しなさい。要求があれば聞く」',3);
       voiceAt(player.pos,{female:false,pitch:150,dur:1.6,vol:.09,excited:true,maxDist:60});
@@ -9879,7 +9913,7 @@ function updateRouteBuses(dt,now){
       }
       if(!car.driverDown){car.driverDown=true;car.occupied=false;car.dwell=0;car.dwellStop=null;car.stopRequest=false;
         airBrakeSound(car.group.position);
-        hijackReaction(car.busPassengers,'バス',car); // v86
+        hijackReaction(car.busPassengers,'バス',car); // v89 driver down alone is not a hijack
         if(player.bus===car)message('運転手が倒れた！バスは非常ブレーキで止まる。前の運転席で「運転する」と自分で運転できる',4);
         else if(player.pos.distanceTo(car.group.position)<30)message('バスの運転手が倒れてバスが止まった。近づいて「バスに乗る（運転）」で運転できる',3.6);
       }
@@ -10049,8 +10083,9 @@ function finishEnterCar(car){
   if(![car.group.position.x,car.group.position.y,car.group.position.z,car.angle].every(Number.isFinite)){car.group.position.set(7,0,18);car.angle=0;}
   player.mode='drive';player.car=car;player.aircraft=null;player.vel.set(0,0,0);car.ai=false;car.occupied=false;car.speed=0;
   if(car.police)car.stolen=true;
-  if(car.routeBus){car.stolen=true;car.dwell=0;car.dwellStop=null;car.dwellAge=0;car.dwellHold=0;player.queuedBusStop=null;setBusDoors(car,0);car.bodyGroup.position.y=0;
-    hijackReaction(car.busPassengers,'バス',car);} // v86 taking the seat scares passengers (once)
+  if(car.routeBus){car.stolen=true;car.dwell=0;car.dwellStop=null;car.dwellAge=0;car.dwellHold=0;player.queuedBusStop=null;setBusDoors(car,0);car.bodyGroup.position.y=0;}
+  // v89 sitting in the driver seat is not by itself a hijack; a real
+  // carjack reacts in startCarjack
   noiseBurst(.09,.10,460);noiseAt(car.group.position,.16,.14,340,26,.05);toneAt(car.group.position,1046,.09,'sine',.03,0,24,.28);toneAt(car.group.position,1568,.1,'sine',.025,0,24,.42);document.body.classList.add('driving');document.body.classList.toggle('busdrive',car.type==='bus');document.body.classList.remove('flying');
   player.yaw=car.angle+Math.PI;player.pitch=-.03;$('btnEnter').textContent='降りる';
   $('btnGas').textContent='アクセル';$('btnBrake').innerHTML='ブレーキ<small>バック</small>';$('btnHorn').textContent='クラクション';$('btnExitVehicle').textContent='車を降りる';
@@ -10067,7 +10102,7 @@ function startCarjack(car){
   addCombo(car.police?'パトカーを奪う！':'車を奪う！',car.police?1000:500);
   witnessCrime(car.group.position,{key:'carjack',stars:car.police?2:1,cap:5,sound:36,label:car.police?'パトカー強奪':'車を奪うところ',victimDriver:true,driverCar:car,excludeCar:car});
   panicAround(car.group.position,34,'carjack');
-  if(car.routeBus)hijackReaction(car.busPassengers,'バス',car); // v86 passengers react
+  if(car.routeBus)hijackReaction(car.busPassengers,'バス',car,{actual:true}); // v89 forcibly taking an occupied bus
 }
 function updateCarjack(dt,now){
   const cj=player.carjack;if(!cj)return false;
@@ -11434,7 +11469,7 @@ function interact(){
       player.trainOffset=train.dir*38.0;player.trainLateral=train.dir*.55;
       message('運転を奪った！マスコン：▲力行 ▼ブレーキ（W/Sキーも可）。駅にぴったり止めよう。停車中に「調べる」でドア→客席',4);
       addCombo('電車の運転を奪った！',1200);
-      hijackReaction(train.passengers,'電車',train); // v86 same as bus
+      hijackReaction(train.passengers,'電車',train,{actual:true}); // v89 seizing the cab
       panicAround(player.pos,44,'gun');
       return;
     }
