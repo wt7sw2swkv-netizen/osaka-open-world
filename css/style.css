@@ -737,3 +737,25 @@ body.train-cab #crosshair{display:none}
   body.train-cab #subtitle{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 92px)}
   body.train-cab #combo{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 144px)}
 }
+
+/* v86 vehicle views: HUD hugs edges, centre stays clear in every vehicle */
+body.driving #objective,body.flying #objective,body.boating #objective,body.cycling #objective{display:none}
+body.driving #message,body.flying #message,body.boating #message,body.cycling #message{top:auto;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 196px);max-width:min(62vw,340px);font-size:11px;padding:4px 9px;background:rgba(0,0,0,.45)}
+body.driving #subtitle,body.flying #subtitle,body.boating #subtitle,body.cycling #subtitle{top:auto;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 164px);max-width:min(62vw,340px);font-size:11px;padding:4px 9px;background:rgba(0,0,0,.45)}
+body.driving #status,body.flying #status,body.boating #status{opacity:.88}
+body.driving #minimap,body.flying #minimap,body.boating #minimap{width:64px;height:64px;opacity:.92}
+body.flying #yokeControl{width:118px;height:118px;right:max(8px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));opacity:.94}
+body.flying #yokeGrip{width:92px}
+body.boating #wheelControl,body.driving #wheelControl{width:104px;height:104px;right:max(8px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));opacity:.94}
+@media(max-height:500px){
+  body.driving #message,body.flying #message,body.boating #message,body.cycling #message{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 118px)}
+  body.driving #subtitle,body.flying #subtitle,body.boating #subtitle,body.cycling #subtitle{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 92px)}
+}
+
+/* v86 fun systems: news / live comments / context actions, edges only */
+#newsTicker{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 54px);left:50%;transform:translateX(-50%);max-width:min(92vw,560px);background:rgba(160,18,18,.88);color:#fff;font-weight:900;font-size:12px;padding:5px 12px;border-radius:6px;z-index:44;pointer-events:none;text-align:center}
+#liveComments{position:absolute;right:max(8px,env(safe-area-inset-right));top:32%;width:150px;z-index:43;pointer-events:none;color:#fff;font-size:11px;line-height:1.5;text-shadow:0 1px 3px #000;background:rgba(0,0,0,.32);border-radius:10px;padding:6px 8px}
+#liveComments b{color:#ff8a80}
+#funBar{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 92px);left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:45}
+#funBar button{background:rgba(10,40,70,.88);color:#fff;border:1.5px solid rgba(255,255,255,.65);border-radius:999px;padding:8px 14px;font-weight:900;font-size:13px;pointer-events:auto}
+#funBar.hidden,#newsTicker.hidden,#liveComments.hidden{display:none}
