@@ -482,17 +482,17 @@ const RAIL_LINES=[
     points:[[-36,-90],[-96,-150],[-186,-206],[-216,-282],[-276,-348],[-336,-420]],
     stations:[[-36,-90,'きた口'],[-96,-150,'かぜの丘'],[-186,-206,'つきみ台'],[-216,-282,'ほしまち'],[-276,-348,'かわべ'],[-336,-420,'きたのはら']]},
   {id:'west',name:'西海岸線',color:0x1565c0,css:'#2f7fd0',type:'elevated',y:6.6,
-    points:[[-90,18],[-162,12],[-234,6],[-306,0],[-378,-6],[-438,-12]],
-    stations:[[-90,18,'にし口'],[-196,9,'うみかぜ'],[-234,6,'しおさい'],[-306,0,'みなとまち'],[-378,-6,'かいがん'],[-438,-12,'ゆうひ島']]},
+    points:[[-90,18],[-162,12],[-234,6],[-306,0],[-352,-4]], /* v88 terminus on land: was -438 in the bay (「水の中に建物が立ってる」) */
+    stations:[[-90,18,'にし口'],[-196,9,'うみかぜ'],[-234,6,'しおさい'],[-306,0,'みなとまち'],[-352,-4,'かいがん']]},
   {id:'eastwest',name:'東西横断線',color:0x00838f,css:'#00a3ad',type:'elevated',y:7.8,
-    points:[[-420,-48],[-300,-48],[-180,-48],[-60,-48],[60,-48],[180,-48],[300,-48],[420,-48]],
-    stations:[[-420,-48,'にしの果て'],[-300,-48,'あさひ町'],[-180,-48,'此花'],[-60,-48,'きたまち南'],[60,-48,'ひがしきた'],[180,-48,'あおば'],[300,-48,'かわひがし'],[420,-48,'ひがしの果て']]},
+    points:[[-360,-48],[-300,-48],[-180,-48],[-60,-48],[60,-48],[180,-48],[300,-48],[420,-48]], /* v88 west terminus on land */
+    stations:[[-360,-48,'にしの果て'],[-300,-48,'あさひ町'],[-180,-48,'此花'],[-60,-48,'きたまち南'],[60,-48,'ひがしきた'],[180,-48,'あおば'],[300,-48,'かわひがし'],[420,-48,'ひがしの果て']]},
   {id:'subwayNS',name:'南北地下鉄線',color:0x2e9e5b,css:'#35b96a',type:'subway',y:-7.6,
     points:[[24,-420],[24,-300],[24,-180],[24,-60],[24,60],[24,180],[24,300],[24,420]],
     stations:[[24,-420,'きたのはし'],[24,-300,'きたまち北'],[24,-180,'かぜまち'],[24,-60,'まんなか北'],[24,60,'まんなか南'],[24,180,'みなみ通り'],[24,300,'かわみなみ'],[24,420,'みなみのはし']]},
   {id:'subwayEW',name:'東西地下鉄線',color:0x7b4bb7,css:'#9a6bd6',type:'subway',y:-8.4,
-    points:[[-420,96],[-300,96],[-180,96],[-60,96],[60,96],[180,96],[300,96],[420,96]],
-    stations:[[-420,96,'うみにし'],[-300,96,'にし通り'],[-180,96,'にしまち南'],[-60,96,'まんなか西'],[60,96,'まんなか東'],[180,96,'ひがし通り'],[300,96,'かわひがし南'],[420,96,'ひがしのはし']]},
+    points:[[-360,96],[-300,96],[-180,96],[-60,96],[60,96],[180,96],[300,96],[420,96]], /* v88 west terminus on land */
+    stations:[[-360,96,'うみにし'],[-300,96,'にし通り'],[-180,96,'にしまち南'],[-60,96,'まんなか西'],[60,96,'まんなか東'],[180,96,'ひがし通り'],[300,96,'かわひがし南'],[420,96,'ひがしのはし']]},
   {id:'south',name:'南港線',color:0xd9a514,css:'#e0aa16',type:'elevated',y:6.8,
     points:[[-54,90],[-90,162],[-126,234],[-162,306],[-198,378],[-222,438]],
     stations:[[-54,90,'みなみ口'],[-90,162,'しおかぜ'],[-126,234,'はまかぜ'],[-162,306,'みなと南'],[-198,378,'かわみなみ西'],[-222,438,'そらみなと']]}
@@ -570,7 +570,8 @@ function footprintClear(x,z,w,d,pad=0){
     if(segmentRectDistance(a,b,minX,maxX,minZ,maxZ)<16.4)return false; // arcade roof half-width 15.2 + margin
   if(maxX>-392&&minX<-178&&maxZ>258&&minZ<342)return false; // airport apron/runway/terminal
   if(maxX>-348&&minX<-282&&maxZ>12&&minZ<78)return false; // v69 movie park plot
-  if(maxX>238&&minX<332&&maxZ>-228&&minZ<-132)return false; // mall + parking
+  if(maxX>309&&minX<349&&maxZ>-262&&minZ<-188)return false; // v88 mall east of the canal
+  if(maxX>186&&minX<264&&maxZ>-172&&minZ<-98)return false; // v88 castle + moat ring (buildings stood in the moat)
   return true;
 }
 // v64 prop guard: street props (poles, trees, vending machines, benches,
@@ -689,18 +690,30 @@ function segmentRail(a,b,offset,y,mat=steelMat,parent=scene){
 {
   const ground=new THREE.Mesh(planeGeo(1560,1560),groundMat);
   ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);markShootable(ground,'ground');
-  const waterMat=new THREE.MeshPhysicalMaterial({map:waterTex,bumpMap:waterTex,bumpScale:.05,roughness:.06,metalness:.05,clearcoat:.85,clearcoatRoughness:.10,transparent:true,opacity:.97,envMapIntensity:1.3,color:0xbfe2f2}); // v76 clearly water, above ground plane
-  window.__waterMat=waterMat;
+  // v88 water must read as water everywhere (「まだ水が陸のところがある」):
+  // opaque deep blue (the old transparent pale sheet washed out to land
+  // colour at grazing angles), wave texture scaled per plane (one shared
+  // repeat stretched waves to 100m+ on the bay = flat land), surface at
+  // y=.09 above the road planes (.06) so rivers are not paved over, and
+  // the castle moat is actually drawn (it was swimmable but invisible).
+  const waterMats=[];
   const addWater=(w,d,x,z)=>{
-    const m=new THREE.Mesh(planeGeo(w,d),waterMat);
-    m.rotation.x=-Math.PI/2;m.position.set(x,.055,z);m.receiveShadow=true;scene.add(m);markShootable(m,'water');return m; // v76 was -.42: hidden under the ground plane, rivers looked like land
+    const tex=clonedTex(waterTex,Math.max(1,w/26),Math.max(1,d/26));
+    const mat=new THREE.MeshPhysicalMaterial({map:tex,bumpMap:tex,bumpScale:.06,roughness:.14,metalness:.02,clearcoat:.7,clearcoatRoughness:.18,envMapIntensity:.55,color:0x8fc6e2,emissive:0x07304a,emissiveIntensity:.55,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+    waterMats.push(mat);
+    const m=new THREE.Mesh(planeGeo(w,d),mat);
+    m.rotation.x=-Math.PI/2;m.position.set(x,.09,z);m.receiveShadow=true;scene.add(m);markShootable(m,'water');return m;
   };
+  window.__waterMats=waterMats;window.__waterMat=null;
   // Osaka Bay (west), Yodo River (north), Yamato River (south), eastern canal.
-  window.__water=addWater(340,1420,GEO.bayX-170,0);
+  window.__water=addWater(340,1420,GEO.bayX-170,0);window.__waterMat=window.__water.material;
   addWater(1420,GEO.yodo.max-GEO.yodo.min,0,GEO.yodo.center);
   addWater(1420,GEO.yamato.max-GEO.yamato.min,0,GEO.yamato.center);
   addWater(GEO.canal.max-GEO.canal.min,1420,GEO.canal.center,0);
   addWater(GEO.doton.maxX-GEO.doton.minX,GEO.doton.maxZ-GEO.doton.minZ,0,GEO.doton.center);
+  // Castle moat ring (bridge strip on the south side stays land).
+  addWater(78,10,225,-135-32);addWater(78,10,225,-135+32);
+  addWater(10,54,225-34,-135);addWater(10,54,225+34,-135);
   // Levees / banks / quay
   const leveeMat=stdMat(0x7d9a62,1);
   box(1420,.75,7,leveeMat,0,.18,GEO.yodo.min-3,scene,false);
@@ -713,14 +726,21 @@ function segmentRail(a,b,offset,y,mat=steelMat,parent=scene){
   // Port piers, warehouses and cranes on the bay side
   const warehouseMat=stdMat(0x8b98a0,.82,.18);
   for(const pz of[-270,-90,90,270]){
-    box(92,.8,58,concreteMat,GEO.bayX-28,.05,pz,scene,false);
-    box(40,10,30,warehouseMat,GEO.bayX-44,5.2,pz,scene,false); // v76 clear of bay expressway
-    box(42,1.2,32,darkMat,GEO.bayX-44,10.7,pz,scene,false);
-    for(const px of[-18,18]){
-      cyl(.45,.6,27,steelMat,GEO.bayX-72+px,13.5,pz-18,scene,8);
-      const boom=box(38,.7,.7,steelMat,GEO.bayX-58+px,26.5,pz-18,scene,false);boom.rotation.z=.18;
+    // v88 quay deck raised clear of the water with an edge wall; the
+    // warehouses stand on land east of the bay line (they used to sit
+    // in the bay itself: 「水の中に建物が立ってる」). pz=270 is the
+    // airport hangar plot, so no warehouse there.
+    box(64,.9,58,concreteMat,GEO.bayX-18,.42,pz,scene,false);
+    box(2.2,1.5,58,concreteMat,GEO.bayX-49,.35,pz,scene,false); // quay edge
+    if(pz!==270){
+      box(40,10,30,warehouseMat,GEO.bayX+36,5.2,pz,scene,false);
+      box(42,1.2,32,darkMat,GEO.bayX+36,10.7,pz,scene,false);
+      colliders.push({minX:GEO.bayX+16,maxX:GEO.bayX+56,minZ:pz-16,maxZ:pz+16});
     }
-    colliders.push({minX:GEO.bayX-64,maxX:GEO.bayX-24,minZ:pz-16,maxZ:pz+16});
+    for(const px of[-14,14]){
+      cyl(.45,.6,27,steelMat,GEO.bayX-24+px,13.9,pz-18,scene,8);
+      const boom=box(38,.7,.7,steelMat,GEO.bayX-36+px,26.9,pz-18,scene,false);boom.rotation.z=.18;
+    }
   }
   // v78: Osaka City is flat - no mountains. The old cone hills (north
   // ones especially) loomed over the Yodo River / Kita ward and blocked
@@ -2139,7 +2159,7 @@ function expresswayRing(points){
     const pillarSpots=expPillarTransforms.filter(t=>{ // v68 anti-piercing pillar filter
       if(!pillarClear(t.x,t.z))return false;
       if(t.x>-392&&t.x<-178&&t.z>258&&t.z<342)return false; // airport
-      if(t.x>238&&t.x<332&&t.z>-228&&t.z<-132)return false; // mall
+      if(t.x>309&&t.x<349&&t.z>-262&&t.z<-188)return false; // v88 mall
       for(const [a,b] of arcadeSegs)if(distToSegment(t.x,t.z,a[0],a[1],b[0],b[1]).dist<16)return false;
       for(const line of RAIL_LINES){if(line.type==='subway')continue;
         if(nearestOnPolyline(line.points,t.x,t.z,!!line.loop).dist<7.5)return false;
@@ -5047,6 +5067,9 @@ function message(text,sec=2.2){
     if(text.length>34)text=text.slice(0,34)+'…';}
   $('message').textContent=text;$('message').style.opacity=1;messageTimer=sec;}
 function addWanted(n=1){
+  // v88 only reached after police have seen / been told (resistance to a
+  // warning): dispatch is authorised. Shooting alone never dispatches.
+  player.policeDispatched=true;
   player.wanted=clamp(player.wanted+n,0,5);player.lastCrime=performance.now()/1000;
   if(player.wanted>0)message(`手配度 ${'★'.repeat(player.wanted)}`,1.6);
 }
@@ -5061,7 +5084,7 @@ function addWantedTo(cap,stars){
   const nowS=performance.now()/1000;
   if(before>0&&nowS-(player.wantedUpAt||0)<6)return false;
   player.wanted=clamp(Math.max(player.wanted,Math.min(cap,player.wanted+stars)),0,5);
-  if(player.wanted>before)player.wantedUpAt=nowS;
+  if(player.wanted>before){player.wantedUpAt=nowS;player.policeDispatched=true;} // v88 seen by police or a report landed: now they may dispatch
   player.lastCrime=performance.now()/1000;
   if(player.wanted>before)message(`手配度 ${'★'.repeat(player.wanted)}`,1.6);
   return player.wanted>before;
@@ -5568,13 +5591,19 @@ function fastTravelDistrict(index){
   document.body.classList.remove('driving','busdrive','cycling','train','bus','flying','boating');
   $('btnEnter').textContent='乗る';$('btnRun').textContent='走る';
   $('btnGas').textContent='アクセル';$('btnBrake').innerHTML='ブレーキ<small>バック</small>';$('btnHorn').textContent='クラクション';
+  // v88: ward travel shakes the police off completely — stars, dispatched
+  // units, pending witness reports and any hijack standoff all end here.
+  const hadWanted=player.wanted>0||player.policeDispatched;
+  player.wanted=0;player.busted=0;player.escapeTimer=0;player.seenByPolice=false;
+  pendingReports.length=0;clearPolice();
+  if(typeof fun!=='undefined'&&fun.hijack)fun.hijack=null;
   const [x,z]=safeLandSpawn(district.spawn[0],district.spawn[1]); // v76 never arrive in river/sea/canal
   player.pos.set(x,0,z);player.pos.y=groundHeight(player.pos,0,false);
   player.vel.set(0,0,0);player.vy=0;player.onGround=true;player.elevated=false;
   player.yaw=0;player.pitch=-.08;player.faceAngle=Math.PI;player.moveAmount=0;player.runAmount=0;
   cameraPos.set(x,player.pos.y+4.2,z+9.5);camera.position.copy(cameraPos);
   playerAvatar.position.copy(player.pos);
-  message(`${district.name}へ移動：${district.desc}`,3);saveProgress();
+  message(`${district.name}へ移動：${district.desc}${hadWanted?'（手配が外れた）':''}`,3);saveProgress();
   beep(660,.09,'sine',.06);setTimeout(()=>beep(990,.12,'sine',.055),90);
   refreshAreaUI();
 }
@@ -5630,7 +5659,7 @@ const shops=[
   {name:'古着屋まわり道',type:'clothing',x:163.2,z:-132,side:-1,sign:'古着',color:0x68418f,item:{label:'防寒ジャケット',price:1800,kind:'armor'}},
   {name:'家電なにわ',type:'electronics',x:-163.2,z:122,side:1,sign:'家電',color:0x176b87,item:{label:'携帯充電セット',price:900,kind:'stamina'}},
   {name:'スーパーかわぞえ',type:'supermarket',x:253.2,z:42,side:-1,sign:'スーパー',color:0x2e7d32,item:{label:'惣菜・飲料セット',price:800,kind:'heal'}},
-  {name:'なにわモール',type:'mall',mall:true,x:300,z:-180,side:1,sign:'なにわモール',color:0x315a8c,item:{label:'フードコート定食',price:1000,kind:'healArmor'}},
+  {name:'なにわモール',type:'mall',mall:true,x:330,z:-225, /* v88 east of the canal, off the road (was half in the canal) */side:1,sign:'なにわモール',color:0x315a8c,item:{label:'フードコート定食',price:1000,kind:'healArmor'}},
   // v45 enterable landmarks (fictional names; interiors in buildLandmarkInterior)
   {name:'きたまちツインタワー',type:'landmark',landmark:'twin',x:-135,z:-225,side:1,sign:'ツインタワー',color:0x174f6b,
    item:{label:'空中庭園カフェセット',price:900,kind:'healArmor'},returnPos:new THREE.Vector3(-135,0,-200),gateYaw:0,exitYaw:0,entranceYaw:Math.PI,
@@ -5640,7 +5669,7 @@ const shops=[
    item:{label:'城下町のお土産セット',price:800,kind:'heal'},returnPos:new THREE.Vector3(225,0,-92),gateYaw:0,exitYaw:0,entranceYaw:Math.PI,
    bounds:{hx:30,hz:24,height:24},interior:new THREE.Vector3(3300,0,700),wallColor:0xf0e9da,floorColor:0xe8dcc2,
    enterMsg:'なにわ城・天守：鎧と屏風の展示、階段で二階と最上階の展望へ',exitMsg:'天守を出た。城公園の堀が見える'},
-  {name:'どうとん川アーケード',type:'landmark',landmark:'doton',x:0,z:45,side:1,sign:'どうとん川',color:0x8a1f2d,
+  {name:'どうとん川アーケード',type:'landmark',landmark:'doton',x:-36,z:59, /* v88 shop point on the promenade, not in the canal */side:1,sign:'どうとん川',color:0x8a1f2d,
    item:{label:'食い倒れセット',price:1100,kind:'healArmor'},returnPos:new THREE.Vector3(-36,0,59),gateYaw:0,exitYaw:0,entranceYaw:Math.PI,
    bounds:{hx:40,hz:18,height:13},interior:new THREE.Vector3(3550,0,700),wallColor:0xf0dfc8,floorColor:0xe6d3ae,
    enterMsg:'どうとん川アーケード：屋台と提灯、運河の船が見える',exitMsg:'アーケードを出た。運河沿いの遊歩道'},
@@ -6224,48 +6253,46 @@ function buildRegularShop(shop){
 }
 function buildMall(shop){
   const c=shop.interior;
-  // Exterior: large facade, glass entrance, banners, canopy, parking lot.
-  shop.returnPos=new THREE.Vector3(276,0,-180);
-  sbox(shop,34,17,72,smat(0xd8d2c2,.82),306,8.5,-180,scene,true);
-  sbox(shop,35.2,1.0,73.2,smat(0x315a8c,.62),306,17.45,-180);
-  colliders.push({minX:289,maxX:323,minZ:-216,maxZ:-144});
-  const glass=new THREE.Mesh(planeGeo(34,8.5),glassMat);
-  glass.position.set(288.8,4.6,-180);glass.rotation.y=-Math.PI/2;scene.add(glass);markShootable(glass,'glass',{shop});
-  for(let mz=-16;mz<=16;mz+=4)sbox(shop,.18,8.6,.18,smat(0x263238,.5,.5),288.65,4.6,-180+mz);
+  // Exterior: large facade, glass entrance, banners, canopy, forecourt.
+  // v88 moved east of the eastern canal into the block between the canal
+  // (x<=306) and the x=360 road, centred in the z=-270..-180 block: the
+  // old plot stood half in the canal and across the z=-180 road.
+  shop.returnPos=new THREE.Vector3(311.5,0,-225);
+  sbox(shop,30,17,64,smat(0xd8d2c2,.82),330,8.5,-225,scene,true);
+  sbox(shop,31.2,1.0,65.2,smat(0x315a8c,.62),330,17.45,-225);
+  colliders.push({minX:315,maxX:345,minZ:-257,maxZ:-193});
+  const glass=new THREE.Mesh(planeGeo(30,8.5),glassMat);
+  glass.position.set(314.8,4.6,-225);glass.rotation.y=-Math.PI/2;scene.add(glass);markShootable(glass,'glass',{shop});
+  for(let mz=-14;mz<=14;mz+=4)sbox(shop,.18,8.6,.18,smat(0x263238,.5,.5),314.65,4.6,-225+mz);
   const door=new THREE.Mesh(planeGeo(7.5,5.2),new THREE.MeshBasicMaterial({color:0xffe9a8,transparent:true,opacity:.70}));
-  door.position.set(288.55,2.65,-180);door.rotation.y=-Math.PI/2;scene.add(door);markShootable(door,'glass',{shop});
-  shop.door=door;shop.doorBaseZ=-180;shop.doorOpen=0;
-  sbox(shop,7,.35,18,smat(0x315a8c,.62),285.5,6.15,-180);
-  const mainSign=signPlane('なにわモール','#315a8c',30,4.6,288.55,13.6,-180,-Math.PI/2);
+  door.position.set(314.55,2.65,-225);door.rotation.y=-Math.PI/2;scene.add(door);markShootable(door,'glass',{shop});
+  shop.door=door;shop.doorBaseZ=-225;shop.doorOpen=0;
+  sbox(shop,5,.35,18,smat(0x315a8c,.62),312.5,6.15,-225);
+  const mainSign=signPlane('なにわモール','#315a8c',30,4.6,314.55,13.6,-225,-Math.PI/2);
   markShootable(mainSign,'shop',{shop});
-  for(const bz of[-207,-195,-165,-153]){
-    signPlane(['セール','フードコート','映画・ゲーム','新店オープン'][Math.abs(bz)%4],'#c62828',3.2,10.5,288.55,8.2,bz,-Math.PI/2);
+  for(const bz of[-248,-238,-212,-202]){
+    signPlane(['セール','フードコート','映画・ゲーム','新店オープン'][Math.abs(bz)%4],'#c62828',3.2,10.5,314.55,8.2,bz,-Math.PI/2);
   }
-  for(let wz=-210;wz<=-150;wz+=10)for(let wy=10.5;wy<=15;wy+=4.5)
-    sbox(shop,.14,2.6,6.5,glassMat,288.72,wy,wz);
-  // parking bays, crossings, carts, trees, lamps and parked cars
-  sbox(shop,34,.12,72,smat(0x3a3f45,.92),268,.06,-180);
-  for(let pz=-212;pz<=-148;pz+=8){
-    sbox(shop,13,.045,.22,smat(0xffffff,.8),262,.145,pz);
-    sbox(shop,.22,.045,7.6,smat(0xffffff,.8),255.5,.145,pz+4);
-    sbox(shop,.22,.045,7.6,smat(0xffffff,.8),268.5,.145,pz+4);
-  }
-  for(let i=0;i<7;i++)sbox(shop,4.8,.05,.85,smat(0xffffff,.8),280,.15,-196+i*5.2);
-  for(const [px,pz] of [[255,-222],[255,-204],[255,-156],[255,-138],[240,-222]]) // v64: clear of the roads
-    makeCar(px,pz,Math.PI/2,{ai:false,color:schoice(carColors),type:schoice(['sedan','hatch','suv','van'])});
+  for(let wz=-252;wz<=-198;wz+=10)for(let wy=10.5;wy<=15;wy+=4.5)
+    sbox(shop,.14,2.6,6.5,glassMat,314.72,wy,wz);
+  // forecourt between canal bank and entrance + east-side parked cars
+  sbox(shop,7,.12,64,smat(0xb9ac93,.92),311.5,.06,-225);
+  for(let i=0;i<7;i++)sbox(shop,4.2,.05,.85,smat(0xffffff,.8),311.5,.15,-241+i*5.2);
+  for(const [px,pz] of [[347,-248],[347,-232],[347,-216],[347,-200]])
+    makeCar(px,pz,0,{ai:false,color:schoice(carColors),type:schoice(['sedan','hatch','suv','van'])});
   for(let i=0;i<8;i++){
-    const cart=new THREE.Group();cart.position.set(282.5,.45,-198+i*1.15);scene.add(cart);
+    const cart=new THREE.Group();cart.position.set(313.2,.45,-243+i*1.15);scene.add(cart);
     sbox(shop,.95,.62,.68,steelMat,0,.25,0,cart);
     for(const wx of[-.34,.34])for(const wz of[-.24,.24])cyl(.09,.09,.06,darkMat,wx,-.28,wz,cart,9);
   }
-  for(const pz of[-212,-196,-164,-148]){
-    cyl(.18,.28,3.2,smat(0x5b4632,1),283,1.6,pz,scene,8);
+  for(const pz of[-252,-242,-208,-198]){
+    cyl(.18,.28,3.2,smat(0x5b4632,1),309.5,1.6,pz,scene,8);
     const leaf=new THREE.Mesh(new THREE.IcosahedronGeometry(2.0,1),smat(0x3f7d3a,1));
-    leaf.position.set(283,4.4,pz);leaf.castShadow=true;scene.add(leaf);
-    sbox(shop,2.2,.65,2.2,smat(0xb8b0a0,.9),283,.33,pz);
+    leaf.position.set(309.5,4.4,pz);leaf.castShadow=true;scene.add(leaf);
+    sbox(shop,2.2,.65,2.2,smat(0xb8b0a0,.9),309.5,.33,pz);
   }
   const ring=new THREE.Mesh(new THREE.TorusGeometry(2.3,.09,8,32),new THREE.MeshBasicMaterial({color:0x55e58a,transparent:true,opacity:.8}));
-  ring.rotation.x=Math.PI/2;ring.position.set(shop.returnPos.x,.10,-180);scene.add(ring);shop.entryRing=ring;
+  ring.rotation.x=Math.PI/2;ring.position.set(shop.returnPos.x,.10,shop.returnPos.z);scene.add(ring);shop.entryRing=ring;
 
   // Interior: atrium, skylight, two floors, escalators, store rows, food court.
   shop.bounds={hx:42,hz:28,height:13};
@@ -7804,7 +7831,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:87,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:88,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,deck:player.deck?player.deck.id:null,deckShop:player.deckShop,
@@ -9032,8 +9059,11 @@ function panicAround(pos,radius=42,cause='gun'){
       else gaspAt(best.group.position,!!best.rig.female);}
     if(Math.random()<.30)shoutAt(pos,choice(['きゃあ！','何それ！','危ない！','逃げて！','警察呼んで！']),Math.random()<.55);
   }
-  if(started&&(cause==='gun'||cause==='explosion'||cause==='fire'||cause==='carjack'))
-    liveStream(cause==='carjack'?'事件現場生配信':cause==='explosion'?'爆発現場生配信':'事件現場生配信'); // v86 anywhere
+  // v88 a stream only starts if somebody nearby is actually filming.
+  // Shooting where nobody sees/hears starts no stream and brings no
+  // police (「銃撃つだけで警察はこないよ」).
+  if(started&&(cause==='gun'||cause==='explosion'||cause==='fire'||cause==='carjack')&&witnesses>0)
+    liveStream(cause==='carjack'?'事件現場生配信':cause==='explosion'?'爆発現場生配信':'事件現場生配信',cause);
   // Reactions only. Wanted stars come solely from witnessCrime():
   // police sight, a surviving victim, or a witness report (incl. sound).
 }
@@ -9083,11 +9113,21 @@ player.reputation=player.reputation||0;player.photoSpots=player.photoSpots||[];
 const fun={newsT:0,liveT:0,liveLabel:'',liveViewers:0,commentT:0,hijack:null,radioT:25,
   taxi:null,delivery:null,race:null,fishScore:0,fishT:0,stallsEaten:new Set(),companion:null,
   pet:null,treasure:null,legendFound:false,shopIncomeT:60,chain:0,posterSeen:false,fireworkT:0,seasonT:20};
-const LIVE_COMMENTS=['うわ、なにこれ','大阪やばい','警察まだ？','生で見てる','逃げてー','すごい映像','コメント欄大荒れ','ニュース速報きた','近くの人気をつけて','これ映画？','通報した','手震えてる'];
+const LIVE_COMMENTS=['うわ、なにこれ','大阪やばい','警察まだ？','生で見てる','逃げてー','すごい映像','コメント欄大荒れ','ニュース速報きた','近くの人気をつけて','これ映画？','通報した','手震えてる',
+ '音すごかった','今の聞いた？','配信者さん離れて','画質荒いけど分かる','どここれ','近くに住んでる…怖い','サイレン聞こえる','まだ続いてる','スクショした','テレビより早い',
+ '犯人どこ行った','みんな逃げてる','救急車呼んで','近くの店閉めてる','ヘリの音する','手が震えてるの分かる','無事でいて','コメント追いつかん','拡散しとく','警察署に電話した',
+ '大阪のどこ？','駅近い？','パトカー来た？','まだ銃声する','配信切らないで','身内が近くにいる','心配すぎる','状況教えて','避難して','ニュースでやってる'];
+const LIVE_NAMES=['なにわ民','通りすがり','大阪人','匿名','近所の人','夜更かし','通勤中','学生','主婦','ドライバー','関西弁','見守り隊'];
 function newsFlash(text){const el=$('newsTicker');if(!el)return;
   el.textContent='速報：'+text;el.classList.remove('hidden');fun.newsT=7;beep(1046,.12,'square',.04);setTimeout(()=>beep(784,.14,'square',.04),150);}
-function liveStream(label){fun.liveLabel=label;fun.liveT=Math.max(fun.liveT,14);
-  fun.liveViewers=Math.max(fun.liveViewers,rand(300,2400)|0);fun.commentT=0;
+function liveStream(label,cause=''){
+  // v88 viewers do NOT jump per shot (「銃を撃つたび人が増えるのは
+  // わからない」). An event only adds capped "heat"; the audience then
+  // drifts toward a heat-based level over time, up and down, with noise.
+  const fresh=fun.liveT<=0;
+  fun.liveLabel=label;fun.liveT=Math.max(fun.liveT,16);
+  fun.liveHeat=Math.min(8,(fun.liveHeat||0)+(cause==='explosion'?2.4:cause==='carjack'?1.6:.55));
+  if(fresh){fun.liveViewers=rand(40,220)|0;fun.liveMilestone=0;fun.commentT=0;}
   const el=$('liveComments');if(el)el.classList.remove('hidden');}
 function addReputation(n,why){player.reputation=clamp((player.reputation||0)+n,-50,100);
   message(`街の評判 ${n>0?'+':''}${n}（${why}）現在${player.reputation}`,2.6);saveProgress();}
@@ -9099,14 +9139,14 @@ function hijackAboard(h){ // v87 ransom/release only while actually aboard that 
 function startHijackFun(passengers,label,vehicle){
   if(!passengers||!passengers.some(v=>v&&!v.dead&&v.kind==='passenger'))return; // v87 empty vehicle: no hijack buttons
   fun.hijack={passengers,label,vehicle,t:0,negotiated:false,ransom:false,released:false};
-  newsFlash(label+'ジャック発生、乗客が人質に');liveStream(label+'ジャック生配信');
+  newsFlash(label+'ジャック発生、乗客が人質に');liveStream(label+'ジャック生配信','carjack');
 }
 function hijackPassengers(){return (fun.hijack?.passengers||[]).filter(v=>v&&!v.dead&&v.kind==='passenger');}
 function ransomDemand(){const h=fun.hijack;if(!h||h.ransom||h.released||!hijackAboard(h))return; // v87
   h.ransom=true;const amount=30000;player.money+=amount;
-  player.wanted=clamp(Math.max(player.wanted,2),0,5);addReputation(-6,'身代金要求'); // v87 no instant +1
+  player.wanted=clamp(Math.max(player.wanted,2),0,5);player.policeDispatched=true;addReputation(-6,'身代金要求'); // v88 ransom demand reaches the police = a report
   hijackPassengers().forEach(v=>{v.panic=Math.max(v.panic,6);v.crouch=Math.max(v.crouch,2);});
-  newsFlash('犯人が身代金¥30,000を要求');liveStream('身代金要求の瞬間');
+  newsFlash('犯人が身代金¥30,000を要求');liveStream('身代金要求の瞬間','carjack');
   message('身代金¥30,000を受け取った。手配度が上がった',3);beep(1320,.18,'square',.07);saveProgress();}
 function releasePassengers(){const h=fun.hijack;if(!h||h.released||!hijackAboard(h))return; // v87
   h.released=true;const ps=hijackPassengers();
@@ -9167,11 +9207,24 @@ function updateFun(dt,now){
       fun.treasure={x:lm.x+rand(-30,30),z:lm.z+rand(-30,30),name:lm.name};
       newsFlash(lm.name+'の近くに宝が隠されているという噂');}}
   if(fun.newsT>0){fun.newsT-=dt;if(fun.newsT<=0)$('newsTicker')?.classList.add('hidden');}
-  if(fun.liveT>0){fun.liveT-=dt;fun.commentT-=dt;fun.liveViewers+=Math.round(rand(0,90)*dt*4);
-    if(fun.commentT<=0){fun.commentT=rand(.7,1.4);const el=$('liveComments');
+  if(fun.liveT>0){fun.liveT-=dt;fun.commentT-=dt;if((fun.liveHeat||0)>2.5)fun.liveT=Math.max(fun.liveT,4); // stream continues while it's hot
+    fun.liveHeat=Math.max(0,(fun.liveHeat||0)-dt*.16); // attention cools unless something happens
+    const target=90+fun.liveHeat*fun.liveHeat*110+(player.wanted*600);
+    const drift=(target-fun.liveViewers)*Math.min(1,dt*.22);
+    fun.liveViewers=Math.max(12,Math.round(fun.liveViewers+drift+rand(-1,1)*Math.max(2,fun.liveViewers*.012)*dt*8));
+    // milestones: audience size has consequences (「何人行ったら何かあるように」)
+    const ms=fun.liveViewers>=10000?4:fun.liveViewers>=5000?3:fun.liveViewers>=3000?2:fun.liveViewers>=1000?1:0;
+    if(ms>(fun.liveMilestone||0)){fun.liveMilestone=ms;
+      if(ms===1)newsFlash('事件現場の生配信が視聴者1,000人を突破');
+      else if(ms===2){newsFlash('生配信が拡散中、視聴者3,000人超');addReputation(-2,'生配信で拡散');}
+      else if(ms===3){newsFlash('視聴者5,000人超、目撃情報が警察に集まっている');
+        if(player.wanted>0)player.escapeTimer=0;} // already wanted: harder to shake, but no dispatch from streaming alone
+      else if(ms===4){newsFlash('全国ニュースが事件を速報、視聴者1万人超');addReputation(-3,'全国ニュース');}
+    }
+    if(fun.commentT<=0){fun.commentT=fun.liveViewers>3000?rand(.35,.7):rand(.8,1.6);const el=$('liveComments');
       if(el)el.innerHTML='<b>●LIVE</b> '+fun.liveLabel+'<br>視聴者 '+fun.liveViewers.toLocaleString('ja-JP')+'人<br>'+
-        choice(LIVE_COMMENTS)+'<br>'+choice(LIVE_COMMENTS);}
-    if(fun.liveT<=0)$('liveComments')?.classList.add('hidden');}
+        [0,1,2].map(()=>choice(LIVE_NAMES)+'：'+choice(LIVE_COMMENTS)).join('<br>');}
+    if(fun.liveT<=0||fun.liveHeat<=0&&fun.liveViewers<160){fun.liveT=0;$('liveComments')?.classList.add('hidden');}}
   // hijack negotiation by police megaphone
   const h=fun.hijack;
   if(h&&!h.released){h.t+=dt;
@@ -10962,18 +11015,34 @@ function makeOfficer(car,index){
   for(const mesh of[rig.torso,rig.headMesh,rig.pelvis]){mesh.userData.officer=officer;shootables.push(mesh);}
   officers.push(officer);return officer;
 }
+const policeCarPool=[],officerPool=[]; // v88 pooled: police arriving must not hitch (「警察来たら絶対重くなってとまる」)
 function removeOfficer(officer){
   scene.remove(officer.group);
   const i=officers.indexOf(officer);if(i>=0)officers.splice(i,1);
+  if(officerPool.length<6&&!officerPool.includes(officer))officerPool.push(officer);
+}
+{ // prewarm at load: 4 patrol cars + 4 officers built once, reused forever
+  for(let i=0;i<4;i++){
+    const car=makeCar(-520,-520,0,{police:true,ai:false});
+    car.dead=true;car.occupied=false;scene.remove(car.group);car.group.visible=false;
+    policeCarPool.push(car);
+  }
+  for(let i=0;i<4;i++){
+    const officer=makeOfficer(null,i);
+    const idx=officers.indexOf(officer);if(idx>=0)officers.splice(idx,1);
+    scene.remove(officer.group);officer.group.visible=false;
+    officerPool.push(officer);
+  }
 }
 function clearPolice(){
   pendingReports.length=0;
   for(const officer of[...officers])removeOfficer(officer);
   for(const car of cars)if(car.police&&!car.stolen&&car!==player.car&&!car.wrecked){ // v84 wreck stays until removed by the wreck timer
     if(car.checkpoint)scene.remove(car.checkpoint);
-    scene.remove(car.group);car.dead=true;car.checkpoint=null;
+    scene.remove(car.group);car.group.visible=false;car.dead=true;car.checkpoint=null;car.occupied=false;
+    if(policeCarPool.length<6&&!policeCarPool.includes(car))policeCarPool.push(car); // v88 reuse, no rebuild hitch
   }
-  player.policeStage='none';player.policeWarned=false;player.busted=0;player.resistTimer=0;
+  player.policeStage='none';player.policeWarned=false;player.busted=0;player.resistTimer=0;if(player.wanted<=0)player.policeDispatched=false; // v88
   updatePoliceAlert('none',0);
 }
 function hitOfficer(officer,amount,cause='gun',fromPos=player.pos){
@@ -11024,7 +11093,7 @@ function makeCheckpoint(car){
 }
 function spawnPolice(){
   const wantedCars=cars.filter(c=>c.police&&!c.stolen&&!c.dead&&!c.wrecked&&c!==player.car);
-  const need=player.wanted===0?0:Math.min(4,player.wanted); // v87 1 star = 1 car (was 2)
+  const need=(player.wanted===0||!player.policeDispatched)?0:Math.min(4,player.wanted); // v88 dispatch only when seen/reported
   const playerVel=player.mode==='drive'&&player.car?new THREE.Vector3(Math.sin(player.car.angle),0,Math.cos(player.car.angle)).multiplyScalar(player.car.speed):player.vel;
   while(wantedCars.length<need){
     const idx=wantedCars.length;
@@ -11038,7 +11107,7 @@ function spawnPolice(){
     }else{
       // v87 spawn farther out (72-102m): v86's 48-68m arrived almost
       // instantly (「警察すぐ来すぎ」). Stars decay slowly enough now.
-      const dist=rand(72,102),sign=Math.random()<.5?-1:1;
+      const dist=rand(86,120),sign=Math.random()<.5?-1:1; // v88 farther: easier to shake off
       if(Math.random()<.5){const tx=player.pos.x+rand(-55,55);
         x=ROADS.reduce((p,r)=>Math.abs(r-tx)<Math.abs(p-tx)?r:p,0)+5;z=player.pos.z+sign*dist;}
       else{const tz=player.pos.z+rand(-55,55);
@@ -11046,9 +11115,17 @@ function spawnPolice(){
       x=clamp(x,-430,430);z=clamp(z,-430,430);
       angle=Math.atan2(player.pos.x-x,player.pos.z-z);
     }
-    const car=makeCar(x,z,angle,{police:true,ai:false});
+    let car=policeCarPool.pop();
+    if(car){ // v88 pooled patrol car: reset + place, zero mesh building
+      car.dead=false;car.wrecked=false;car.burned=false;car.fireT=0;car.stolen=false;
+      car.health=car.maxHealth;car.slip=0;car.stuck=0;car.reverseT=0;car.slotAngle=undefined;
+      car.group.position.set(x,0,z);car.group.rotation.set(0,angle,0);car.angle=angle;
+      if(car.bodyGroup)car.bodyGroup.visible=true;
+      car.group.visible=true;scene.add(car.group);
+      if(car.lastPos)car.lastPos.copy(car.group.position);
+    }else car=makeCar(x,z,angle,{police:true,ai:false});
     car.occupied=true; // v86 officer driver aboard (ai:false had left it empty: never saw/pursued as police)
-    car.speed=roadblock?0:7; /* v87 */ car.roadblock=roadblock?22:0;car.slot=idx;
+    car.speed=roadblock?0:5; /* v88 */ car.roadblock=roadblock?22:0;car.slot=idx;
     if(roadblock)makeCheckpoint(car);
     wantedCars.push(car);
   }
@@ -11057,7 +11134,7 @@ function spawnPolice(){
     const pending=pendingReports.slice();clearPolice();pendingReports.push(...pending);}
 }
 function ensureOfficers(){
-  if(player.wanted<=0)return;
+  if(player.wanted<=0||!player.policeDispatched)return; // v88
   const alive=officers.filter(o=>!o.dead);
   const desired=Math.min(4,player.wanted); // v87 1 star = 1 officer (was 2)
   const policeCars=cars.filter(c=>c.police&&!c.stolen&&!c.dead&&!c.wrecked&&c!==player.car)
@@ -11067,7 +11144,19 @@ function ensureOfficers(){
   for(const car of policeCars){
     if(alive.length>=desired)break;
     if(car.group.position.distanceTo(player.pos)>=95&&!car.roadblock)continue; // v87
-    while(alive.length<desired)alive.push(makeOfficer(car,alive.length));
+    while(alive.length<desired){
+      const pooled=officerPool.pop();
+      if(pooled){ // v88 pooled officer reset
+        pooled.dead=false;pooled.hp=140;pooled.fall=0;pooled.stumble=0;pooled.speed=0;
+        pooled.removeT=0;pooled.warnPose=0;pooled.car=car;pooled.index=alive.length;pooled.slot=alive.length;
+        pooled.slotAngle=undefined;pooled.kbX=0;pooled.kbZ=0;
+        const a=rand(Math.PI*2),base=car.group.position;
+        pooled.group.position.set(base.x+Math.cos(a)*3.2,0,base.z+Math.sin(a)*3.2);
+        pooled.angle=Math.atan2(player.pos.x-pooled.group.position.x,player.pos.z-pooled.group.position.z);
+        pooled.group.rotation.set(0,pooled.angle,0);pooled.group.visible=true;
+        scene.add(pooled.group);officers.push(pooled);alive.push(pooled);
+      }else alive.push(makeOfficer(car,alive.length));
+    }
   }
 }
 function arrestPlayer(){
@@ -11118,7 +11207,7 @@ function cycleWeather(){
 }
 function toggleView(){
   player.view=player.view==='third'?'first':player.view==='first'?'far':'third';
-  camSnap=true;camPrevTarget=null;lookVel.x=lookVel.y=0;lastLookAt=performance.now()/1000; // v86 switch snaps to the new view, no swoop
+  camSnap=true;camPrevTarget=null;camPrevHeading=null;lookVel.x=lookVel.y=0;lastLookAt=performance.now()/1000; // v86 switch snaps to the new view, no swoop
   document.body.classList.toggle('first',player.view==='first');
   message(player.view==='first'?'一人称視点':player.view==='far'?'三人称（遠）':'三人称視点',1.2);
   beep(520,.06,'sine',.04);
@@ -11944,14 +12033,36 @@ function angleDiff(a,b){let d=a-b;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)
 // was often off-centre, look inertia kept spinning after release while
 // auto-align fought it, and view switches swooped from the old spot.
 let camKey='',camSnap=true,camPrevTarget=null,camLookTarget=null,camRoll=0,lastLookAt=-9;
-function chaseCam(key,desired,target,dt,rate=13){
+let camPrevHeading=null,camHeadingKey='';
+function chaseCam(key,desired,target,dt,rate=13,rigid=false){
   if(key!==camKey){camKey=key;camSnap=true;camPrevTarget=null;}
   if(camPrevTarget&&!camSnap)cameraPos.add(target.clone().sub(camPrevTarget)); // ride with the vehicle
   camPrevTarget=target.clone();
-  if(camSnap||cameraPos.distanceTo(desired)>Math.max(20,desired.distanceTo(target)*2.4)){cameraPos.copy(desired);camSnap=false;}
+  // v88 rigid mode (plane/heli/boat third person): the camera is placed
+  // exactly on the orbit every frame. The old lerp lagged behind turns
+  // and climbs, so the vehicle drifted off-centre / the view swung
+  // (「飛行機、ボート、ヘリの三人称視点がバグる」). Orbit angles are
+  // already smoothed by settleBehind + heading-relative yaw below.
+  if(rigid||camSnap||cameraPos.distanceTo(desired)>Math.max(20,desired.distanceTo(target)*2.4)){cameraPos.copy(desired);camSnap=false;}
   else cameraPos.lerp(desired,1-Math.exp(-rate*dt));
   camera.position.copy(cameraPos);
   camLookTarget=target.clone(); // final rotation looks AT the vehicle
+}
+// v88: keep the third-person orbit relative to the vehicle heading.
+// player.yaw used to stay fixed in world space while the vehicle turned,
+// so a turning plane/boat rotated away from the camera and ended up
+// side-on with the view pointing past it. Rotating yaw by the heading
+// delta preserves the player's chosen orbit angle around the vehicle.
+function orbitWithHeading(key,heading){
+  if(camHeadingKey!==key||camPrevHeading===null){camHeadingKey=key;camPrevHeading=heading;return;}
+  if(player.view!=='first'&&!lookPointer)player.yaw+=angleDiff(heading,camPrevHeading);
+  camPrevHeading=heading;
+}
+function orbitDesired(target,dist,baseH){
+  const elev=clamp(-player.pitch,-.10,.62); // drag down = camera rises, never under the vehicle
+  const horiz=dist*Math.cos(elev);
+  return target.clone().add(new THREE.Vector3(
+    Math.sin(player.yaw)*horiz,baseH+dist*Math.sin(elev),Math.cos(player.yaw)*horiz));
 }
 function firstPersonLook(headingYaw,basePitch,dt,now,maxYaw=.68){
   // Look around a little, never backwards into the cabin; settle gently
@@ -12478,6 +12589,7 @@ function updatePlayer(dt,now){
     }
     gun.visible=false;fist.visible=false;cockpit.visible=false;if(playerRig.handGun)playerRig.handGun.visible=false;
     const behindYaw=player.bikeAngle+Math.PI;
+    orbitWithHeading('bike',player.bikeAngle); // v88
     settleBehind(behindYaw,dt,now,player.bikeSpeed,1.2); // v86 gentle, only after no look input
     if(player.view==='first'){
       camera.position.copy(player.pos).addScaledVector(forward,.08);camera.position.y+=1.58+Math.sin(player.bikePhase*2)*.008*player.moveAmount;
@@ -12578,6 +12690,7 @@ function updatePlayer(dt,now){
     playerAvatar.visible=false;gun.visible=false;fist.visible=false;cockpit.visible=false;
     if(playerRig.handGun)playerRig.handGun.visible=false;
     const behindYaw=air.angle+Math.PI;
+    orbitWithHeading('fly'+air.kind,air.angle); // v88 orbit turns with the aircraft
     settleBehind(behindYaw,dt,now,air.speed,2); // v86
     // v76: first person sits above the nose with the cockpit glass hidden
     // (it filled the whole screen); third person carries the camera with
@@ -12601,12 +12714,9 @@ function updatePlayer(dt,now){
     }else{
       const dist=player.view==='far'?(air.kind==='plane'?30:22):(air.kind==='plane'?21:15);
       const target=g.position.clone();target.y+=1.2;
-      const desired=target.clone().add(new THREE.Vector3(
-        Math.sin(player.yaw)*Math.cos(player.pitch)*dist,
-        (air.kind==='plane'?4.6:3.4)-Math.sin(player.pitch)*dist*.5,
-        Math.cos(player.yaw)*Math.cos(player.pitch)*dist));
-      if(desired.y<g.position.y+1.1)desired.y=g.position.y+1.1; // never under the aircraft/ground
-      chaseCam('fly'+air.kind+player.view,desired,target,dt,12); // v86 rides + centred, snap on switch
+      const desired=orbitDesired(target,dist,air.kind==='plane'?3.2:2.4); // v88 spherical orbit, never under the aircraft
+      if(desired.y<g.position.y+1.4)desired.y=g.position.y+1.4;
+      chaseCam('fly'+air.kind+player.view,desired,target,dt,12,true); // v88 rigid: exact orbit, centred, snap on switch
     }
     if(engineOsc){engineOsc.frequency.value=(air.kind==='plane'?68:92)+Math.abs(air.speed)*2.6+Math.max(0,throttle)*22;
       if(engineOsc2)engineOsc2.frequency.value=engineOsc.frequency.value*2.02;
@@ -12661,6 +12771,7 @@ function updatePlayer(dt,now){
       poseHuman(playerRig,{phase:0,speed:0,moving:0,run:0,dt,aim:.18,idle:now,seated:1,lookYaw:clamp(-steer*.2,-.3,.3)});
     }
     const behindYaw=boat.angle+Math.PI;
+    orbitWithHeading('boat',boat.angle); // v88 orbit turns with the boat
     settleBehind(behindYaw,dt,now,boat.speed,1.5); // v86
     if(boat.shield)boat.shield.visible=player.view!=='first';
     if(boat.wheel)boat.wheel.visible=player.view!=='first'; // v86 overlay wheel replaces the close-up 3D one
@@ -12676,9 +12787,9 @@ function updatePlayer(dt,now){
       if(boatNeedle)boatNeedle.rotation.z=lerp(2.1,-2.1,clamp(Math.abs(boat.speed)/15.5,0,1));
     }else{
       const dist=player.view==='far'?17:11.5,target=g.position.clone();target.y+=1.1;
-      const desired=target.clone().add(new THREE.Vector3(Math.sin(player.yaw)*Math.cos(player.pitch)*dist,2.6-Math.sin(player.pitch)*dist*.5,Math.cos(player.yaw)*Math.cos(player.pitch)*dist));
-      if(desired.y<1.6)desired.y=1.6; // never under water
-      chaseCam('boat'+player.view,desired,target,dt,12); // v86
+      const desired=orbitDesired(target,dist,1.9); // v88
+      if(desired.y<1.8)desired.y=1.8; // never under water
+      chaseCam('boat'+player.view,desired,target,dt,12,true); // v88 rigid orbit
     }
     if(engineOsc){engineOsc.frequency.value=44+Math.abs(boat.speed)*6.5+Math.max(0,throttle)*14;
       if(engineOsc2)engineOsc2.frequency.value=engineOsc.frequency.value*1.98;
@@ -12773,6 +12884,7 @@ function updatePlayer(dt,now){
       const busCab=car.type==='bus';cockpit.scale.setScalar(busCab?.80:.88);
       cockpit.position.y=(busCab?-.19:-.10)+Math.sin(car.bounce)*.006*clamp(Math.abs(car.speed)/24,0,1);}
     const behindYaw=car.angle+Math.PI;
+    orbitWithHeading('drive',car.angle); // v88
     settleBehind(behindYaw,dt,now,car.speed,2); // v86
     if(player.view==='first'){
       const side=new THREE.Vector3(Math.cos(car.angle),0,-Math.sin(car.angle));
@@ -12834,11 +12946,21 @@ function updatePlayer(dt,now){
   if(player.wanted>0){
     if(player.seenByPolice)player.escapeTimer=0;
     else{
-      // v86: stars must not decay before the police can even arrive.
-      const policeNear=cars.some(c=>c.police&&!c.stolen&&!c.dead&&!c.wrecked&&c!==player.car&&c.group.position.distanceTo(player.pos)<70)
-        ||officers.some(o=>!o.dead&&o.group.position.distanceTo(player.pos)<70); // v87
-      if(!policeNear)player.escapeTimer+=dt;
-      if(player.escapeTimer>11+player.wanted*4){ // v87 stars fall sooner
+      // v88 shaking police off is much easier (「警察巻くレベルを下げて」):
+      // unseen time always counts (nearby-but-blind police only halve it),
+      // and a train / boat / plane / heli / bus naturally loses them fast
+      // (「電車やボート、飛行機は普通に考えてすぐまけるように」).
+      const policeVeryNear=cars.some(c=>c.police&&!c.stolen&&!c.dead&&!c.wrecked&&c!==player.car&&c.group.position.distanceTo(player.pos)<18)
+        ||officers.some(o=>!o.dead&&o.group.position.distanceTo(player.pos)<18);
+      let rate=policeVeryNear?.5:1;
+      if(player.mode==='train')rate*=3.2;
+      else if(player.mode==='fly')rate*=3.6;
+      else if(player.mode==='boat')rate*=3.2;
+      else if(inBusCover())rate*=2.4;
+      else if(player.mode==='drive'&&player.car&&Math.abs(player.car.speed)>12)rate*=1.5;
+      else if(player.mode==='bike'&&Math.abs(player.bikeSpeed)>6)rate*=1.3;
+      player.escapeTimer+=dt*rate;
+      if(player.escapeTimer>6+player.wanted*2){ // v88 was 11+4/star and blocked near police
         player.wanted--;player.escapeTimer=0;player.lastCrime=now;
         message(player.wanted?'警察をまきつつある':'手配が解除された');if(player.wanted===0)clearPolice();
       }
@@ -12940,8 +13062,11 @@ function flashBeacon(car,now){
   car.beacon.intensity=22;car.beacon.color.setHex(red?0xff2222:0x2266ff);
   if(car.beaconMats){car.beaconMats[0].color.setHex(red?0xff3333:0x661111);car.beaconMats[1].color.setHex(red?0x112266:0x3377ff);}
 }
+let policeSpawnT=0,policeSeenT=0; // v88 throttles: no per-frame filter/sort/LOS storms
 function updatePolice(dt,now){
-  spawnPolice();ensureOfficers();policeHitCd-=dt;sirenCd-=dt;
+  policeSpawnT-=dt;
+  if(policeSpawnT<=0){policeSpawnT=.25;spawnPolice();ensureOfficers();}
+  policeHitCd-=dt;sirenCd-=dt;
   const sheltered=player.insideShop>=0||player.station||player.mode==='train'||inBusCover()||player.insideHome; // v78 bus cover
   const playerVel=player.mode==='drive'&&player.car
     ?new THREE.Vector3(Math.sin(player.car.angle),0,Math.cos(player.car.angle)).multiplyScalar(player.car.speed)
@@ -12974,13 +13099,13 @@ function updatePolice(dt,now){
     let avoid=0;for(const c of colliders){if(ahead.x>c.minX-1&&ahead.x<c.maxX+1&&ahead.z>c.minZ-1&&ahead.z<c.maxZ+1){avoid=(p.x<(c.minX+c.maxX)/2?-1:1)*.85;break;}}
     const desired=Math.atan2(toT.x,toT.z)+avoid;
     let diff=desired-car.angle;while(diff>Math.PI)diff-=Math.PI*2;while(diff<-Math.PI)diff+=Math.PI*2;
-    car.angle+=clamp(diff,-(player.wanted>=4?1.25:1.0)*dt,(player.wanted>=4?1.25:1.0)*dt); // v87 gentler pursuit
+    car.angle+=clamp(diff,-(player.wanted>=4?1.0:.8)*dt,(player.wanted>=4?1.0:.8)*dt); // v88 weaker pursuit
     const moved=p.distanceTo(car.lastPos);car.lastPos.copy(p);
     if(dist>15&&moved<dt*1.1&&Math.abs(car.speed)>5)car.stuck+=dt;else car.stuck=Math.max(0,car.stuck-dt*2);
     if(car.stuck>.8){car.reverseT=.7;car.stuck=0;}
     car.reverseT=Math.max(0,(car.reverseT||0)-dt);
     const weatherFactor=worldState.rainAmount>.35?.88:worldState.wetness>.55?.94:1;
-    let maxSpeed=sheltered?4:(player.mode==='drive'?Math.min(car.perf.top,21+player.wanted*.8):10.5+player.wanted*.6)*weatherFactor; // v87 slower police
+    let maxSpeed=sheltered?4:(player.mode==='drive'?Math.min(car.perf.top,17+player.wanted*.7):8.5+player.wanted*.5)*weatherFactor; // v88 slower police, easy to lose
     if(dist<22)maxSpeed=Math.min(maxSpeed,player.mode==='drive'?Math.max(7,playerSpeed+4):8.5);
     if(dist<10)maxSpeed=Math.min(maxSpeed,player.mode==='drive'?Math.max(3.5,playerSpeed+1.5):3.2);
     if(dist<6&&player.mode!=='drive')maxSpeed=Math.min(maxSpeed,1.4);
@@ -13015,6 +13140,7 @@ function updatePolice(dt,now){
     }
   });
   // --- Officers on foot: fan out around the player, warn, then close in.
+  const aliveOfficers=officers.filter(o=>!o.dead);
   for(const officer of[...officers]){
     const g=officer.group;
     if(officer.dead){
@@ -13028,7 +13154,7 @@ function updatePolice(dt,now){
     const toPlayer=player.pos.clone().sub(g.position);toPlayer.y=0;
     const dist=toPlayer.length();nearestOfficer=Math.min(nearestOfficer,dist);
     if(dist<8)officersNear++;
-    const alive=officers.filter(o=>!o.dead);
+    const alive=aliveOfficers; // v88 computed once per frame
     const slotIndex=Math.max(0,alive.indexOf(officer));
     const baseAngle=playerSpeed>3?Math.atan2(playerVel.x,playerVel.z):player.faceAngle;
     const rawSlotAngle=baseAngle+(slotIndex-(alive.length-1)/2)*.92;
@@ -13041,7 +13167,7 @@ function updatePolice(dt,now){
     const slotDist=toSlot.length();
     let targetSpeed=0;
     if(!sheltered&&slotDist>.35){
-      targetSpeed=slotDist>18?3.6:slotDist>7?3.1:slotDist>2.5?2.0:slotDist>1.1?1.0:.5; // v87 officers slower
+      targetSpeed=slotDist>18?3.2:slotDist>7?2.8:slotDist>2.5?1.9:slotDist>1.1?1.0:.5; // v88 officers slower
       if(worldState.rainAmount>.35)targetSpeed*=.92;
     }
     if(officer.stumble>0)targetSpeed*=.25;
@@ -13083,11 +13209,18 @@ function updatePolice(dt,now){
     }
   }
   const nearest=Math.min(nearestCar,nearestOfficer);
-  player.seenByPolice=player.wanted>0&&!sheltered&&player.pos.y<26&&(
-    officers.some(o=>!o.dead&&o.group.position.distanceTo(player.pos)<66&&
-      (o.group.position.distanceTo(player.pos)<13||losClear(o.group.position,player.pos)))||
-    policeCars.some(c=>c.occupied&&c.group.position.distanceTo(player.pos)<72&&
-      (c.group.position.distanceTo(player.pos)<15||losClear(c.group.position,player.pos))));
+  // v88 ground police spot you from much closer, and not at all once a
+  // plane/heli is up high or a boat is out on the water away from shore.
+  const groundBlind=(player.mode==='fly'&&player.pos.y>16)||player.mode==='train';
+  const spotRange=player.mode==='boat'?30:44;
+  policeSeenT-=dt;
+  if(policeSeenT<=0){policeSeenT=.12; // v88 LOS vs 743 colliders at 8Hz, not 60Hz
+    player.seenByPolice=player.wanted>0&&!sheltered&&!groundBlind&&player.pos.y<26&&(
+      officers.some(o=>!o.dead&&o.group.position.distanceTo(player.pos)<spotRange&&
+        (o.group.position.distanceTo(player.pos)<11||losClear(o.group.position,player.pos)))||
+      policeCars.some(c=>c.occupied&&c.group.position.distanceTo(player.pos)<spotRange+6&&
+        (c.group.position.distanceTo(player.pos)<13||losClear(c.group.position,player.pos))));
+  }else if(player.wanted<=0||sheltered||groundBlind)player.seenByPolice=false;
   // Stage + warnings.
   let stage='none';
   if(player.wanted>0){
@@ -13120,7 +13253,7 @@ function updatePolice(dt,now){
   const partlySlow=player.mode==='drive'?playerSpeed<5.5:playerSpeed<3.1;
   if(anyPanelOpen()){/* choosing a weapon/ward: arrest meter holds still */}
   else if(inCapture&&slowEnough){
-    const rate=(.22+Math.min(.14,officersNear*.05)+player.wanted*.015)*(nearestOfficer<2.2?1.1:.82); // v87 slower arrest
+    const rate=(.17+Math.min(.11,officersNear*.04)+player.wanted*.012)*(nearestOfficer<2.2?1.1:.82); // v88 slower arrest
     player.busted+=dt*rate;
     if(player.busted>=1){arrestPlayer();return;}
   }else if(inCapture&&partlySlow){
@@ -13910,7 +14043,7 @@ function updateHeli(dt,now){
     if(heli.cone)heli.cone.visible=false;
     return;
   }
-  const active=started&&!player.dead&&player.wanted>=4; // v87 heli only at 4+ stars
+  const active=started&&!player.dead&&player.wanted>=4&&player.policeDispatched; // v88 heli only at 4+ and dispatched
   if(active&&!heli.wasActive&&heli.amount<.1){ // v86 start 130m out, not off-map at (-520,-520)
     const a=rand(Math.PI*2);heli.g.position.set(player.pos.x+Math.cos(a)*130,72,player.pos.z+Math.sin(a)*130);}
   heli.wasActive=active;
@@ -13949,8 +14082,8 @@ function updateHeli(dt,now){
     heli.cone.rotation.set(-(heli.spotTarget.z-heli.g.position.z)/46,0,(heli.spotTarget.x-heli.g.position.x)/46);
     heli.cone.material.opacity=.10*darkness*heli.amount;
   }
-  if(active&&heli.amount>.6&&player.insideShop<0&&!player.station&&player.mode!=='train'&&!player.insideHome&&
-     heli.spotTarget.distanceTo(player.pos)<15)player.seenByPolice=true;
+  if(active&&heli.amount>.6&&player.insideShop<0&&!player.station&&player.mode!=='train'&&player.mode!=='boat'&&!(player.mode==='fly'&&player.pos.y>16)&&!player.insideHome&&
+     heli.spotTarget.distanceTo(player.pos)<11)player.seenByPolice=true; // v88
   heli.soundCd-=dt;
   const dist=heli.g.position.distanceTo(player.pos);
   if(started&&heli.amount>.5&&dist<135&&heli.soundCd<=0){
@@ -14321,7 +14454,7 @@ function updateEnvironment(dt,now){
   if(cloudGroup)cloudGroup.rotation.y+=dt*(.004+worldState.wind*.01); // clouds drift with the wind
   if(window.__cloudMat)window.__cloudMat.color.copy(ENV_C.cloudNight).lerp(ENV_C.cloudDay,day).lerp(ENV_C.cloudDusk,dusk*.4).multiplyScalar(1-cloud*.18);
   if(window.__waterMat){window.__waterMat.envMapIntensity=lerp(.6,1.45,day)*(1-cloud*.4);window.__waterMat.roughness=lerp(.13,.06,day)+worldState.rainAmount*.08;}
-  waterTex.offset.y=(now*.014)%1;waterTex.offset.x=Math.sin(now*.05)*.02; // v76 flowing surface
+  // v88 flow is animated per water material in animateFrame
   starMat.opacity=clamp(.75-day,0,.8)*(1-cloud*.85);
   { // rainbow: strongest just after rain, sun low-ish, sky clearing
     const strength=clamp(worldState.wetness*1.15,0,1)*clamp(day*1.25,0,1)*(1-cloud*.72)*(worldState.weather==='rain'?.25:1);
@@ -14880,7 +15013,7 @@ function updateHUD(dt){
   $('stars').style.color=player.wanted?'#ffd23f':'#fff';
   $('health').style.width=player.health+'%';
   $('armor').style.width=player.armor+'%';
-  const staminaEl=$('stamina');if(staminaEl){staminaEl.style.width=player.stamina+'%';staminaEl.parentElement.style.opacity=player.stamina<96?1:.35;}
+  const staminaEl=$('stamina');if(staminaEl){staminaEl.style.width=player.stamina+'%';if(staminaEl.parentElement)staminaEl.parentElement.style.opacity=player.stamina<96?1:.35;}
   $('btnRun').classList.toggle('on',runHeld||player.runAmount>.55);
   const hh=Math.floor(worldState.hour),mm=Math.floor((worldState.hour-hh)*60);
   const duskLabel=(worldState.hour>=16.6&&worldState.hour<19.2)?'夕方・':'';$('clock').textContent=`${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} ${duskLabel}${worldState.weather==='rain'?'雨':worldState.wetness>.45?'雨上がり':worldState.weather==='cloud'?'曇り':'晴れ'}`;
@@ -15172,11 +15305,11 @@ function animateFrame(){
     for(const f of fishermen)f.g.visible=f.g.position.distanceToSquared(_vc)<36100*cullScale*_vr;
     for(const car of cars){
       const d2=car.group.position.distanceToSquared(_vc);
-      car.group.visible=car===player.car||car.police||d2<36100*cullScale*_vr; // v83
+      car.group.visible=!car.dead&&(car===player.car||car.police||d2<36100*cullScale*_vr); // v88 pooled police stay hidden
       setCarDetail(car,car===player.car||d2<1225); // v71 detail <35m
     }
   }
-  if(window.__water)window.__water.material.map.offset.y=(now*.012)%1;
+  if(window.__waterMats)for(const wm of window.__waterMats){wm.map.offset.y=(now*.012)%1;wm.map.offset.x=Math.sin(now*.05)*.02;} // v88 every water plane flows
   frameCount++;
   if(qualityLevel<2&&frameCount%(qualityLevel>=1?4:3)===0)renderer.shadowMap.needsUpdate=true; // shadows at 1/2-1/3 rate
   safe('hud',()=>updateHUD(dt));if(frameCount%3===0)safe('compass',()=>updateCompass());
