@@ -18,7 +18,7 @@ window.__startFallback=function(){
 
 const $ = id => document.getElementById(id);
 function tapButton(id,fn){const el=$(id);if(!el)return;el.type='button';let at=0,pressSeen=false;
-  const go=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();if(n-at<380)return;at=n;pressSeen=true;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),160);try{fn();}catch(err){console.warn('[tap]',id,err);}};
+  const go=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();if(n-at<260)return; /* v87 shorter guard */at=n;pressSeen=true;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),160);try{fn();}catch(err){console.warn('[tap]',id,err);}};
   el.addEventListener('pointerdown',go);el.addEventListener('touchstart',go,{passive:false});
   // v72: a click trailing a real press is the same tap, not a second one
   // (it re-entered the station right after 駅を出る). Click only counts
@@ -5055,7 +5055,13 @@ const pendingReports=[];
 const witnessCd={};
 function addWantedTo(cap,stars){
   const before=player.wanted;
+  // v87 police level down (「手配すぐ上がりすぎ、レベル下げて」): the
+  // first star lands at once, further stars need a gap so a burst of
+  // reports cannot jump straight to 5.
+  const nowS=performance.now()/1000;
+  if(before>0&&nowS-(player.wantedUpAt||0)<6)return false;
   player.wanted=clamp(Math.max(player.wanted,Math.min(cap,player.wanted+stars)),0,5);
+  if(player.wanted>before)player.wantedUpAt=nowS;
   player.lastCrime=performance.now()/1000;
   if(player.wanted>before)message(`手配度 ${'★'.repeat(player.wanted)}`,1.6);
   return player.wanted>before;
@@ -5124,7 +5130,7 @@ function collectWitnesses(pos,opts={}){
       consider(witnessEntry('officer',officer,officer.group.position,officer.angle,true));
     for(const car of cars)if(car!==opts.excludeCar&&car!==player.car&&!car.dead&&car.occupied&&car.ai)
       consider(witnessEntry('driver',car,car.group.position,car.angle,!!(car.police&&!car.stolen)));
-    if(typeof heli!=='undefined'&&heli.g?.visible&&heli.amount>.45&&player.wanted>=3)
+    if(typeof heli!=='undefined'&&heli.g?.visible&&heli.amount>.45&&player.wanted>=4) /* v87 heli only at 4+ */
       consider(witnessEntry('policeHeli',heli,heli.g.position,heli.g.rotation.y,true),{closeAware:true});
   }else if(ctx==='shop'){
     const shop=shops[player.insideShop];
@@ -5179,16 +5185,16 @@ function witnessCrime(pos,opts={}){
   const police=witnesses.find(w=>w.police&&w.seen);
   if(police){
     if(now<(witnessCd[key+':police']||0))return 'police';
-    witnessCd[key+':police']=now+(opts.policeCd??4.5);
-    witnessCd[key]=now+(opts.cd??8);
+    witnessCd[key+':police']=now+(opts.policeCd??9); // v87 slower escalation
+    witnessCd[key]=now+(opts.cd??14); // v87
     if(addWantedTo(cap,stars))message(`警察に見られた！${opts.label||'犯行'}`,2.4);
     return 'police';
   }
   if(now<(witnessCd[key]||0))return 'witnessed';
-  witnessCd[key]=now+(opts.cd??8);
+  witnessCd[key]=now+(opts.cd??14); // v87
   const witness=witnesses[0];
   if(witness.kind==='ped'&&witness.obj){
-    const wp=witness.obj;wp.reportT=Math.max(wp.reportT||0,rand(2.8,4.5));wp.reaction='report';wp.flee=0;wp.crouch=0;
+    const wp=witness.obj;wp.reportT=Math.max(wp.reportT||0,rand(3.4,5.5)); /* v87 */ wp.reaction='report';wp.flee=0;wp.crouch=0;
     if(!wp.phone){wp.phone=box(.075,.15,.014,stdMat(0x14181f,.35,.25),0,-.05,.035,wp.rig.wristL,false);wp.phone.rotation.x=-.5;}
     wp.phone.visible=true;
     // v76: the phone report is visible/audible before stars land;
@@ -5196,7 +5202,7 @@ function witnessCrime(pos,opts={}){
     message('目撃者がスマホで警察に通報している…',2.2);
     showSubtitle('目撃者「もしもし、警察ですか。今ここで…」',2.2);
   }
-  pendingReports.push({t:opts.delay??rand(1.4,3.2),stars,cap,label:opts.label||'犯行',witness,busExposed:!!opts.busExposed,
+  pendingReports.push({t:opts.delay??rand(3.2,5.5), /* v87 */ stars,cap,label:opts.label||'犯行',witness,busExposed:!!opts.busExposed,
     heardOnly:!witness.seen&&witness.heard});
   return 'report';
 }
@@ -5224,7 +5230,7 @@ function trafficWarning(text){
 function noteResistance(reason='抵抗した'){
   const now=performance.now()/1000;
   if(player.wanted<=0||now<(player.resistCd||0))return;
-  player.resistCd=now+6;player.busted=Math.max(0,player.busted-.45);
+  player.resistCd=now+12;player.busted=Math.max(0,player.busted-.45); // v87
   addWanted(1);message(`${reason}！手配度が上がった`,2.4);
 }
 function showHitmarker(kill=false){const el=$('hitmarker');if(!el)return;el.textContent=kill?'✕':'×';el.style.color=kill?'#ffd23f':'#fff';el.classList.add('show');clearTimeout(showHitmarker.t);showHitmarker.t=setTimeout(()=>el.classList.remove('show'),kill?260:130);}
@@ -7798,7 +7804,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:86,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:87,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,deck:player.deck?player.deck.id:null,deckShop:player.deckShop,
@@ -9055,7 +9061,7 @@ function hijackReaction(passengers,label,vehicle){
     }
   });
   const reporter=ps.find(v=>v.phone);
-  if(reporter)pendingReports.push({t:rand(3,5),stars:1,cap:3,label:label+'ジャック',
+  if(reporter)pendingReports.push({t:rand(5,8),stars:1,cap:2,label:label+'ジャック', /* v87 */
     witness:{alive:()=>!reporter.dead},busExposed:true,heardOnly:false});
   ps.slice(0,3).forEach((v,i)=>{
     const wp=victimWorldPos(v);
@@ -9085,18 +9091,24 @@ function liveStream(label){fun.liveLabel=label;fun.liveT=Math.max(fun.liveT,14);
   const el=$('liveComments');if(el)el.classList.remove('hidden');}
 function addReputation(n,why){player.reputation=clamp((player.reputation||0)+n,-50,100);
   message(`街の評判 ${n>0?'+':''}${n}（${why}）現在${player.reputation}`,2.6);saveProgress();}
+function hijackAboard(h){ // v87 ransom/release only while actually aboard that bus/train
+  if(!h||!h.vehicle)return false;
+  if(h.label==='バス')return (player.mode==='bus'&&player.bus===h.vehicle)||(player.mode==='drive'&&player.car===h.vehicle);
+  return player.mode==='train'&&player.train===h.vehicle;
+}
 function startHijackFun(passengers,label,vehicle){
+  if(!passengers||!passengers.some(v=>v&&!v.dead&&v.kind==='passenger'))return; // v87 empty vehicle: no hijack buttons
   fun.hijack={passengers,label,vehicle,t:0,negotiated:false,ransom:false,released:false};
   newsFlash(label+'ジャック発生、乗客が人質に');liveStream(label+'ジャック生配信');
 }
 function hijackPassengers(){return (fun.hijack?.passengers||[]).filter(v=>v&&!v.dead&&v.kind==='passenger');}
-function ransomDemand(){const h=fun.hijack;if(!h||h.ransom||h.released)return;
+function ransomDemand(){const h=fun.hijack;if(!h||h.ransom||h.released||!hijackAboard(h))return; // v87
   h.ransom=true;const amount=30000;player.money+=amount;
-  player.wanted=clamp(Math.max(player.wanted+1,2),0,5);addReputation(-6,'身代金要求');
+  player.wanted=clamp(Math.max(player.wanted,2),0,5);addReputation(-6,'身代金要求'); // v87 no instant +1
   hijackPassengers().forEach(v=>{v.panic=Math.max(v.panic,6);v.crouch=Math.max(v.crouch,2);});
   newsFlash('犯人が身代金¥30,000を要求');liveStream('身代金要求の瞬間');
   message('身代金¥30,000を受け取った。手配度が上がった',3);beep(1320,.18,'square',.07);saveProgress();}
-function releasePassengers(){const h=fun.hijack;if(!h||h.released)return;
+function releasePassengers(){const h=fun.hijack;if(!h||h.released||!hijackAboard(h))return; // v87
   h.released=true;const ps=hijackPassengers();
   ps.forEach(v=>{v.panic=0;v.crouch=0;if(v.phone)v.phone.visible=false;});
   if(h.label==='バス'&&h.vehicle&&h.vehicle.busPassengers)setBusDoors(h.vehicle,1);
@@ -9105,21 +9117,28 @@ function releasePassengers(){const h=fun.hijack;if(!h||h.released)return;
   queueTalk(['よかった、助かった…','ありがとう、もう大丈夫'],ps.slice(0,2).map(v=>({group:v.group,rig:v.rig})),['乗客','乗客']);
   message('客を解放した。手配度が下がった',3);fun.hijack=null;saveProgress();}
 function funContext(){
-  if(fun.hijack&&!fun.hijack.released)
-    return[{label:'身代金要求',fn:ransomDemand},{label:'客を解放',fn:releasePassengers}];
-  if(player.mode!=='walk')return[];
+  // v87: buttons only when there is actually something to do
+  // (「用がないのにボタン用意しなくていい」). Ransom/release only
+  // during a bus/train hijack the player is aboard -- never just for
+  // sitting in a car (stale fun.hijack used to leak into driving).
+  if(fun.hijack&&!fun.hijack.released){
+    if(!hijackPassengers().length||fun.hijack.vehicle?.wrecked||fun.hijack.vehicle?.dead)fun.hijack=null;
+    else if(hijackAboard(fun.hijack))
+      return[{label:'身代金要求',fn:ransomDemand},{label:'客を解放',fn:releasePassengers}];
+  }
+  if(player.mode!=='walk'||player.insideShop>=0||player.insideHome)return[];
   const lm=LANDMARKS.find(l=>Math.hypot(player.pos.x-l.x,player.pos.z-l.z)<l.r);
   if(lm&&!player.photoSpots.includes(lm.id))
     return[{label:'写真を撮る',fn:()=>{player.photoSpots.push(lm.id);player.money+=2500;
-      addReputation(2,'写真撮影');message(lm.name+'の写真を撮った ¥2,500',3);newsFlash(lm.name+'の絶景写真が話題に');saveProgress();}},
-      {label:'宝探しヒント',fn:treasureHint}];
+      addReputation(2,'写真撮影');message(lm.name+'の写真を撮った ¥2,500',3);newsFlash(lm.name+'の絶景写真が話題に');saveProgress();}}];
   const cat=typeof cats!=='undefined'?cats.find(c=>!c.dead&&c.g&&c.g.position.distanceTo(player.pos)<4):null;
   if(cat&&!fun.pet)return[{label:'猫をなつかせる',fn:()=>{fun.pet=cat;addReputation(3,'猫と仲良し');
-      message('猫がついてくるようになった',3);beep(1568,.12,'sine',.05);}},{label:'宝探しヒント',fn:treasureHint}];
-  if(!player.ownedShop&&player.insideShop<0&&nearestShopEntrance()>=0)
-    return[{label:'店を買う¥300,000',fn:buyShop},{label:'仲間を雇う¥20,000',fn:hireCompanion}];
+      message('猫がついてくるようになった',3);beep(1568,.12,'sine',.05);}}];
+  if(fun.treasure)return[{label:'宝探しヒント',fn:treasureHint}]; // only while a hunt is on
+  if(!player.ownedShop&&player.money>=300000&&nearestShopEntrance()>=0)
+    return[{label:'店を買う¥300,000',fn:buyShop}];
   if(!fun.companion&&player.money>=20000&&Math.hypot(player.pos.x,player.pos.z-45)<40)
-    return[{label:'仲間を雇う¥20,000',fn:hireCompanion},{label:'宝探しヒント',fn:treasureHint}];
+    return[{label:'仲間を雇う¥20,000',fn:hireCompanion}];
   return[];
 }
 function buyShop(){if(player.ownedShop)return;
@@ -9142,7 +9161,11 @@ let funCtx=[];
 tapButton('btnFun1',()=>funCtx[0]&&funCtx[0].fn());
 tapButton('btnFun2',()=>funCtx[1]&&funCtx[1].fn());
 function updateFun(dt,now){
-  if(!started||player.dead)return;
+  if(!started||player.dead){$('funBar')?.classList.add('hidden');return;} // v87
+  if(!fun.treasure){fun.treasureT=(fun.treasureT??170)-dt; // v87 rumor starts a hunt now and then
+    if(fun.treasureT<=0){fun.treasureT=rand(240,420);const lm=choice(LANDMARKS);
+      fun.treasure={x:lm.x+rand(-30,30),z:lm.z+rand(-30,30),name:lm.name};
+      newsFlash(lm.name+'の近くに宝が隠されているという噂');}}
   if(fun.newsT>0){fun.newsT-=dt;if(fun.newsT<=0)$('newsTicker')?.classList.add('hidden');}
   if(fun.liveT>0){fun.liveT-=dt;fun.commentT-=dt;fun.liveViewers+=Math.round(rand(0,90)*dt*4);
     if(fun.commentT<=0){fun.commentT=rand(.7,1.4);const el=$('liveComments');
@@ -9161,7 +9184,7 @@ function updateFun(dt,now){
       if(ps.length)queueTalk(['お願い、降ろして…','家で待ってる家族がいるんです'],
         ps.slice(0,2).map(v=>({group:v.group,rig:v.rig})),['乗客','乗客']);}}
   // context buttons
-  funCtx=funContext();const bar=$('funBar');
+  funCtx=anyPanelOpen()?[]:funContext();const bar=$('funBar'); // v87 no buttons over panels
   if(bar){bar.classList.toggle('hidden',!funCtx.length);
     if(funCtx[0])$('btnFun1').textContent=funCtx[0].label;
     if(funCtx[1])$('btnFun2').textContent=funCtx[1].label;
@@ -11001,21 +11024,21 @@ function makeCheckpoint(car){
 }
 function spawnPolice(){
   const wantedCars=cars.filter(c=>c.police&&!c.stolen&&!c.dead&&!c.wrecked&&c!==player.car);
-  const need=player.wanted===0?0:Math.min(5,player.wanted+1); // 1 star = 2 cars
+  const need=player.wanted===0?0:Math.min(4,player.wanted); // v87 1 star = 1 car (was 2)
   const playerVel=player.mode==='drive'&&player.car?new THREE.Vector3(Math.sin(player.car.angle),0,Math.cos(player.car.angle)).multiplyScalar(player.car.speed):player.vel;
   while(wantedCars.length<need){
     const idx=wantedCars.length;
-    const roadblock=player.wanted>=4&&idx%3===2;
+    const roadblock=player.wanted>=5&&idx%3===2; // v87 roadblocks only at 5
     let x,z,angle;
     if(roadblock){
       const ahead=playerVel.length()>3?playerVel.clone().normalize():new THREE.Vector3(Math.sin(player.faceAngle),0,Math.cos(player.faceAngle));
-      const p=player.pos.clone().addScaledVector(ahead,rand(48,66));
+      const p=player.pos.clone().addScaledVector(ahead,rand(72,96)); // v87
       x=clamp(p.x,-430,430);z=clamp(p.z,-430,430);
       angle=Math.atan2(ahead.x,ahead.z)+Math.PI/2;
     }else{
-      // v86 spawn on a nearby road 48-68m away (was 88-132m, then the
-      // road snap could push it even farther: stars decayed first).
-      const dist=rand(48,68),sign=Math.random()<.5?-1:1;
+      // v87 spawn farther out (72-102m): v86's 48-68m arrived almost
+      // instantly (「警察すぐ来すぎ」). Stars decay slowly enough now.
+      const dist=rand(72,102),sign=Math.random()<.5?-1:1;
       if(Math.random()<.5){const tx=player.pos.x+rand(-55,55);
         x=ROADS.reduce((p,r)=>Math.abs(r-tx)<Math.abs(p-tx)?r:p,0)+5;z=player.pos.z+sign*dist;}
       else{const tz=player.pos.z+rand(-55,55);
@@ -11025,7 +11048,7 @@ function spawnPolice(){
     }
     const car=makeCar(x,z,angle,{police:true,ai:false});
     car.occupied=true; // v86 officer driver aboard (ai:false had left it empty: never saw/pursued as police)
-    car.speed=roadblock?0:9;car.roadblock=roadblock?22:0;car.slot=idx;
+    car.speed=roadblock?0:7; /* v87 */ car.roadblock=roadblock?22:0;car.slot=idx;
     if(roadblock)makeCheckpoint(car);
     wantedCars.push(car);
   }
@@ -11036,14 +11059,14 @@ function spawnPolice(){
 function ensureOfficers(){
   if(player.wanted<=0)return;
   const alive=officers.filter(o=>!o.dead);
-  const desired=Math.min(5,1+player.wanted); // 1 star = 2 officers
+  const desired=Math.min(4,player.wanted); // v87 1 star = 1 officer (was 2)
   const policeCars=cars.filter(c=>c.police&&!c.stolen&&!c.dead&&!c.wrecked&&c!==player.car)
     .sort((a,b)=>a.group.position.distanceToSquared(player.pos)-b.group.position.distanceToSquared(player.pos));
   // v86 officers get out of any nearby patrol car (even if you keep
   // moving); a far car must not block spawning from a near one.
   for(const car of policeCars){
     if(alive.length>=desired)break;
-    if(car.group.position.distanceTo(player.pos)>=78&&!car.roadblock)continue;
+    if(car.group.position.distanceTo(player.pos)>=95&&!car.roadblock)continue; // v87
     while(alive.length<desired)alive.push(makeOfficer(car,alive.length));
   }
 }
@@ -11631,7 +11654,7 @@ renderer.domElement.addEventListener('pointerdown',e=>{
 });
 addEventListener('pointermove',e=>{
   if(document.pointerLockElement===renderer.domElement){
-    const veh=['drive','fly','boat','bike'].includes(player.mode);
+    const veh=['drive','fly','boat','bike'].includes(player.mode)||(player.mode==='train'&&player.trainCab); // v87 cab drag is trim
     const ls=telescope?1/Math.max(1,telescope.zoom*.6):veh?(player.view==='first'?.42:.72):1; // v86
     lastLookAt=performance.now()/1000;lookVel.x=lookVel.y=0;
     player.yaw-=e.movementX*.0022*ls;
@@ -11640,7 +11663,7 @@ addEventListener('pointermove',e=>{
   if(e.pointerId!==lookPointer)return;
   e.preventDefault();
   const dx=e.clientX-lastLook.x,dy=e.clientY-lastLook.y;
-  const veh2=['drive','fly','boat','bike'].includes(player.mode);
+  const veh2=['drive','fly','boat','bike'].includes(player.mode)||(player.mode==='train'&&player.trainCab); // v87
   const ls2=telescope?1/Math.max(1,telescope.zoom*.6)
     :(player.mode==='train'&&player.trainCab&&player.view==='first'?.30:veh2?(player.view==='first'?.42:.72):1); // v86 vehicle drag is trim/orbit, not a spin
   lastLookAt=performance.now()/1000;
@@ -12054,18 +12077,18 @@ function updatePlayer(dt,now){
       // sweep instead of snapping (曲がる時に画面おかしくなる).
       const eyePt=pointAtDistance(line,train.s+train.dir*38.45);
       const speedF=clamp(train.speed/16,0,1);
-      const swayLat=Math.sin(now*2.35+train.sway)*.014*speedF; // v85 half sway
+      const swayLat=Math.sin(now*2.35+train.sway)*.007*speedF; // v87 quarter sway
       camera.position.set(
         eyePt.x+eyePt.nx*(trackLateral+train.dir*.58+swayLat),
-        line.y+2.62+Math.sin(now*3.2+train.sway)*.009*speedF,
+        line.y+2.60+Math.sin(now*3.2+train.sway)*.005*speedF, // v87
         eyePt.z+eyePt.nz*(trackLateral+train.dir*.58+swayLat));
       cameraPos.copy(camera.position);
-      const aheadPt=pointAtDistance(line,train.s+train.dir*(38.45+16+train.speed*1.3));
+      const aheadPt=pointAtDistance(line,train.s+train.dir*(38.45+10+train.speed*.6)); // v87 shorter look-ahead: curves swing less
       let curveDiff=aheadPt.angle-eyePt.angle;while(curveDiff>Math.PI)curveDiff-=Math.PI*2;while(curveDiff<-Math.PI)curveDiff+=Math.PI*2;
       player.cabRoll=lerp(player.cabRoll||0,
-        clamp(curveDiff*train.dir*speedF*.7,-.028,.028)+Math.sin(now*1.9+train.sway)*.003*speedF,
+        clamp(curveDiff*train.dir*speedF*.35,-.014,.014)+Math.sin(now*1.9+train.sway)*.0015*speedF, // v87
         1-Math.exp(-3*dt));
-      player.cabPitch=lerp(player.cabPitch||0,clamp(-train.accel*.008,-.012,.012),1-Math.exp(-3.5*dt));
+      player.cabPitch=lerp(player.cabPitch||0,clamp(-train.accel*.004,-.006,.006),1-Math.exp(-3.5*dt)); // v87 brake pitch halved
       // v85 front-locked cab view (「見えにくい」「ブレーキかけたら
       // 視点バグる」): the gaze can only stray a little from straight
       // ahead through the windshield and always settles back, even
@@ -12076,22 +12099,23 @@ function updatePlayer(dt,now){
       const cabLat=trackLateral+train.dir*.58; // aim along our own track, not at the centreline
       const dx=aheadPt.x+aheadPt.nx*cabLat-camera.position.x,dz=aheadPt.z+aheadPt.nz*cabLat-camera.position.z;
       const fwdYaw=Math.atan2(-dx,-dz);
-      if(!lookPointer){
-        player.yaw=angleLerp(player.yaw,fwdYaw,1-Math.exp(-(3.2+train.speed*.10)*dt));
-        player.pitch=lerp(player.pitch,-.01,1-Math.exp(-3.2*dt));
-      }
-      player.yaw=fwdYaw+clamp(angleDiff(player.yaw,fwdYaw),-.34,.34);
-      player.pitch=clamp(player.pitch,-.20,.14);
+      // v87 settle even while a finger is down (brake hold + look drag
+      // used to leave the view stuck sideways: 「視点まだバグる」).
+      const settleRate=lookPointer?1.6:3.2+train.speed*.08;
+      player.yaw=angleLerp(player.yaw,fwdYaw,1-Math.exp(-settleRate*dt));
+      player.pitch=lerp(player.pitch,-.01,1-Math.exp(-(lookPointer?1.8:3.2)*dt));
+      player.yaw=fwdYaw+clamp(angleDiff(player.yaw,fwdYaw),-.26,.26);
+      player.pitch=clamp(player.pitch,-.16,.10);
     }else if(player.trainCab&&(player.view==='third'||player.view==='far')){
       // v80 exterior: whole 4-car train in frame from the side/rear.
       const farView=player.view==='far';
-      const back=pointAtDistance(line,train.s-train.dir*(farView?58:36)); // v86 closer: train was tiny at ~107m
+      const back=pointAtDistance(line,train.s-train.dir*(farView?48:30)); // v87 closer still
       const desired=new THREE.Vector3(
-        back.x+back.nx*(trackLateral+(farView?74:44)),
-        line.y+(farView?38:23),
-        back.z+back.nz*(trackLateral+(farView?74:44))); // v86
+        back.x+back.nx*(trackLateral+(farView?52:30)),
+        line.y+(farView?28:17),
+        back.z+back.nz*(trackLateral+(farView?52:30))); // v87
       const centre=pointAtDistance(line,train.s);
-      chaseCam('trainCab'+player.view,desired,new THREE.Vector3(centre.x,line.y+2,centre.z),dt,3.4); // v86 rides the train, centred
+      chaseCam('trainCab'+player.view,desired,new THREE.Vector3(centre.x,line.y+2,centre.z),dt,7); // v87 rides + centred, no lag swing on curves
     }else if(player.view==='first'){
       camera.position.set(player.pos.x,player.pos.y+(player.trainSeated?1.18:1.62)+Math.cos(bob*2)*.014*player.moveAmount,player.pos.z);
       cameraPos.copy(camera.position);
@@ -12779,7 +12803,7 @@ function updatePlayer(dt,now){
     if((worldState.rainAmount>.3||worldState.wetness>.5)&&Math.abs(car.speed)>11&&Math.random()<dt*16){const back=car.group.position.clone().addScaledVector(forward,-2.1);back.y+=.22;back.x+=rand(-.75,.75);back.z+=rand(-.75,.75);puff(back,0xd7e8f2,1,1.25);}
   }
   const sniperZoom=currentWeapon().zoom&&(player.mode==='walk'||player.mode==='train'||player.mode==='bus');
-  const targetFov=sniperZoom?(player.view==='first'?36:60):(player.mode==='train'&&player.trainCab?74+clamp((player.train?player.train.speed:0)/16,0,1)*3:72)+(player.mode==='drive'&&player.car?clamp(Math.abs(player.car.speed)/36,0,1)*6:player.mode==='fly'&&player.aircraft?clamp(Math.abs(player.aircraft.speed)/62,0,1)*11:player.mode==='boat'&&player.boat?clamp(Math.abs(player.boat.speed)/16,0,1)*4:player.mode==='bike'?clamp(Math.abs(player.bikeSpeed)/11,0,1)*4:player.runAmount*2.4);
+  const targetFov=sniperZoom?(player.view==='first'?36:60):(player.mode==='train'&&player.trainCab?70+clamp((player.train?player.train.speed:0)/16,0,1)*2:72) /* v87 */ +(player.mode==='drive'&&player.car?clamp(Math.abs(player.car.speed)/36,0,1)*6:player.mode==='fly'&&player.aircraft?clamp(Math.abs(player.aircraft.speed)/62,0,1)*11:player.mode==='boat'&&player.boat?clamp(Math.abs(player.boat.speed)/16,0,1)*4:player.mode==='bike'?clamp(Math.abs(player.bikeSpeed)/11,0,1)*4:player.runAmount*2.4);
   if(Math.abs(camera.fov-targetFov)>.05){camera.fov=lerp(camera.fov,targetFov,dt*4);camera.updateProjectionMatrix();}
   recoil=Math.max(0,recoil-dt*(currentWeapon().id==='shotgun'||currentWeapon().id==='sniper'?3.4:6.2));recoilPitch=lerp(recoilPitch,0,1-Math.exp(-dt*7.5));recoilYaw=lerp(recoilYaw,0,1-Math.exp(-dt*8));muzzle.intensity=Math.max(0,muzzle.intensity-dt*300);
   shake=Math.max(0,shake-dt*2.4);
@@ -12811,10 +12835,10 @@ function updatePlayer(dt,now){
     if(player.seenByPolice)player.escapeTimer=0;
     else{
       // v86: stars must not decay before the police can even arrive.
-      const policeNear=cars.some(c=>c.police&&!c.stolen&&!c.dead&&!c.wrecked&&c!==player.car&&c.group.position.distanceTo(player.pos)<95)
-        ||officers.some(o=>!o.dead&&o.group.position.distanceTo(player.pos)<95);
+      const policeNear=cars.some(c=>c.police&&!c.stolen&&!c.dead&&!c.wrecked&&c!==player.car&&c.group.position.distanceTo(player.pos)<70)
+        ||officers.some(o=>!o.dead&&o.group.position.distanceTo(player.pos)<70); // v87
       if(!policeNear)player.escapeTimer+=dt;
-      if(player.escapeTimer>16+player.wanted*6){
+      if(player.escapeTimer>11+player.wanted*4){ // v87 stars fall sooner
         player.wanted--;player.escapeTimer=0;player.lastCrime=now;
         message(player.wanted?'警察をまきつつある':'手配が解除された');if(player.wanted===0)clearPolice();
       }
@@ -12950,13 +12974,13 @@ function updatePolice(dt,now){
     let avoid=0;for(const c of colliders){if(ahead.x>c.minX-1&&ahead.x<c.maxX+1&&ahead.z>c.minZ-1&&ahead.z<c.maxZ+1){avoid=(p.x<(c.minX+c.maxX)/2?-1:1)*.85;break;}}
     const desired=Math.atan2(toT.x,toT.z)+avoid;
     let diff=desired-car.angle;while(diff>Math.PI)diff-=Math.PI*2;while(diff<-Math.PI)diff+=Math.PI*2;
-    car.angle+=clamp(diff,-(player.wanted>=4?1.55:1.25)*dt,(player.wanted>=4?1.55:1.25)*dt);
+    car.angle+=clamp(diff,-(player.wanted>=4?1.25:1.0)*dt,(player.wanted>=4?1.25:1.0)*dt); // v87 gentler pursuit
     const moved=p.distanceTo(car.lastPos);car.lastPos.copy(p);
     if(dist>15&&moved<dt*1.1&&Math.abs(car.speed)>5)car.stuck+=dt;else car.stuck=Math.max(0,car.stuck-dt*2);
     if(car.stuck>.8){car.reverseT=.7;car.stuck=0;}
     car.reverseT=Math.max(0,(car.reverseT||0)-dt);
     const weatherFactor=worldState.rainAmount>.35?.88:worldState.wetness>.55?.94:1;
-    let maxSpeed=sheltered?4:(player.mode==='drive'?Math.min(car.perf.top,25.5+player.wanted*1.0):12.5+player.wanted*.8)*weatherFactor; // v63: pursues hard, never matches the sports car
+    let maxSpeed=sheltered?4:(player.mode==='drive'?Math.min(car.perf.top,21+player.wanted*.8):10.5+player.wanted*.6)*weatherFactor; // v87 slower police
     if(dist<22)maxSpeed=Math.min(maxSpeed,player.mode==='drive'?Math.max(7,playerSpeed+4):8.5);
     if(dist<10)maxSpeed=Math.min(maxSpeed,player.mode==='drive'?Math.max(3.5,playerSpeed+1.5):3.2);
     if(dist<6&&player.mode!=='drive')maxSpeed=Math.min(maxSpeed,1.4);
@@ -13010,14 +13034,14 @@ function updatePolice(dt,now){
     const rawSlotAngle=baseAngle+(slotIndex-(alive.length-1)/2)*.92;
     officer.slotAngle=officer.slotAngle===undefined?rawSlotAngle:angleLerp(officer.slotAngle,rawSlotAngle,1-Math.exp(-2.2*dt));
     const slotAngle=officer.slotAngle;
-    const closing=player.wanted>=4||playerSpeed<2.6||dist<12;
+    const closing=player.wanted>=5||playerSpeed<2.6||dist<12; // v87
     const ringRadius=sheltered?13:closing?(player.mode==='drive'?4.6:2.35):6.8;
     const slot=player.pos.clone().add(new THREE.Vector3(Math.sin(slotAngle)*ringRadius,0,Math.cos(slotAngle)*ringRadius));
     const toSlot=slot.clone().sub(g.position);toSlot.y=0;
     const slotDist=toSlot.length();
     let targetSpeed=0;
     if(!sheltered&&slotDist>.35){
-      targetSpeed=slotDist>18?4.35:slotDist>7?3.7:slotDist>2.5?2.3:slotDist>1.1?1.15:.5;
+      targetSpeed=slotDist>18?3.6:slotDist>7?3.1:slotDist>2.5?2.0:slotDist>1.1?1.0:.5; // v87 officers slower
       if(worldState.rainAmount>.35)targetSpeed*=.92;
     }
     if(officer.stumble>0)targetSpeed*=.25;
@@ -13086,7 +13110,7 @@ function updatePolice(dt,now){
     (player.mode==='walk'&&playerSpeed>3.7)||(player.mode==='bike'&&playerSpeed>7)||(player.mode==='drive'&&playerSpeed>13));
   if(fleeing&&nearest<44){
     player.resistTimer+=dt;
-    if(player.resistTimer>7){player.resistTimer=0;noteResistance('警告を無視して逃走した');}
+    if(player.resistTimer>12){player.resistTimer=0;noteResistance('警告を無視して逃走した');} // v87
   }else player.resistTimer=Math.max(0,player.resistTimer-dt*1.6);
   // Arrest progress: officers must actually reach the player. Stopping
   // surrenders; moving away slows or reverses the capture.
@@ -13096,7 +13120,7 @@ function updatePolice(dt,now){
   const partlySlow=player.mode==='drive'?playerSpeed<5.5:playerSpeed<3.1;
   if(anyPanelOpen()){/* choosing a weapon/ward: arrest meter holds still */}
   else if(inCapture&&slowEnough){
-    const rate=(.30+Math.min(.20,officersNear*.06)+player.wanted*.02)*(nearestOfficer<2.2?1.1:.82);
+    const rate=(.22+Math.min(.14,officersNear*.05)+player.wanted*.015)*(nearestOfficer<2.2?1.1:.82); // v87 slower arrest
     player.busted+=dt*rate;
     if(player.busted>=1){arrestPlayer();return;}
   }else if(inCapture&&partlySlow){
@@ -13886,7 +13910,7 @@ function updateHeli(dt,now){
     if(heli.cone)heli.cone.visible=false;
     return;
   }
-  const active=started&&!player.dead&&player.wanted>=3; // v86 heli at 3 stars (comment always said 3+)
+  const active=started&&!player.dead&&player.wanted>=4; // v87 heli only at 4+ stars
   if(active&&!heli.wasActive&&heli.amount<.1){ // v86 start 130m out, not off-map at (-520,-520)
     const a=rand(Math.PI*2);heli.g.position.set(player.pos.x+Math.cos(a)*130,72,player.pos.z+Math.sin(a)*130);}
   heli.wasActive=active;
