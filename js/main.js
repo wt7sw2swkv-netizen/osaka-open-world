@@ -683,6 +683,7 @@ function footprintClear(x,z,w,d,pad=0){
   if(maxX>186&&minX<264&&maxZ>-172&&minZ<-98)return false; // v88 castle + moat ring (buildings stood in the moat)
   if(maxX>-170&&minX<-102&&maxZ>280&&minZ<344)return false; // v92 boat-race venue plot
   if(maxX>-545&&minX<-338&&maxZ>82&&minZ<238)return false; // v93 expo island/causeway/airfield: no generic buildings (one blocked the walk lane)
+  if(maxX>-346&&minX<-302&&((maxZ>-256&&minZ<-220)||(maxZ>-76&&minZ<-40)||(maxZ>94&&minZ<130)))return false; // v98 port warehouse plots
   return true;
 }
 // v64 prop guard: street props (poles, trees, vending machines, benches,
@@ -856,9 +857,14 @@ function segmentRail(a,b,offset,y,mat=steelMat,parent=scene){
     box(64,.9,58,concreteMat,GEO.bayX-18,.42,pz,scene,false);
     box(2.2,1.5,58,concreteMat,GEO.bayX-49,.35,pz,scene,false); // quay edge
     if(pz!==270){
-      box(40,10,30,warehouseMat,GEO.bayX+36,5.2,pz,scene,false);
-      box(42,1.2,32,darkMat,GEO.bayX+36,10.7,pz,scene,false);
-      colliders.push({minX:GEO.bayX+16,maxX:GEO.bayX+56,minZ:pz-16,maxZ:pz+16});
+      // v98: warehouses used to sit centred on the x=-360 road and the
+      // east-west road at z=pz (buildings in the carriageway, and the
+      // city-race route ran straight into one). Move them into the
+      // block east of 湾岸筋, clear of both roads.
+      const wz=pz===90?112:pz+32;
+      box(40,10,30,warehouseMat,GEO.bayX+64,5.2,wz,scene,false);
+      box(42,1.2,32,darkMat,GEO.bayX+64,10.7,wz,scene,false);
+      colliders.push({minX:GEO.bayX+44,maxX:GEO.bayX+84,minZ:wz-16,maxZ:wz+16});
     }
     for(const px of[-14,14]){
       cyl(.45,.6,27,steelMat,GEO.bayX-24+px,13.9,pz-18,scene,8);
@@ -1422,7 +1428,7 @@ let ferris;
 // dome to the east, aquarium / ferris / airport to the south). Fictional
 // name, no real logos or characters.
 const PARK={x:-315,z:45,gate:new THREE.Vector3(-286,0,45),points:[],floats:[],flags:[],staff:[],soundT:2,bgmStep:0};
-const VENUE_ANIM={raceBoats:[],fountain:null,flagsGroup:null,flags:[],raceMsgCd:0}; // v92 animated venue objects (dynamic roots)
+const VENUE_ANIM={raceBoats:[],fountain:null,flagsGroup:null,flags:[],raceMsgCd:0,poolRings:[]}; // v92 animated venue objects (dynamic roots); v98 pool wave rings
 let parkRide=null;
 {
   const L=id=>LANDMARKS.find(l=>l.id===id);
@@ -1958,12 +1964,31 @@ let parkRide=null;
   // feature, west arena + transport terminal, east/west gates.
   try{
     const seatMat=stdMat(0x2e6da4,.85),seatMat2=stdMat(0xc62828,.85);
-    const waterMat2=new THREE.MeshPhysicalMaterial({color:0x2e86b8,roughness:.12,metalness:.02,clearcoat:.7,envMapIntensity:.7,emissive:0x07304a,emissiveIntensity:.4});
+    // v98 「海になってないよボートレース」: the pool read as a flat
+    // green ellipse / pavement in the screenshot. Causes: the water
+    // disc sat only .05m above the venue slab (grazing angles hid the
+    // annulus), it had no wave texture, and a big grass-green centre
+    // island (6.6x10.6) dominated the middle. Now: deep-blue wave-
+    // textured water raised well clear of the slab, white foam rings
+    // at both edges plus animated wave rings, and the island is a
+    // small pale concrete pad under the fountain only.
+    const poolTex=clonedTex(waterTex,3,4);
+    const waterMat2=new THREE.MeshPhysicalMaterial({map:poolTex,bumpMap:poolTex,bumpScale:.05,color:0x9fd4ee,roughness:.10,metalness:.02,clearcoat:.8,clearcoatRoughness:.14,envMapIntensity:.85,emissive:0x0a4a6e,emissiveIntensity:.65});
     // ===== boat-race venue =====
-    box(62,.18,60,concreteMat,-135,.09,312,scene,false); // venue slab inside the block
-    {const rim=cyl(1,1,.38,concreteMat,RACE_POOL.x,.19,RACE_POOL.z,scene,36);rim.scale.set(RACE_POOL.rx+1.1,1,RACE_POOL.rz+1.1);}
-    {const pool=cyl(1,1,.14,waterMat2,RACE_POOL.x,.16,RACE_POOL.z,scene,36);pool.scale.set(RACE_POOL.rx,1,RACE_POOL.rz);pool.castShadow=false;}
-    {const isle=cyl(1,1,.30,parkMat,RACE_POOL.x,.24,RACE_POOL.z,scene,28);isle.scale.set(6.6,1,10.6);} // centre island
+    box(62,.12,60,concreteMat,-135,.06,312,scene,false); // venue slab inside the block
+    {const rim=cyl(1,1,.42,concreteMat,RACE_POOL.x,.21,RACE_POOL.z,scene,40);rim.scale.set(RACE_POOL.rx+1.15,1,RACE_POOL.rz+1.15);}
+    {const pool=cyl(1,1,.20,waterMat2,RACE_POOL.x,.30,RACE_POOL.z,scene,44);pool.scale.set(RACE_POOL.rx,1,RACE_POOL.rz);pool.castShadow=false;pool.receiveShadow=true;markShootable(pool,'water');}
+    {const isle=cyl(1,1,.34,concreteMat,RACE_POOL.x,.34,RACE_POOL.z,scene,28);isle.scale.set(3.1,1,5.0);} // small concrete fountain pad (was a big green island)
+    {const foamMat=new THREE.MeshBasicMaterial({color:0xeaf7ff,transparent:true,opacity:.85,depthWrite:false});
+     for(const [frx,frz,op] of [[15.35,20.35,.9],[13.6,18.6,.55],[11.2,16.0,.4],[8.6,13.2,.32]]){
+       const ring=new THREE.Mesh(new THREE.TorusGeometry(1,.045,6,72),
+         new THREE.MeshBasicMaterial({color:0xeaf7ff,transparent:true,opacity:op,depthWrite:false}));
+       ring.rotation.x=Math.PI/2;ring.scale.set(frx,frz,1);
+       ring.position.set(RACE_POOL.x,.425,RACE_POOL.z);ring.renderOrder=3;scene.add(ring);
+       VENUE_ANIM.poolRings.push({ring,baseOp:op,phase:frx});}
+     const innerFoam=new THREE.Mesh(new THREE.TorusGeometry(1,.05,6,56),foamMat);
+     innerFoam.rotation.x=Math.PI/2;innerFoam.scale.set(3.45,5.35,1);
+     innerFoam.position.set(RACE_POOL.x,.45,RACE_POOL.z);innerFoam.renderOrder=3;scene.add(innerFoam);}
     // fountain on the centre island (animated jets)
     {const fg=new THREE.Group();fg.position.set(RACE_POOL.x,.4,RACE_POOL.z);scene.add(fg);VENUE_ANIM.fountain=fg;
      cyl(1.5,1.8,.5,concreteMat,0,.25,0,fg,16);
@@ -1976,7 +2001,7 @@ let parkRide=null;
     {const buoys=new THREE.InstancedMesh(new THREE.SphereGeometry(.34,9,7),stdMat(0xffffff,.6),28);
      const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),v=new THREE.Vector3(),sc=new THREE.Vector3(1,1,1),col=new THREE.Color();
      for(let i=0;i<28;i++){const a=i/28*Math.PI*2;
-       m4.compose(v.set(RACE_POOL.x+Math.cos(a)*14.6,.30,RACE_POOL.z+Math.sin(a)*19.6),q,sc);
+       m4.compose(v.set(RACE_POOL.x+Math.cos(a)*14.6,.48,RACE_POOL.z+Math.sin(a)*19.6),q,sc);
        buoys.setMatrixAt(i,m4);buoys.setColorAt(i,col.setHex(i%4?0xffffff:0xef6c00));}
      scene.add(buoys);
      const fence=new THREE.Mesh(new THREE.TorusGeometry(1,.045,6,64),steelMat);
@@ -4517,21 +4542,26 @@ function makeHelicopter(x,z,angle){
   }
   // terminal, tower, hangar and helipad
   const terminalMat=stdMat(0xd8dde0,.72,.08);
-  const terminal=box(92,11,22,terminalMat,-270,5.5,268,scene);markShootable(terminal,'structure');
-  box(96,1.1,25,darkMat,-270,11.4,268,scene,false);
-  box(88,5.2,.35,glassMat,-270,4.1,279.25,scene,false);
-  for(let i=0;i<10;i++)box(.28,7.5,.28,steelMat,-312+i*9.3,3.75,280.2,scene,false);
+  // v98: terminal was centred on 新なにわ筋 (x=-270) - a building in
+  // the middle of the road, which the city-race route hit head-on.
+  // Shift it west onto the apron, clear of x=-270 and x=-360.
+  const terminal=box(92,11,22,terminalMat,-330,5.5,268,scene);markShootable(terminal,'structure');
+  box(96,1.1,25,darkMat,-330,11.4,268,scene,false);
+  box(88,5.2,.35,glassMat,-330,4.1,279.25,scene,false);
+  for(let i=0;i<10;i++)box(.28,7.5,.28,steelMat,-372+i*9.3,3.75,280.2,scene,false);
   const airportSign=new THREE.Mesh(planeGeo(16,2.6),new THREE.MeshBasicMaterial({map:signTexture('うみべ空港','#1565c0'),toneMapped:false}));
-  airportSign.position.set(-270,9.2,279.45);scene.add(airportSign);markShootable(airportSign,'structure');
-  colliders.push({minX:-316,maxX:-224,minZ:257,maxZ:279});
+  airportSign.position.set(-330,9.2,279.45);scene.add(airportSign);markShootable(airportSign,'structure');
+  colliders.push({minX:-376,maxX:-284,minZ:257,maxZ:279});
   const tower=cyl(2.4,3.4,24,terminalMat,-205,12,276,scene,14);markShootable(tower,'structure');
   const cab=cyl(4.6,3.6,3.4,glassMat,-205,25.4,276,scene,8);markShootable(cab,'structure');
   box(10,.7,10,darkMat,-205,27.4,276,scene,false);
   colliders.push({minX:-209,maxX:-201,minZ:272,maxZ:280});
-  const hangar=box(42,10,24,stdMat(0x8fa0a8,.68,.22),-350,5,276,scene);markShootable(hangar,'structure');
-  box(44,1,26,darkMat,-350,10.4,276,scene,false);
-  box(34,7.5,.35,darkMat,-350,3.9,288.25,scene,false);
-  colliders.push({minX:-371,maxX:-329,minZ:264,maxZ:288});
+  // v98: hangar also stood on 湾岸筋 (x=-360); shrink and tuck it
+  // between the terminal and the runway, clear of both roads.
+  const hangar=box(30,10,24,stdMat(0x8fa0a8,.68,.22),-330,5,292,scene);markShootable(hangar,'structure');
+  box(32,1,26,darkMat,-330,10.4,292,scene,false);
+  box(24,7.5,.35,darkMat,-330,3.9,304.25,scene,false);
+  colliders.push({minX:-345,maxX:-315,minZ:280,maxZ:304});
   const pad=new THREE.Mesh(new THREE.CircleGeometry(14,36),stdMat(0x39424a,.9));
   pad.rotation.x=-Math.PI/2;pad.position.set(AIRPORT.helipad.x,.17,AIRPORT.helipad.z);pad.receiveShadow=true;scene.add(pad);markShootable(pad,'structure');
   const ring=new THREE.Mesh(new THREE.RingGeometry(11.8,12.7,40),new THREE.MeshBasicMaterial({color:0xffd23f,side:THREE.DoubleSide}));
@@ -8536,7 +8566,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:97,cityWinStreak:player.cityWinStreak||0,boatWinStreak:player.boatWinStreak||0,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:98,cityWinStreak:player.cityWinStreak||0,boatWinStreak:player.boatWinStreak||0,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,deck:player.deck?player.deck.id:null,deckShop:player.deckShop,
@@ -15171,7 +15201,7 @@ function updateBoatRace(dt,now){
     }
     const a=-Math.PI/2+rv.prog*Math.PI*2;
     const x=RACE_POOL.x+Math.cos(a)*12.8,z=RACE_POOL.z+Math.sin(a)*17.8;
-    rv.b.g.position.set(x,.22+Math.sin(now*2.2+rv.b.seed)*.05,z);
+    rv.b.g.position.set(x,.38+Math.sin(now*2.2+rv.b.seed)*.05,z);
     rv.b.g.rotation.set(0,Math.atan2(-Math.sin(a)*12.8,Math.cos(a)*17.8),Math.sin(now*3+rv.b.seed)*.05);
   }
   r.rank=1+r.rivals.filter(rv=>rv.prog>r.prog).length;r.worstRank=Math.max(r.worstRank||1,r.rank); // v96
@@ -15179,7 +15209,7 @@ function updateBoatRace(dt,now){
    for(let k=0;k<=18;k++){const a=a0+k*.22;
      pts.push({x:RACE_POOL.x+Math.cos(a)*12.8,z:RACE_POOL.z+Math.sin(a)*17.8});}
    placeRaceGuide(pts,.65,6.5,5);animateRaceGuide(now);}
-  g.position.set(r.x,.22+Math.sin(now*2.4)*.04+clamp(r.speed/27,0,1)*.08,r.z);
+  g.position.set(r.x,.38+Math.sin(now*2.4)*.04+clamp(r.speed/27,0,1)*.08,r.z);
   g.rotation.set(-clamp(r.speed/27,0,1)*.06,r.angle,-r.steer*clamp(r.speed/20,0,1)*.22);
   if(r.speed>6&&Math.random()<dt*14)puff(new THREE.Vector3(r.x-Math.sin(r.angle)*2.2,.25,r.z-Math.cos(r.angle)*2.2),r.nitroOn?0x9fdcff:0xeaf6ff,r.nitroOn?4:2,1.3);
   player.pos.set(r.x,.55,r.z);player.faceAngle=r.angle;player.elevated=false;
@@ -15206,30 +15236,112 @@ function updateBoatRace(dt,now){
   if(skidGain)skidGain.gain.value=drifting?.012:0;
 }
 // --- city car race over the whole of Osaka ---
-// v96 「大阪市一周のレース」「きれいな円を描くコース」「やっぱコースの
-// 形はハヤトにまかせるよ」「観光スポットをすべて通過したい」: one loop
-// around Osaka through EVERY sightseeing spot (all 12 LANDMARKS), in
-// angular order around the city centre so the course draws a clean round
-// loop: south (boat-race venue) -> west/bay side -> north -> east ->
-// south. Checkpoints sit at each spot's entrance. The expo island cannot
-// be entered by car, so its checkpoint is at the causeway foot on the
-// shore facing it. Chevrons route along drivable roads to the next CP;
-// both maps draw the whole loop with numbered checkpoints.
-const CITY_COURSE=[[-90,320,'なにわボートレース場スタート'],
- [-270,285,'うみべ空港'],[-298,238,'うみべ大観覧車'],[-312,212,'うみべ水族館'],
- [-225,174,'にしドーム'],[-352,140,'ゆめしま・なにわ万博（橋のたもと）'],
- [-275,45,'なにわムービーパーク'],[-135,-200,'きたまちツインタワー'],
- [225,-92,'なにわ城公園'],[135,252,'そらまちタワー'],[45,236,'みなみ展望塔'],
- [-36,59,'どうとん川・繁華街'],[-100,317,'なにわボートレース場ゴール']];
-let cityRaceMarker=null,cityRaceNextMarker=null,cityRaceRing=null,raceGuideGroup=null,raceGuideArrows=[]; // v96
-// v96 「コースがわからない」: the only guidance was a ring+beam on the next
-// checkpoint and a minimap dot, while the navi banner/route/compass/HUD
-// still pointed at the unrelated mission target. Now: glowing chevron
-// arrows laid along the road route to the next checkpoint, a dimmer
-// marker on the checkpoint after that, the remaining course as a yellow
-// line with numbered checkpoints on both maps, and the banner / compass /
-// HUD all switch to the race (next CP name, distance, direction arrow),
-// with a wrong-way warning. Boat race gets chevrons around the pool.
+// v98 「まだわかりにくい　いきなり真っ直ぐ行ったら行き止まりはない
+// でしょう」「もっとわかりやすくして」: v96/v97 checkpoints sat at
+// landmark entrances (off-road) and guidance was a rebuilt road route
+// per segment with chevrons covering only part of it, so following the
+// arrows could still run into a dead end / off-road hop. Now the
+// course is ONE explicit polyline that never leaves the major suji /
+// toori road grid (every vertex is a real intersection, every leg is
+// a straight drivable avenue -- going straight can never dead-end,
+// it only reaches the next marked turn). Checkpoints sit ON those
+// roads beside each sightseeing spot, progress is measured along the
+// route (not straight-line distance to the next CP, which invited
+// shortcuts), a glowing ribbon + chevrons run continuously ahead of
+// the car through the next turn, and the banner/HUD always say
+// "まっすぐ○m → 右折/左折・道路名" before the corner arrives.
+// Route: venue -> south -> west along 住吉通 -> north past airport /
+// ferris wheel / aquarium / dome -> west to the expo causeway foot ->
+// north past the movie park -> east -> north to the twin towers ->
+// east along 梅田通 -> south past the castle -> west along あべの通
+// past the supertall / observation tower -> north to どうとん川 ->
+// west -> south back to the venue. All 12 spots are passed.
+const CITY_ROUTE=[[-90,320],[-90,360],[-270,360],[-270,180],[-360,180],[-360,0],
+ [-180,0],[-180,-270],[270,-270],[270,270],[0,270],[0,90],[-90,90],[-90,320]];
+const CITY_ROUTE_CUM=[0];
+for(let i=1;i<CITY_ROUTE.length;i++)
+  CITY_ROUTE_CUM.push(CITY_ROUTE_CUM[i-1]+Math.hypot(CITY_ROUTE[i][0]-CITY_ROUTE[i-1][0],CITY_ROUTE[i][1]-CITY_ROUTE[i-1][1]));
+const CITY_ROUTE_LEN=CITY_ROUTE_CUM[CITY_ROUTE_CUM.length-1];
+// [x,z,name,along] -- along = metres from the start on CITY_ROUTE.
+const CITY_COURSE=[[-90,320,'なにわボートレース場スタート',0],
+ [-270,360,'うみべ空港',220],[-270,270,'うみべ大観覧車',310],
+ [-270,225,'うみべ水族館',355],[-270,180,'にしドーム',400],
+ [-360,180,'ゆめしま・なにわ万博（橋のたもと）',490],
+ [-360,0,'なにわムービーパーク',670],[-180,-270,'きたまちツインタワー',1120],
+ [270,-135,'なにわ城公園',1705],[180,270,'そらまちタワー',2200],
+ [0,270,'みなみ展望塔',2380],[0,90,'どうとん川・繁華街',2560],
+ [-90,320,'なにわボートレース場ゴール',2880]];
+let cityRaceMarker=null,cityRaceNextMarker=null,cityRaceRing=null,raceGuideGroup=null,raceGuideArrows=[],raceRouteRibbon=null; // v96/v98
+function cityRoutePointAt(dist){
+  const d=clamp(dist,0,CITY_ROUTE_LEN);
+  let i=1;while(i<CITY_ROUTE.length-1&&CITY_ROUTE_CUM[i]<d)i++;
+  const a=CITY_ROUTE[i-1],b=CITY_ROUTE[i],len=CITY_ROUTE_CUM[i]-CITY_ROUTE_CUM[i-1]||1;
+  const t=clamp((d-CITY_ROUTE_CUM[i-1])/len,0,1);
+  return{x:a[0]+(b[0]-a[0])*t,z:a[1]+(b[1]-a[1])*t,dx:(b[0]-a[0])/len,dz:(b[1]-a[1])/len,seg:i-1};
+}
+function cityRouteNearest(pos,centerAlong){ // constrained window: the
+  // course crosses itself once (final southbound leg over あべの通), so
+  // an unconstrained nearest could snap guidance to the earlier leg.
+  let best={dist:Infinity,along:centerAlong||0,x:pos.x,z:pos.z,dx:0,dz:1};
+  const lo=(centerAlong||0)-70,hi=(centerAlong||0)+240;
+  for(let i=1;i<CITY_ROUTE.length;i++){
+    if(CITY_ROUTE_CUM[i]<lo||CITY_ROUTE_CUM[i-1]>hi)continue;
+    const a=CITY_ROUTE[i-1],b=CITY_ROUTE[i];
+    const dx=b[0]-a[0],dz=b[1]-a[1],len2=dx*dx+dz*dz||1,len=Math.sqrt(len2);
+    const t=clamp(((pos.x-a[0])*dx+(pos.z-a[1])*dz)/len2,0,1);
+    const x=a[0]+dx*t,z=a[1]+dz*t,d=Math.hypot(pos.x-x,pos.z-z);
+    if(d<best.dist)best={dist:d,along:CITY_ROUTE_CUM[i-1]+len*t,x,z,dx:dx/len,dz:dz/len};
+  }
+  return best;
+}
+function cityNextTurn(along){ // first corner ahead + how to take it
+  for(let i=1;i<CITY_ROUTE.length-1;i++){
+    const at=CITY_ROUTE_CUM[i];
+    if(at<=along+6)continue;
+    const a=CITY_ROUTE[i-1],b=CITY_ROUTE[i],c=CITY_ROUTE[i+1];
+    const d1x=b[0]-a[0],d1z=b[1]-a[1],d2x=c[0]-b[0],d2z=c[1]-b[1];
+    const cross=d1x*d2z-d1z*d2x;
+    if(Math.abs(cross)<1)continue;
+    return{dist:at-along,along:at,x:b[0],z:b[1],right:cross>0,
+      road:naviRoadName({x:b[0],z:b[1]},{x:c[0],z:c[1]})};
+  }
+  return null;
+}
+function ensureRaceRibbon(){ // v98 continuous glowing course ribbon
+  if(raceRouteRibbon)return;
+  const N=96,pos=new Float32Array(N*2*3),idx=[];
+  for(let i=0;i<N-1;i++){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  geo.setIndex(idx);
+  raceRouteRibbon=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xffe600,
+    transparent:true,opacity:.34,depthWrite:false,depthTest:false,side:THREE.DoubleSide}));
+  raceRouteRibbon.frustumCulled=false;raceRouteRibbon.renderOrder=997;
+  raceRouteRibbon.visible=false;scene.add(raceRouteRibbon);
+}
+function updateRaceRibbon(fromAlong){
+  ensureRaceRibbon();raceRouteRibbon.visible=true;
+  const pos=raceRouteRibbon.geometry.attributes.position.array,N=96;
+  for(let i=0;i<N;i++){
+    const p=cityRoutePointAt(fromAlong-6+i*(352/(N-1)));
+    const px=-p.dz*2.35,pz=p.dx*2.35;
+    pos.set([p.x-px,.17,p.z-pz,p.x+px,.17,p.z+pz],i*6);
+  }
+  raceRouteRibbon.geometry.attributes.position.needsUpdate=true;
+}
+function updateCityRaceGuide(r,now){ // ribbon + chevrons through the turn
+  const from=Math.max(0,(r.routeAlong||0)-5),pts=[];
+  for(let d=from;d<=Math.min(CITY_ROUTE_LEN,from+270);d+=5){
+    const p=cityRoutePointAt(d);pts.push({x:p.x,z:p.z});}
+  placeRaceGuide(pts,.85,9,12);
+  updateRaceRibbon(r.routeAlong||0);
+  const turn=cityNextTurn(r.routeAlong||0);r.turn=turn;
+  if(cityRaceNextMarker){ // cyan ring = the next corner to turn at
+    cityRaceNextMarker.visible=!!turn&&turn.dist<240;
+    if(turn&&turn.dist<240){cityRaceNextMarker.position.set(turn.x,0,turn.z);
+      cityRaceNextMarker.rotation.y=-now*1.2;}}
+  animateRaceGuide(now);
+}
 function raceArrowChar(dx,dz,heading){
   let rel=Math.atan2(dx,dz)-heading;
   while(rel>Math.PI)rel-=Math.PI*2;while(rel<-Math.PI)rel+=Math.PI*2;
@@ -15280,6 +15392,7 @@ function animateRaceGuide(now){
 function hideRaceGuide(){
   if(raceGuideGroup)raceGuideGroup.visible=false;
   if(cityRaceNextMarker)cityRaceNextMarker.visible=false;
+  if(raceRouteRibbon)raceRouteRibbon.visible=false; // v98
 }
 function raceHudText(){ // v96 HUD objective box follows the race, not the mission
   if(player.cityRace){
@@ -15288,10 +15401,15 @@ function raceHudText(){ // v96 HUD objective box follows the race, not the missi
     const heading=player.car?player.car.angle:player.faceAngle;
     const arrow=raceArrowChar(pt.x-player.pos.x,pt.z-player.pos.z,heading);
     const nx=r.pts[r.i+1];
+    const turn=cityNextTurn(r.routeAlong||0); // v98 say the turn before it arrives
+    const cpDist=Math.max(0,Math.round((pt.along??d)-(r.routeAlong||0)));
+    const turnText=turn?(turn.dist<30?`${turn.right?'→ 右折！':'← 左折！'}${turn.road?'・'+turn.road:''}`
+      :`↑ まっすぐ${Math.round(turn.dist)}m → ${turn.right?'右折':'左折'}${turn.road?'・'+turn.road:''}`)
+      :'↑ まっすぐゴールへ';
     return {title:'大阪市一周・観光スポット全通過レース',
-      dist:r.off?`⚠ コースアウト！${arrow} 黄色い矢印の道へ戻って（コースまで約${Math.round(r.routeDist||0)}m）／次CP${r.i+1}「${pt.name}」まで${d}m`:r.wrong?'⚠ 逆走してるかも！黄色い矢印の向きへ戻って':
-        `${arrow} 次のCP${r.i+1}/${r.pts.length}「${pt.name}」まで${d}m${nx?'／その次「'+nx.name+'」':'／次がゴール'}（黄色い矢印と地図の黄色いラインを追って）`,
-      ammo:`${arrow} CP${r.i+1}「${pt.name}」まで${d}m`};
+      dist:r.off?`⚠ コースアウト！黄色い道まで約${Math.round(r.routeDist||0)}m。黄色いリボンの道へ戻って／次CP${r.i+1}「${pt.name}」`:r.wrong?'⚠ 逆走してるかも！黄色い矢印の向きへ戻って':
+        `${turnText}／次CP${r.i+1}/${r.pts.length}「${pt.name}」まで${cpDist}m${nx?'（その次「'+nx.name+'」）':'（次がゴール）'}`,
+      ammo:`${turnText}／CP${r.i+1}まで${cpDist}m`};
   }
   if(player.race){
     const r=player.race;
@@ -15316,13 +15434,13 @@ function startCityRace(){
   if(!ownCar){message('自分の車が見つからない',2.6);return;}
   player.money-=2000;
   repairCar(ownCar);ownCar.ai=false;ownCar.occupied=false;ownCar.elevated=false;ownCar.dead=false;
-  ownCar.group.position.set(-90,0,320);ownCar.angle=-Math.PI/2;ownCar.moveAngle=-Math.PI/2;ownCar.speed=0;ownCar.slip=0; // v96 start by the venue, heading west
-  ownCar.group.rotation.set(0,-Math.PI/2,0);ownCar.group.visible=true;
+  ownCar.group.position.set(-90,0,320);ownCar.angle=0;ownCar.moveAngle=0;ownCar.speed=0;ownCar.slip=0; // v98 start on the course road, heading south to 住吉通
+  ownCar.group.rotation.set(0,0,0);ownCar.group.visible=true;
   player.pos.set(-90,0,320);
-  const pts=CITY_COURSE.slice(1).map(([x,z,name])=>({x,z,name}));
-  let total=0,px=-90,pz=320;const cum=pts.map(pt=>{total+=Math.hypot(pt.x-px,pt.z-pz);px=pt.x;pz=pt.z;return total;});
-  player.cityRace={count:3.2,t:0,i:0,pts,cum,total,rank:1,worstRank:1,nearCount:0,nearCd:0, // v96
-    rivals:[0,1,2,3,4].map(i=>({dist:-i*14,speed:21.5+i*1.05+Math.random()*1.2,finished:0}))};
+  const pts=CITY_COURSE.slice(1).map(([x,z,name,along])=>({x,z,name,along})); // v98 CPs on the road route
+  const cum=pts.map(pt=>pt.along),total=CITY_ROUTE_LEN;
+  player.cityRace={count:3.2,t:0,i:0,pts,cum,total,rank:1,worstRank:1,nearCount:0,nearCd:0,routeAlong:0,routeDist:0,turn:null, // v98
+    rivals:[0,1,2,3,4].map(i=>({dist:-i*14,speed:17+i*.75+Math.random()*.9,finished:0}))};
   player.boost=70;
   finishEnterCar(ownCar);
   if(!cityRaceMarker){
@@ -15335,7 +15453,7 @@ function startCityRace(){
   }
   cityRaceMarker.visible=true;
   cityRaceMarker.position.set(pts[0].x,0,pts[0].z);
-  if(!cityRaceNextMarker){ // v96 dimmer cyan marker on the checkpoint after next
+  if(!cityRaceNextMarker){ // v98 cyan marker on the next corner to turn at
     cityRaceNextMarker=new THREE.Group();
     const ring2=new THREE.Mesh(new THREE.TorusGeometry(6,.35,8,32),nightGlowMat(0x35d3f4,.3,1.8));
     ring2.rotation.x=Math.PI/2;ring2.position.y=1.2;cityRaceNextMarker.add(ring2);
@@ -15343,12 +15461,11 @@ function startCityRace(){
       new THREE.MeshBasicMaterial({color:0x35d3f4,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide}));
     beam2.position.y=35;cityRaceNextMarker.add(beam2);scene.add(cityRaceNextMarker);
   }
-  cityRaceNextMarker.visible=!!pts[1];
-  if(pts[1])cityRaceNextMarker.position.set(pts[1].x,0,pts[1].z);
-  player.cityRace.guideCd=0;player.cityRace.wrongT=0;player.cityRace.wrong=false;player.cityRace.off=false;player.cityRace.offT=0;player.cityRace.routeDist=0;player.cityRace.segI=-1;player.cityRace.segRoute=null; // v97
+  cityRaceNextMarker.visible=false;
+  player.cityRace.guideCd=0;player.cityRace.wrongT=0;player.cityRace.wrong=false;player.cityRace.off=false;player.cityRace.offT=0; // v98
   document.body.classList.add('racing'); // v97 race map
-  placeRaceGuide(buildNaviRoute(player.pos,pts[0])); // v96 chevrons from the start
-  message('大阪市一周・観光スポット全通過レース！空港→観覧車→水族館→ドーム→万博→ムービーパーク→ツインタワー→城→そらまち→展望塔→どうとん川→ゴール。大きく光る黄色い矢印を追って（右上のマップはコース全体のレース用マップ）。コースから離れたら「コースアウト」と知らせる。黄色い輪が次のスポット、水色の輪がその次。1位賞金¥50,000（2位¥25,000・3位¥15,000）。連勝・ノーダメージ・ニアミス・逆転優勝でボーナス',5.6); // v96
+  updateCityRaceGuide(player.cityRace,performance.now()/1000); // v98 ribbon+arrows from the start
+  message('大阪市一周・観光スポット全通過レース！コースは全部大きな道路の上だけ。路面の黄色いリボンと矢印を追えば行き止まりには入らない。上の表示が「まっすぐ○m → 右折/左折」を先に知らせる。水色の輪が次の曲がり角、黄色い輪が次のスポット。1位賞金¥50,000（2位¥25,000・3位¥15,000）',5.6); // v98
   newsFlash('大阪市一周レースがスタート');beep(660,.12,'sine',.06);saveProgress();
 }
 function endCityRace(rank,finished){
@@ -15393,14 +15510,17 @@ function updateCityRace(dt,now){
   const r=player.cityRace;if(!r||player.mode!=='drive'||!player.car)return;
   if(r.count>0){const before=Math.ceil(r.count);r.count-=dt;player.car.speed=0;
     if(Math.ceil(r.count)!==before&&r.count>0){message(String(Math.ceil(r.count)),.9);beep(440,.1,'sine',.06);}
-    if(r.count<=0){message('スタート！黄色い矢印を追って、次は「'+r.pts[0].name+'」',2.4);beep(990,.25,'sine',.08);}
+    if(r.count<=0){message('スタート！↑ まっすぐ40m → 右折・住吉通。黄色いリボンを追って',2.6);beep(990,.25,'sine',.08);}
     animateRaceGuide(now);return;}
   r.t+=dt;
   const pt=r.pts[r.i];if(!pt)return;
   const d=Math.hypot(player.pos.x-pt.x,player.pos.z-pt.z);
-  // player progress along the course (metres), for ranking vs rivals
-  const segStart=r.i===0?0:r.cum[r.i-1],segLen=r.cum[r.i]-segStart;
-  r.dist=segStart+clamp(segLen-d,0,segLen);
+  // v98 progress = metres along the fixed road route (constrained
+  // nearest), so shortcuts/dead ends never count as progress.
+  const prog=cityRouteNearest(player.pos,r.routeAlong||0);
+  r.routeDist=prog.dist;
+  if(prog.dist<70)r.routeAlong=clamp(prog.along,(r.routeAlong||0)-25,CITY_ROUTE_LEN);
+  r.dist=r.routeAlong||0;
   for(const rv of r.rivals){
     if(!rv.finished){
       const gap=r.dist-rv.dist;
@@ -15422,50 +15542,45 @@ function updateCityRace(dt,now){
     }
   }
   if(cityRaceMarker){cityRaceMarker.position.set(pt.x,0,pt.z);cityRaceMarker.rotation.y=now*1.6;}
-  {const nx=r.pts[r.i+1]; // v96 checkpoint after next, so corners are readable
-   if(cityRaceNextMarker){cityRaceNextMarker.visible=!!nx;
-     if(nx){cityRaceNextMarker.position.set(nx.x,0,nx.z);cityRaceNextMarker.rotation.y=-now*1.2;}}}
-  // v97 「コースアウトしたら教えて」: judge against the fixed road route
-  // for this checkpoint segment (prev CP -> next CP), not a route rebuilt
-  // from the player (that would always read as on-course).
-  if(r.segI!==r.i){r.segI=r.i;const prev=r.i===0?{x:-90,z:320}:r.pts[r.i-1];
-    r.segRoute=buildNaviRoute(prev,pt);r.off=false;r.offT=0;}
-  const prog=naviProgress(r.segRoute,player.pos);
-  r.routeDist=prog.dist;r.routeAlong=prog.along;
-  if(prog.dist>34){r.offT=(r.offT||0)+dt;
+  // v98 course-out judged against the fixed road route itself.
+  if(prog.dist>30){r.offT=(r.offT||0)+dt;
     if(!r.off&&r.offT>.7){r.off=true;
-      message(`コースアウト！コースから約${Math.round(prog.dist)}m離れてる。黄色い矢印の道へ戻って`,3);
+      message(`コースアウト！黄色い道まで約${Math.round(prog.dist)}m。黄色いリボンの道へ戻って`,3);
       beep(196,.22,'square',.07);setTimeout(()=>beep(196,.22,'square',.07),260);shake=Math.min(1,shake+.25);}}
   else r.offT=0;
-  if(r.off&&prog.dist<20){r.off=false;r.offT=0;
-    message('コースに戻った！そのまま黄色い矢印を追って',2.2);beep(880,.12,'sine',.06);}
-  r.guideCd=(r.guideCd||0)-dt; // v97 chevrons on the course itself
-  if(r.guideCd<=0){r.guideCd=.6;placeRaceGuide(r.segRoute,.85,11,prog.along+9);}
-  animateRaceGuide(now);
-  {const fx=Math.sin(player.car.angle),fz=Math.cos(player.car.angle); // v96 wrong-way
-   const dot=d>1?(fx*(pt.x-player.pos.x)+fz*(pt.z-player.pos.z))/d:1;
-   if(Math.abs(player.car.speed)>8&&dot<-.45&&d>30)r.wrongT=(r.wrongT||0)+dt;
+  if(r.off&&prog.dist<18){r.off=false;r.offT=0;
+    message('コースに戻った！そのまま黄色いリボンを追って',2.2);beep(880,.12,'sine',.06);}
+  r.guideCd=(r.guideCd||0)-dt;
+  if(r.guideCd<=0){r.guideCd=.35;updateCityRaceGuide(r,now);}else animateRaceGuide(now);
+  {const fx=Math.sin(player.car.angle),fz=Math.cos(player.car.angle); // v98 wrong-way vs route direction
+   const dot=fx*prog.dx+fz*prog.dz;
+   if(Math.abs(player.car.speed)>8&&dot<-.45&&prog.dist<34)r.wrongT=(r.wrongT||0)+dt;
    else r.wrongT=Math.max(0,(r.wrongT||0)-dt*2);
    const wasWrong=r.wrong;r.wrong=r.wrongT>1.2;
-   if(r.wrong&&!wasWrong){message('逆走してるかも！路面の黄色い矢印の向きへ戻って',2.6);beep(220,.16,'square',.06);}}
-  if(d<17){
-    r.i++;player.boost=Math.min(100,player.boost+30);r.guideCd=0;r.wrongT=0;r.wrong=false;r.off=false;r.offT=0;r.segI=-1; // v97
+   if(r.wrong&&!wasWrong){message('逆走してるかも！黄色い矢印の向きへ戻って',2.6);beep(220,.16,'square',.06);}}
+  if((r.routeAlong||0)>=pt.along-4&&prog.dist<34){ // v98 pass on the road, at the CP line
+    r.i++;player.boost=Math.min(100,player.boost+30);r.guideCd=0;r.wrongT=0;r.wrong=false;r.off=false;r.offT=0;
     if(r.i>=r.pts.length){const rank=1+r.rivals.filter(rv=>rv.finished).length;endCityRace(rank,true);return;}
-    const np=r.pts[r.i],nd=Math.round(Math.hypot(player.pos.x-np.x,player.pos.z-np.z));
-    const arrow=raceArrowChar(np.x-player.pos.x,np.z-player.pos.z,player.car.angle);
+    const np=r.pts[r.i],nd=Math.max(0,Math.round(np.along-(r.routeAlong||0)));
+    const turn=cityNextTurn(r.routeAlong||0);
+    const turnText=turn?`↑ まっすぐ${Math.round(turn.dist)}m → ${turn.right?'右折':'左折'}${turn.road?'・'+turn.road:''}`:'↑ まっすぐゴールへ';
     const after=r.pts[r.i+1];
-    message(`CP${r.i}/${r.pts.length}通過（${r.rank}位）${arrow} 次は「${np.name}」まで${nd}m${after?'、その次「'+after.name+'」':'、次がゴール'}`,3);beep(880,.12,'sine',.06);
+    message(`CP${r.i}/${r.pts.length}通過（${r.rank}位）${turnText}／次は「${np.name}」まで${nd}m${after?'、その次「'+after.name+'」':'、次がゴール'}`,3.2);beep(880,.12,'sine',.06);
   }
 }
 // v92 race boats circle the pool, fountain jets pulse, expo flags sway.
 function updateVenue(dt,now){
   if(player.cityRace)updateCityRace(dt,now); // v94
+  for(const pr of VENUE_ANIM.poolRings){ // v98 living water surface
+    pr.ring.material.opacity=pr.baseOp*(.68+.32*Math.sin(now*2.1+pr.phase));
+    const k=1+.006*Math.sin(now*1.7+pr.phase);pr.ring.scale.set(pr.ring.scale.x,pr.ring.scale.y,1);
+    pr.ring.position.y=.425+.012*Math.sin(now*2.4+pr.phase);}
   for(const b of VENUE_ANIM.raceBoats){
     if(player.race)break; // v94 race state drives all six boats
     const a=b.phase+now*b.speed*(1+.06*Math.sin(now*.23+b.seed));
     const x=RACE_POOL.x+Math.cos(a)*12.8,z=RACE_POOL.z+Math.sin(a)*17.8;
     const dx=-Math.sin(a)*12.8,dz=Math.cos(a)*17.8;
-    b.g.position.set(x,.22+Math.sin(now*2.2+b.seed)*.05,z);
+    b.g.position.set(x,.38+Math.sin(now*2.2+b.seed)*.05,z);
     b.g.rotation.set(Math.sin(now*2.6+b.seed)*.03,Math.atan2(dx,dz),Math.sin(now*3.1+b.seed)*.05);
   }
   if(VENUE_ANIM.fountain){
@@ -16261,16 +16376,7 @@ function drawNaviRoute(x,px,pz,width){
 // checkpoints (passed grey / next pulsing yellow / later cyan), rivals,
 // the player arrow, rank/CP header, and a red course-out banner. No
 // shops/stations/police clutter.
-function cityCoursePointAt(dist){
-  let acc=0;
-  for(let i=1;i<CITY_COURSE.length;i++){
-    const a=CITY_COURSE[i-1],b=CITY_COURSE[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
-    if(dist<=acc+len||i===CITY_COURSE.length-1){const t=len?clamp((dist-acc)/len,0,1):0;
-      return{x:a[0]+(b[0]-a[0])*t,z:a[1]+(b[1]-a[1])*t};}
-    acc+=len;
-  }
-  const last=CITY_COURSE[CITY_COURSE.length-1];return{x:last[0],z:last[1]};
-}
+function cityCoursePointAt(dist){const p=cityRoutePointAt(dist);return{x:p.x,z:p.z};} // v98 actual road route
 function drawRaceMap(x,S,full){
   const now=performance.now();
   x.clearRect(0,0,S,S);
@@ -16291,12 +16397,12 @@ function drawRaceMap(x,S,full){
     x.closePath();x.fill();x.stroke();x.restore();};
   if(player.cityRace){
     const r=player.cityRace;
-    const xs=CITY_COURSE.map(p=>p[0]),zs=CITY_COURSE.map(p=>p[1]);
+    const xs=CITY_ROUTE.map(p=>p[0]),zs=CITY_ROUTE.map(p=>p[1]); // v98
     const minX=Math.min(...xs)-55,maxX=Math.max(...xs)+55,minZ=Math.min(...zs)-55,maxZ=Math.max(...zs)+55;
     const top=full?64:40,scale=Math.min((S-16)/(maxX-minX),(S-top-10)/(maxZ-minZ));
     const ox=(S-(maxX-minX)*scale)/2,oz=top+(S-top-(maxZ-minZ)*scale)/2;
     const px=v=>ox+(v-minX)*scale,pz=v=>oz+(v-minZ)*scale;
-    const trace=()=>{x.beginPath();CITY_COURSE.forEach(([cx,cz],k)=>k?x.lineTo(px(cx),pz(cz)):x.moveTo(px(cx),pz(cz)));};
+    const trace=()=>{x.beginPath();CITY_ROUTE.forEach(([cx,cz],k)=>k?x.lineTo(px(cx),pz(cz)):x.moveTo(px(cx),pz(cz)));}; // v98 road route, not CP chords
     x.lineCap='round';x.lineJoin='round';
     x.strokeStyle='#fff';x.lineWidth=full?30:17;trace();x.stroke();
     x.strokeStyle='#263238';x.lineWidth=full?23:13;trace();x.stroke();
@@ -16394,10 +16500,10 @@ function drawMinimap(){
   if(player.cityRace){ // v96 remaining course: yellow line + numbered CPs
     const r=player.cityRace,rem=r.pts.slice(r.i);
     if(rem.length){x.lineCap='round';x.lineJoin='round';
-      const loop=()=>{x.beginPath();CITY_COURSE.forEach(([cx,cz],k)=>k?x.lineTo(px(cx),pz(cz)):x.moveTo(px(cx),pz(cz)));x.closePath();};
+      const loop=()=>{x.beginPath();CITY_ROUTE.forEach(([cx,cz],k)=>k?x.lineTo(px(cx),pz(cz)):x.moveTo(px(cx),pz(cz)));}; // v98
       x.strokeStyle='rgba(255,210,63,.45)';x.lineWidth=3;loop();x.stroke(); // v96 whole loop
       const trace=()=>{x.beginPath();x.moveTo(px(player.pos.x),pz(player.pos.z));
-        for(const cp of rem)x.lineTo(px(cp.x),pz(cp.z));};
+        for(let dd=r.routeAlong||0;dd<=CITY_ROUTE_LEN;dd+=30){const rp=cityRoutePointAt(dd);x.lineTo(px(rp.x),pz(rp.z));}}; // v98
       x.strokeStyle='rgba(255,255,255,.95)';x.lineWidth=6.4;trace();x.stroke();
       x.strokeStyle='#ffd23f';x.lineWidth=3.8;trace();x.stroke();
       rem.forEach((cp,k)=>{const X=clamp(px(cp.x),9,S-9),Y=clamp(pz(cp.z),9,S-9);
@@ -16586,9 +16692,10 @@ function drawFullMap(){
   if(player.cityRace){ // v96 whole remaining course, numbered
     const r=player.cityRace,rem=r.pts.slice(r.i);
     if(rem.length){
-      line(CITY_COURSE.map(([cx,cz])=>[cx,cz]),'rgba(255,210,63,.45)',7,true); // v96 whole loop
-      line([[player.pos.x,player.pos.z],...rem.map(cp=>[cp.x,cp.z])],'rgba(255,255,255,.95)',13);
-      line([[player.pos.x,player.pos.z],...rem.map(cp=>[cp.x,cp.z])],'#ffd23f',8);
+      line(CITY_ROUTE,'rgba(255,210,63,.45)',7); // v98 whole road route
+      const remRoute=[[player.pos.x,player.pos.z]];
+      for(let dd=r.routeAlong||0;dd<=CITY_ROUTE_LEN;dd+=30){const rp=cityRoutePointAt(dd);remRoute.push([rp.x,rp.z]);}
+      line(remRoute,'rgba(255,255,255,.95)',13);line(remRoute,'#ffd23f',8); // v98
       rem.forEach((cp,k)=>dot(cp.x,cp.z,k===0?'#ffd23f':'#35d3f4',k===0?15:11,
         k===0?'次CP'+(r.i+1)+' '+cp.name:(k===rem.length-1?'ゴール':String(r.i+k+1))));
     }
