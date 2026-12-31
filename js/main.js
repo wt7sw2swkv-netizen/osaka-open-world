@@ -424,6 +424,10 @@ function isWaterAt(x,z){
 // causeway), so boats used to sail across it.
 function boatWaterAt(x,z){
   if(!isWaterAt(x,z))return false;
+  // v90 piers and quay decks are land: boats used to sail across/under
+  // them, so only the avatar showed above the deck (「陸でボートが走ってる」)
+  if(isPierAt(x,z))return false;
+  if(x>GEO.bayX-52&&x<GEO.bayX+16&&[-270,-90,90,270].some(pz=>Math.abs(z-pz)<30))return false; // quay decks
   if(x<GEO.bayX){
     if(Math.abs(z+18)<15)return false; // port causeway
     for(const l of LANDMARKS)if(Math.hypot(x-l.x,z-l.z)<l.r*.82)return false;
@@ -723,6 +727,14 @@ function segmentRail(a,b,offset,y,mat=steelMat,parent=scene){
   box(3,1.15,1420,concreteMat,GEO.canal.min-1.5,.22,0,scene,false);
   box(3,1.15,1420,concreteMat,GEO.canal.max+1.5,.22,0,scene,false);
   box(16,1.0,1420,concreteMat,GEO.bayX+7,.22,0,scene,false);
+  // v90 pale foam/shore lines so water vs land reads at night too
+  {const foamMat=new THREE.MeshBasicMaterial({color:0xd9eef7,transparent:true,opacity:.5});
+   const foam=(w,d,x,z)=>{const m=new THREE.Mesh(planeGeo(w,d),foamMat);m.rotation.x=-Math.PI/2;m.position.set(x,.115,z);scene.add(m);};
+   foam(1.1,1420,GEO.bayX-.6,0);
+   foam(1420,1.1,0,GEO.yodo.min+.6);foam(1420,1.1,0,GEO.yodo.max-.6);
+   foam(1420,1.1,0,GEO.yamato.min+.6);foam(1420,1.1,0,GEO.yamato.max-.6);
+   foam(1.1,1420,GEO.canal.min+.6,0);foam(1.1,1420,GEO.canal.max-.6,0);
+   foam(GEO.doton.maxX-GEO.doton.minX,1.0,0,GEO.doton.minZ+.5);foam(GEO.doton.maxX-GEO.doton.minX,1.0,0,GEO.doton.maxZ-.5);}
   // Port piers, warehouses and cranes on the bay side
   const warehouseMat=stdMat(0x8b98a0,.82,.18);
   for(const pz of[-270,-90,90,270]){
@@ -755,21 +767,40 @@ function segmentRail(a,b,offset,y,mat=steelMat,parent=scene){
   }
   // Grid roads. North-south roads become bridges over the two rivers.
   for(const r of ROADS){
-    const v=new THREE.Mesh(planeGeo(23,1210),roadMat);v.rotation.x=-Math.PI/2;v.position.set(r,.06,0);v.receiveShadow=true;scene.add(v);markShootable(v,'road');
-    const hz=new THREE.Mesh(planeGeo(1210,23),roadMat);hz.rotation.x=-Math.PI/2;hz.rotation.z=Math.PI/2;hz.position.set(0,.065,r);hz.receiveShadow=true;scene.add(hz);markShootable(hz,'road');
+    const v=new THREE.Mesh(planeGeo(23,940),roadMat);v.rotation.x=-Math.PI/2;v.position.set(r,.06,0);v.receiveShadow=true;scene.add(v);markShootable(v,'road');
+    // v90: no east-west road at z=-360 (that line lies inside the Yodo
+    // River: a blue road with lane lines ran along the water), and EW
+    // roads end at the bay shore instead of running out to sea.
+    if(r===-360)continue;
+    const hz=new THREE.Mesh(planeGeo(856,23),roadMat);hz.rotation.x=-Math.PI/2;hz.rotation.z=Math.PI/2;hz.position.set(42,.065,r);hz.receiveShadow=true;scene.add(hz);markShootable(hz,'road');
   }
   { // Static lane dashes + edge lines (instanced, world-anchored: no texture flow)
     const dashT=[],edgeT=[];
+    // v90 lane paint must never float on water (「海か陸かわからない」):
+    // dashes sat at y=.105, above the .09 water sheet, so every road
+    // crossing ran white lines across rivers and the bay.
+    const onLand=(x,z)=>!isWaterAt(x,z);
     for(const r of ROADS){
       for(let p=-546;p<=546;p+=12){
         if(ROADS.some(c=>Math.abs(p-c)<15))continue; // keep intersections clear
-        dashT.push([r,p,0]);dashT.push([p,r,1]);dashT.push([r-5.6,p+6,0]);dashT.push([r+5.6,p+6,0]);dashT.push([p+6,r-5.6,1]);dashT.push([p+6,r+5.6,1]);
+        if(onLand(r,p))dashT.push([r,p,0]);
+        if(r!==-360&&onLand(p,r))dashT.push([p,r,1]);
+        if(onLand(r-5.6,p+6))dashT.push([r-5.6,p+6,0]);
+        if(onLand(r+5.6,p+6))dashT.push([r+5.6,p+6,0]);
+        if(r!==-360&&onLand(p+6,r-5.6))dashT.push([p+6,r-5.6,1]);
+        if(r!==-360&&onLand(p+6,r+5.6))dashT.push([p+6,r+5.6,1]);
       }
-      edgeT.push([r-10.6,0,0]);edgeT.push([r+10.6,0,0]);edgeT.push([0,r-10.6,1]);edgeT.push([0,r+10.6,1]);
+      // edge lines in segments, clipped at shores/rivers (were 1210m strips across the bay)
+      for(let p=-462;p<=462;p+=24){
+        if(onLand(r-10.6,p))edgeT.push([r-10.6,p,0]);
+        if(onLand(r+10.6,p))edgeT.push([r+10.6,p,0]);
+        if(r!==-360&&onLand(p,r-10.6))edgeT.push([p,r-10.6,1]);
+        if(r!==-360&&onLand(p,r+10.6))edgeT.push([p,r+10.6,1]);
+      }
     }
     const dashMat=new THREE.MeshBasicMaterial({color:0xf2f3ec,transparent:true,opacity:.72,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
     const dashes=new THREE.InstancedMesh(planeGeo(.34,4.6),dashMat,dashT.length);
-    const edges=new THREE.InstancedMesh(planeGeo(.28,1210),dashMat,edgeT.length);
+    const edges=new THREE.InstancedMesh(planeGeo(.28,24),dashMat,edgeT.length); // v90 segmented edge lines
     const m4=new THREE.Matrix4(),v=new THREE.Vector3(),sc=new THREE.Vector3(1,1,1);
     dashT.forEach((t,i)=>{const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,t[2]?Math.PI/2:0));
       m4.compose(v.set(t[0],.105,t[1]),q,sc);dashes.setMatrixAt(i,m4);});
@@ -1945,9 +1976,9 @@ function updateSignals(dt,now){
   for(const [z,name] of OSAKA_EW)for(const x of[-180,90])osakaSign(name,'#5d4037',x-13.8,z-13.8,-Math.PI/4,11,2.9,4.8);
   // Wide arterial overlays (world-fixed markings, no texture flow)
   segmentStrip([0,-332],[0,302],30,.085,segmentRoadMat,scene,.06);          // Midosuji
-  segmentStrip([-438,0],[438,0],34,.09,segmentRoadMat,scene,.06);            // Chuo Odori
+  segmentStrip([-386,0],[438,0],34,.09,segmentRoadMat,scene,.06);            // Chuo Odori (v90 ends at the shore, was out in the bay)
   for(const route of OSAKA_ROUTES.slice(0,2))
-    for(let i=0;i<route.pts.length-1;i++)segmentStrip(route.pts[i],route.pts[i+1],27,.088,segmentRoadMat,scene,.06);
+    for(let i=0;i<route.pts.length-1;i++){const a=[Math.max(route.pts[i][0],-384),route.pts[i][1]],b=[Math.max(route.pts[i+1][0],-384),route.pts[i+1][1]];segmentStrip(a,b,27,.088,segmentRoadMat,scene,.06);} // v90 clipped at the shore
   osakaSign('御堂筋','#123c2e',15,-225,-Math.PI/2,16,4.2,6.4);
   osakaSign('中央大通り','#123c2e',-225,16,0,18,4.2,6.4);
   osakaSign('国道2号','#174f6b',-300,-252,0,15,4,6);
@@ -3785,14 +3816,14 @@ function spawnTraffic(){
   // v62: 76 moving cars (was 52), weighted to centre arterials; far cars
   // update every 4th frame and detail meshes hide beyond 45m.
   for(let i=0;i<104;i++){ // v68: more traffic (was 76), centre-weighted
-    const vertical=Math.random()<.5,road=i<64?choice(ROADS.filter(r=>Math.abs(r)<=270)):choice(ROADS),dir=Math.random()<.5?1:-1;
+    const vertical=Math.random()<.5;let road=i<64?choice(ROADS.filter(r=>Math.abs(r)<=270)):choice(ROADS);if(!vertical&&road===-360)road=-270;const dir=Math.random()<.5?1:-1; // v90 no EW traffic in the Yodo
     const lane=dir>0?5.2:-5.2;
     let p=rand(-420,420);
     // Keep traffic out of the bay/rivers except on bridge roads.
     for(let tries=0;tries<10;tries++){
       const x=vertical?road+lane:p,z=vertical?p:road-lane;
       // v68: no two traffic cars spawned overlapping in the same lane
-      if((!isWaterAt(x,z)||isBridgeAt(x,z))&&!cars.some(c=>c.ai&&Math.hypot(c.group.position.x-x,c.group.position.z-z)<10))break;
+      if((vertical||road!==-360)&&(!isWaterAt(x,z)||isBridgeAt(x,z))&&x>GEO.bayX+16&&!cars.some(c=>c.ai&&Math.hypot(c.group.position.x-x,c.group.position.z-z)<10))break; // v90 no traffic in the river/bay
       p=rand(-420,420);
     }
     if(vertical)makeCar(road+lane,p,dir>0?0:Math.PI,{axis:'z',dir});
@@ -7843,7 +7874,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:89,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:90,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,deck:player.deck?player.deck.id:null,deckShop:player.deckShop,
@@ -12776,7 +12807,8 @@ function updatePlayer(dt,now){
     const beforeBoat=g.position.clone();
     const nx=clamp(g.position.x+forward.x*boat.speed*dt,-452,452);
     const nz=clamp(g.position.z+forward.z*boat.speed*dt,-452,452);
-    if(boatHullClear(nx,nz,boat.angle)){g.position.x=nx;g.position.z=nz;}
+    const curClear=boatHullClear(g.position.x,g.position.z,boat.angle); // v90
+    if(curClear?boatHullClear(nx,nz,boat.angle):boatWaterAt(nx,nz)){g.position.x=nx;g.position.z=nz;} // v90 never trapped by an overlapping start
     else{
       // slide along the bank instead of sticking; never onto land
       if(boatHullClear(nx,g.position.z,boat.angle))g.position.x=nx;
@@ -13014,7 +13046,10 @@ function updateTraffic(dt){
     const car=cars[carIndex];
     if(car.dead||car.wrecked){car.speed=0;continue;} // v84 wrecked/dead cars never move (far update included)
     const farCar=car.group.position.distanceToSquared(player.pos)>8100; // v72 >90m simplified 4-frame update
-    if(farCar&&car.ai&&!car.police&&(trafficTick+carIndex)%4!==0){car.group.position.x+=Math.sin(car.moveAngle??car.angle)*car.speed*dt*4;car.group.position.z+=Math.cos(car.moveAngle??car.angle)*car.speed*dt*4;continue;}
+    if(farCar&&car.ai&&!car.police&&(trafficTick+carIndex)%4!==0){const fx0=car.group.position.x,fz0=car.group.position.z;car.group.position.x+=Math.sin(car.moveAngle??car.angle)*car.speed*dt*4;car.group.position.z+=Math.cos(car.moveAngle??car.angle)*car.speed*dt*4;
+      if(isWaterAt(car.group.position.x,car.group.position.z)&&!isBridgeAt(car.group.position.x,car.group.position.z)){car.group.position.x=fx0;car.group.position.z=fz0;car.dir*=-1;car.angle+=Math.PI;car.moveAngle=car.angle;} // v90 far update must not drive into water either
+      if(car.group.position.x<GEO.bayX+14){car.group.position.x=GEO.bayX+16;car.dir*=-1;car.angle+=Math.PI;car.moveAngle=car.angle;}
+      continue;}
     if(car===player.car||car.police||car.routeBus)continue;
     if(!car.ai){car.speed=lerp(car.speed,0,dt*2);continue;}
 let targetSpeed=(car.cruise||(car.cruise=(car.perf?.cruise||11)*rand(.88,1.08))) // v63: cruise differs by type*(worldState.rainAmount>.35?.78:worldState.wetness>.55?.90:1)*(worldState.hour<6||worldState.hour>18?.9:1);
@@ -13058,17 +13093,30 @@ let targetSpeed=(car.cruise||(car.cruise=(car.perf?.cruise||11)*rand(.88,1.08)))
     if(car.tailMat)car.tailMat.color.setHex(targetSpeed<prevSpeed-1.5||(targetSpeed===0&&car.speed<.4)?0xffffff:0x8a8a8a);
     if(targetSpeed===0&&prevSpeed>3&&car.group.position.distanceTo(player.pos)<42&&Math.random()<dt*.09)hornSound(car.group.position,.034,.28); // v71
     car.moveAngle=angleLerp(car.moveAngle,car.angle,1-Math.exp(-2.6*dt));
+    const prevCarX=car.group.position.x,prevCarZ=car.group.position.z; // v90
     car.group.position.x+=Math.sin(car.moveAngle)*car.speed*dt;
     car.group.position.z+=Math.cos(car.moveAngle)*car.speed*dt;
     // Ease into the correct lane after turning (no sideways teleport).
     const lane=car.dir>0?5.2:-5.2,roadLine=ROADS.reduce((p,r)=>Math.abs(r-(car.axis==='z'?car.group.position.x:car.group.position.z))<Math.abs(p-(car.axis==='z'?car.group.position.x:car.group.position.z))?r:p,0);
     if(car.axis==='z')car.group.position.x=lerp(car.group.position.x,roadLine+lane,1-Math.exp(-1.7*dt));
     else car.group.position.z=lerp(car.group.position.z,roadLine-lane,1-Math.exp(-1.7*dt));
+    // v90 turning cars cut corners diagonally into rivers/moat/bay:
+    // never let a traffic car end a frame in water off a bridge.
+    if(isWaterAt(car.group.position.x,car.group.position.z)&&!isBridgeAt(car.group.position.x,car.group.position.z)){
+      if(!isWaterAt(prevCarX,prevCarZ)||isBridgeAt(prevCarX,prevCarZ)){car.group.position.x=prevCarX;car.group.position.z=prevCarZ;}
+      else{car.group.position.x=clamp(car.group.position.x,GEO.bayX+16,440);
+        if(car.group.position.z>GEO.yodo.min&&car.group.position.z<GEO.yodo.max)car.group.position.z=car.group.position.z<GEO.yodo.center?GEO.yodo.min-2:GEO.yodo.max+2;
+        else if(car.group.position.z>GEO.yamato.min&&car.group.position.z<GEO.yamato.max)car.group.position.z=car.group.position.z<GEO.yamato.center?GEO.yamato.min-2:GEO.yamato.max+2;
+        else if(car.group.position.x>GEO.canal.min&&car.group.position.x<GEO.canal.max)car.group.position.x=car.group.position.x<GEO.canal.center?GEO.canal.min-2:GEO.canal.max+2;
+        else if(car.group.position.z>GEO.doton.minZ&&car.group.position.z<GEO.doton.maxZ)car.group.position.z=car.group.position.z<GEO.doton.center?GEO.doton.minZ-2:GEO.doton.maxZ+2;
+        else car.group.position.x=car.group.position.x<225?184:266;} // castle moat
+      car.speed=Math.min(car.speed,2.5);
+    }
     car.turnCd=(car.turnCd||0)-dt;
     const p=car.group.position;
     if(car.turnCd<=0){
       const cross=car.axis==='z'?ROADS.find(r=>Math.abs(p.z-r)<1.4):ROADS.find(r=>Math.abs(p.x-r)<1.4);
-      if(cross!==undefined&&Math.random()<.34){
+      if(cross!==undefined&&Math.random()<.34&&!(car.axis==='z'&&cross===-360)){ // v90 never turn onto the river line
         const oldAxis=car.axis,oldAngle=car.angle;car.axis=oldAxis==='z'?'x':'z';car.dir=Math.random()<.5?1:-1;car.turnCd=3.4;car.speed=Math.min(car.speed,5.2);
         if(car.axis==='z')car.angle=car.dir>0?0:Math.PI;
         else car.angle=car.dir>0?Math.PI/2:-Math.PI/2;
@@ -13076,7 +13124,7 @@ let targetSpeed=(car.cruise||(car.cruise=(car.perf?.cruise||11)*rand(.88,1.08)))
         car.turnSignal=Math.sign(turnDiff);
       }
     }
-    if(Math.abs(p.x)>445||Math.abs(p.z)>445){car.dir*=-1;car.angle+=Math.PI;car.axis=car.axis;p.x=clamp(p.x,-440,440);p.z=clamp(p.z,-440,440);}
+    if(Math.abs(p.x)>445||Math.abs(p.z)>445||p.x<GEO.bayX+14){car.dir*=-1;car.angle+=Math.PI;p.x=clamp(p.x,GEO.bayX+16,440);p.z=clamp(p.z,-440,440);} // v90 traffic turns back at the shore, never drives on the sea
     car.group.rotation.y=angleLerp(car.group.rotation.y,car.moveAngle,1-Math.exp(-7*dt));
     if(car.lightMat&&(car.damage?.head||0)<=26)car.lightMat.color.setHex(worldState.hour<6.2||worldState.hour>17.6?0xfff3bd:0xd8d8c8); // v68
     car.bounce=(car.bounce||0)+dt*(2+Math.abs(car.speed)*.5);
@@ -14156,7 +14204,8 @@ function makeBoat(route){
   bow.userData.kind='boat';bow.userData.boat=boat;bow.userData.decalParent=g;shootables.push(bow);
   boats.push(boat);return boat;
 }
-makeBoat({axis:'z',fixed:-428,min:-420,max:420,start:-260,dir:1,speed:6.2,color:0x37474f,scale:1.65,cargo:true});
+// v90 bay ship clear of quay decks (was sailing through them)
+makeBoat({axis:'z',fixed:-454,min:-420,max:420,start:-260,dir:1,speed:6.2,color:0x37474f,scale:1.65,cargo:true});
 makeBoat({axis:'x',fixed:GEO.yodo.center,min:-430,max:430,start:180,dir:-1,speed:4.6,color:0x1565c0,scale:.92});
 makeBoat({axis:'x',fixed:GEO.yamato.center,min:-430,max:430,start:-140,dir:1,speed:4.2,color:0x2e7d6b,scale:.92});
 makeBoat({axis:'z',fixed:GEO.canal.center,min:-420,max:420,start:240,dir:-1,speed:3.8,color:0xb7791f,scale:.78});
@@ -14213,8 +14262,8 @@ const rideableBoats=[];
   const hullCols=[0x1565c0,0xc62828,0x2e7d6b,0xef6c00,0x6a1b9a];let boatShieldRef=null;
   const spots=[
     {name:'うみべボート',x:-402,z:198,angle:-Math.PI/2},
-    {name:'淀川ボート',x:-84,z:-382,angle:Math.PI/2},
-    {name:'大和川ボート',x:84,z:398,angle:-Math.PI/2},
+    {name:'淀川ボート',x:-79,z:-382,angle:Math.PI/2}, // v90 stern clear of pier
+    {name:'大和川ボート',x:79,z:398,angle:-Math.PI/2}, // v90 stern clear of pier
     {name:'どうとん川ボート',x:7,z:45,angle:Math.PI/2},
     {name:'東部運河ボート',x:292,z:83,angle:0},
   ];
@@ -15120,6 +15169,15 @@ try{const addRoot=o=>{if(o&&o.isObject3D)_dynamicRoots.add(o);};
     for(const c of it?.cars||[])addRoot(c?.group);}};
   scan(peds);scan(cars);scan(routeBuses);scan(victims);scan(cats);scan(dogs);scan(pigeons);
   scan(boats);scan(fishermen);scan(cyclists);scan(parkedBikes);
+  // v90 ROOT CAUSE of 「乗り物の三人称視点、自分だけが動いてる」: rideable
+  // boats and aircraft were missing here, so the static freeze pinned
+  // their rendered matrices at the pier/airport and cell culling hid
+  // them, while player.pos/avatar (dynamic) sailed/flew on alone.
+  // Harness position checks passed because group.position did move.
+  try{scan(rideableBoats);}catch(e){}
+  try{scan(aircraft);}catch(e){}
+  try{scan(officers);scan(officerPool);}catch(e){}
+  try{addRoot(heli.g);addRoot(heli.cone);}catch(e){}
   try{scan(trains);}catch(e){}
   addRoot(playerAvatar);addRoot(skyDome);addRoot(cloudGroup);addRoot(starField);addRoot(rainbow);
   addRoot(sunSprite);addRoot(moon);addRoot(ferris);addRoot(camera);
@@ -15338,6 +15396,10 @@ function animateFrame(){
     for(const dog of dogs)dog.g.visible=dog.g.position.distanceToSquared(_vc)<25600*cullScale*_vr;
     for(const cy of cyclists)if(cy.bike?.g)cy.bike.g.visible=cy.bike.g.position.distanceToSquared(_vc)<36100*cullScale*_vr;
     for(const f of fishermen)f.g.visible=f.g.position.distanceToSquared(_vc)<36100*cullScale*_vr;
+    // v90 the vehicle you are in is never culled, whatever the cells say
+    try{if(player.boat)player.boat.group.visible=true;}catch(e){}
+    try{if(player.aircraft)player.aircraft.group.visible=true;}catch(e){}
+    try{if(player.train)for(const c of player.train.cars||[])if(c.group)c.group.visible=true;}catch(e){}
     for(const car of cars){
       const d2=car.group.position.distanceToSquared(_vc);
       car.group.visible=!car.dead&&(car===player.car||car.police||d2<36100*cullScale*_vr); // v88 pooled police stay hidden
