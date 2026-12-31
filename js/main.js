@@ -284,6 +284,12 @@ const OSAKA_ROUTES=[
 // proportions echo the real 2025 expo (ring / pavilions / forest / water)
 // and the Suminoe boat-race course, compressed to game scale.
 const EXPO={x:-478,z:140,r:48,ringX:-472,ringZ:140,ringR:35.5,pondX:-455,pondZ:172,pondR:8};
+// v93: expo airfield on a south pier island (「徒歩と自転車でもヘリコプターや
+// 飛行機からも行けるように」). East-west runway for the plane, helipad for
+// the helicopter, walkway north into the expo. Cars still cannot enter.
+const EXPO_AIR={minX:-528,maxX:-428,minZ:190,maxZ:218,runwayZ:208,helipad:{x:-514,z:196}};
+const expoAirfieldAt=(x,z)=>x>=EXPO_AIR.minX&&x<=EXPO_AIR.maxX&&z>=EXPO_AIR.minZ&&z<=EXPO_AIR.maxZ;
+const expoAirWalkAt=(x,z)=>x>=-483&&x<=-473&&z>=178&&z<=192; // connector to the island
 const RACE_POOL={x:-138,z:312,rx:16,rz:21};
 const GEO={
   bayX:-388,
@@ -445,6 +451,7 @@ function isWaterAt(x,z){
   if(x>=-420&&x<=-396&&z>=132&&z<=148)return true; // water under the expo causeway arch
   if(x>=-436&&x<=-356&&z>=132&&z<=148)return false; // expo causeway
   if(x>=-539&&x<=-525&&z>=136&&z<=144)return false; // expo west pier
+  if(expoAirfieldAt(x,z)||expoAirWalkAt(x,z))return false; // v93 expo runway/helipad pier + walkway
   if(x>=-429&&x<=-411&&z>=117&&z<=131)return false; // expo station deck on piles
   // v92 boat-race pool (swimmable, enclosed)
   {const dx=(x-RACE_POOL.x)/RACE_POOL.rx,dz=(z-RACE_POOL.z)/RACE_POOL.rz;
@@ -674,6 +681,7 @@ function footprintClear(x,z,w,d,pad=0){
   if(maxX>309&&minX<349&&maxZ>-262&&minZ<-188)return false; // v88 mall east of the canal
   if(maxX>186&&minX<264&&maxZ>-172&&minZ<-98)return false; // v88 castle + moat ring (buildings stood in the moat)
   if(maxX>-170&&minX<-102&&maxZ>280&&minZ<344)return false; // v92 boat-race venue plot
+  if(maxX>-545&&minX<-338&&maxZ>82&&minZ<238)return false; // v93 expo island/causeway/airfield: no generic buildings (one blocked the walk lane)
   return true;
 }
 // v64 prop guard: street props (poles, trees, vending machines, benches,
@@ -696,6 +704,7 @@ function propClear(x,z,r=0){
   if(isWaterAt(x,z))return false;
   if(x>-170&&x<-102&&z>280&&z<344)return false; // v92 race venue plot
   if(x>=-436&&x<=-356&&z>=132&&z<=148)return false; // v92 expo causeway road
+  if(expoAirfieldAt(x,z)||expoAirWalkAt(x,z))return false; // v93 keep runway/helipad clear
   if(alleyAt(x,z,r))return false; // v91 keep alleys clear to drive/walk through
   const exp=expresswayInfo(x,z);
   if(exp.ramp.dist<8.5+r&&exp.ramp.height<4.5)return false; // low ramp = road surface
@@ -2214,6 +2223,48 @@ let parkRide=null;
        const flag=box(.06,1.0,1.7,new THREE.MeshStandardMaterial({color:cols[i],roughness:.85,side:THREE.DoubleSide}),
          -428,5.9,fz+.85,fg,false);
        VENUE_ANIM.flags.push({obj:flag,seed:i*1.3});}}
+    // ===== v93 expo airfield (south pier) + walk/bike lane =====
+    // Plane: east-west runway. Heli: marked pad on the north apron.
+    // Walkway north joins the island south side, so landing then
+    // walking in works. No colliders on the strip itself.
+    {const slab=box(102,.7,30,concreteMat,-478,-.18,204,scene,false);markShootable(slab,'structure');
+     box(10,.6,16,concreteMat,-478,-.12,185,scene,false); // walkway to the island
+     const foam2=new THREE.Mesh(new THREE.TorusGeometry(1,.3,6,48),
+       new THREE.MeshBasicMaterial({color:0xdff2fb,transparent:true,opacity:.45,depthWrite:false}));
+     foam2.rotation.x=Math.PI/2;foam2.scale.set(52,16,1);foam2.position.set(-478,.06,204);scene.add(foam2);
+     const rwy=box(96,.16,14,segmentRoadMat,-478,.10,EXPO_AIR.runwayZ,scene,false);markShootable(rwy,'road');
+     for(let x=-520;x<=-436;x+=12)box(6,.05,.55,whiteMat,x,.20,EXPO_AIR.runwayZ,scene,false);
+     for(const dz of[-6.4,6.4])box(94,.05,.42,whiteMat,-478,.20,EXPO_AIR.runwayZ+dz,scene,false);
+     for(const ex of[-524,-432])for(let i=-2;i<=2;i++)box(5,.05,.8,whiteMat,ex,.21,EXPO_AIR.runwayZ+i*2.6,scene,false);
+     for(let x=-524;x<=-432;x+=11.5)for(const dz of[-8.2,8.2]){
+       const lamp=new THREE.Mesh(cachedGeo('runwayLamp',()=>new THREE.SphereGeometry(.20,9,7)),nightGlowMat(0x9fdcff,.18,2.8));
+       lamp.position.set(x,.42,EXPO_AIR.runwayZ+dz);scene.add(lamp);}
+     // helipad (north apron, clear of the runway centreline)
+     const pad=new THREE.Mesh(new THREE.CircleGeometry(6.5,30),stdMat(0x39424a,.9));
+     pad.rotation.x=-Math.PI/2;pad.position.set(EXPO_AIR.helipad.x,.19,EXPO_AIR.helipad.z);pad.receiveShadow=true;scene.add(pad);markShootable(pad,'structure');
+     const ring2=new THREE.Mesh(new THREE.RingGeometry(5.4,6.1,36),new THREE.MeshBasicMaterial({color:0xffd23f,side:THREE.DoubleSide}));
+     ring2.rotation.x=-Math.PI/2;ring2.position.set(EXPO_AIR.helipad.x,.22,EXPO_AIR.helipad.z);scene.add(ring2);
+     const hSign=new THREE.Mesh(planeGeo(4.5,4.5),new THREE.MeshBasicMaterial({map:signTexture('H','#263238'),transparent:true}));
+     hSign.rotation.x=-Math.PI/2;hSign.position.set(EXPO_AIR.helipad.x,.23,EXPO_AIR.helipad.z);scene.add(hSign);
+     // apron path helipad -> walkway, windsock, signs (poles off the strip)
+     box(36,.08,3,concreteMat,-496,.16,196,scene,false);
+     cyl(.07,.1,5,steelMat,-500,2.5,191.5,scene,7);
+     const sock=new THREE.Mesh(new THREE.ConeGeometry(.5,2.2,9),stdMat(0xef6c00,.7));
+     sock.rotation.z=Math.PI/2.3;sock.position.set(-498.9,4.7,191.5);scene.add(sock);
+     sign('万博滑走路','#1565c0',11,2.0,-478,3.2,191.2,0);
+     sign('ヘリポート','#c62828',8,1.6,-514,2.8,189.6,0);
+     sign('万博会場へ徒歩5分','#2e5b3a',10,1.7,-478,2.6,180.5,0);
+     box(44,.08,3.4,concreteMat,-457,.16,183,scene,false); // v93 south-shore path
+     box(3.4,.08,44,concreteMat,-438,.16,162,scene,false); // v93 east-side path to the east gate
+     sign('東ゲートへ','#2e5b3a',8,1.5,-438,2.4,183,0);
+     // walk/bike lane along the south edge of the causeway (green strip)
+     {const laneMat=stdMat(0x2e9e6b,.9); // v93 lane follows the arch deck
+      for(let lx=-432;lx<=-360;lx+=4){const lh=bridgeHeightAt(lx,145.8);
+        const seg=box(4.15,.07,3.4,laneMat,lx,lh+.30,145.8,scene,false);
+        seg.rotation.z=Math.atan2(bridgeHeightAt(lx+2,145.8)-bridgeHeightAt(lx-2,145.8),4);}}
+     sign('徒歩・自転車はこちら','#123a2c',10,1.7,-353.8,2.6,145.8,Math.PI/2);
+     sign('徒歩・自転車はこちら','#123a2c',10,1.7,-438.5,2.6,145.8,-Math.PI/2);
+    }
     // ===== expo shuttle bus (rideable) + car barrier =====
     // Real access: private cars cannot enter Yumeshima; park-and-ride
     // EV shuttle buses and the train (east gate) are the way in.
@@ -2249,10 +2300,10 @@ let parkRide=null;
      }
      // car barrier at the causeway east end (shuttle/train/walk/bike only)
      for(const bz of[133,147]){box(.7,1.3,.7,stdMat(0xf2e3c2,.8),-356,.65,bz,scene,false);collide(-356,bz,.5,.5);}
-     {const arm=box(.22,.22,13.6,new THREE.MeshStandardMaterial({color:0xe53935,roughness:.6}),-356,1.25,140,scene,false);
-      for(let i=0;i<5;i++)box(.26,.26,1.4,whiteMat,-356,1.25,134.6+i*2.7,scene,false);}
+     {const arm=box(.22,.22,10.4,new THREE.MeshStandardMaterial({color:0xe53935,roughness:.6}),-356,1.25,138.2,scene,false); // v93 south gap = walk/bike lane
+      for(let i=0;i<4;i++)box(.26,.26,1.4,whiteMat,-356,1.25,134.6+i*2.7,scene,false);}
      sign('一般車両通行止め','#8a1f2d',9,1.8,-355.4,3.4,140,Math.PI/2);
-     sign('万博へは電車・シャトルバスで','#37474f',11,1.8,-355.4,2.1,140,Math.PI/2);
+     sign('万博へは電車・バス・徒歩・自転車・空から','#37474f',13,1.8,-355.4,2.1,140,Math.PI/2); // v93
      for(let i=0;i<4;i++){const cone=new THREE.Mesh(new THREE.ConeGeometry(.34,.82,10),stdMat(0xef6c00,.7));
        cone.position.set(-354.6,.41,134.5+i*3.6);scene.add(cone);}
      // park-and-ride lot on the shore side
@@ -8468,7 +8519,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:92,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:93,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,deck:player.deck?player.deck.id:null,deckShop:player.deckShop,
@@ -9518,8 +9569,8 @@ function groundHeight(pos,currentY,elevated){
   const exp=expresswayInfo(pos.x,pos.z);
   // v56: take the higher surface at ramp/deck junctions so a full loop
   // never dips where a ramp peels off; widths match the visual deck (17m).
-  const onRampSurface=exp.ramp.dist<5.6&&(elevated||Math.abs(currentY-exp.ramp.height)<3.6); // v68 matches narrower ramp
-  const onDeckSurface=elevated&&exp.deckDist<8.6;
+  const onRampSurface=exp.ramp.dist<5.6&&Math.abs(currentY-exp.ramp.height)<3.6; // v93 arch bridges (4.2m) must not snap walkers onto the expressway
+  const onDeckSurface=elevated&&currentY>EXP_H-3.6&&exp.deckDist<8.6; // v93 only when actually up on the deck
   if(onRampSurface&&onDeckSurface){
     // Merge wedge: blend deck->ramp by which centreline we are closer to,
     // so neither driving the loop past a junction nor peeling off down a
@@ -12693,7 +12744,7 @@ function callOwnCar(){
   if(player.mode==='drive'&&player.car===ownCar){message('自分のスポーツカーに乗ってるよ',1.4);return;}
   if(player.mode==='train'||player.station){message('電車を降りてから呼んで',1.8);return;}
   if(player.mode==='boat'){message('船を降りてから呼んで',1.8);return;}
-  if(player.pos.x<-356&&player.pos.z>90&&player.pos.z<190){message('万博会場へ車は入れない。電車かシャトルバスで戻ってから呼んで',2.8);return;} // v92
+  if(player.pos.x<-356&&player.pos.z>90&&player.pos.z<230){message('万博会場へ車は入れない。電車・バス・徒歩・自転車・空から戻ってから呼んで',2.8);return;} // v93
   callCarCd=now+6;
   const base=player.insideHome?home.entrance:player.insideShop>=0?shops[player.insideShop].returnPos:player.pos;
   // nearest road lane beside the player, facing along the road
@@ -13123,9 +13174,9 @@ function updatePlayer(dt,now){
       if(player.onGround)player.climbingOut=false;
     }else if(player.pos.y>gy+.02||!player.onGround){
       player.vy-=18*dt;player.pos.y+=player.vy*dt;
-      if(player.pos.y<=gy){const impact=-player.vy;player.pos.y=gy;player.landDip=clamp(impact/22,0,.32);player.vy=0;player.onGround=true;player.elevated=gy>4;player.climbingOut=false;noiseBurst(.07,.06,420);
+      if(player.pos.y<=gy){const impact=-player.vy;player.pos.y=gy;player.landDip=clamp(impact/22,0,.32);player.vy=0;player.onGround=true;player.elevated=gy>6;/*v93*/player.climbingOut=false;noiseBurst(.07,.06,420);
         if(impact>11&&!swimming){const dmg=clamp((impact-11)*1.1,1,18);damagePlayer(dmg,'高いところから落ちた。');message('着地した（少しダメージ）',1.8);}}
-    }else{player.pos.y=gy;player.onGround=true;player.elevated=gy>4;player.climbingOut=false;}
+    }else{player.pos.y=gy;player.onGround=true;player.elevated=gy>6;/*v93*/player.climbingOut=false;}
     if(player.insideShop>=0){
       const shop=shops[player.insideShop],c=shop.interior,b=shop.bounds;
       player.pos.x=clamp(player.pos.x,c.x-b.hx+.35,c.x+b.hx-.35);
@@ -13292,7 +13343,7 @@ function updatePlayer(dt,now){
     const before=player.pos.clone();
     player.pos.addScaledVector(forward,player.bikeSpeed*dt);
     const gy=groundHeight(player.pos,player.pos.y,false);
-    player.pos.y=lerp(player.pos.y,gy,1-Math.pow(.001,dt));player.elevated=gy>4;player.onGround=true;
+    player.pos.y=lerp(player.pos.y,gy,1-Math.pow(.001,dt));player.elevated=gy>6;/*v93*/player.onGround=true;
     resolveCollisions(player.pos,.40,false);
     if(before.distanceTo(player.pos)<Math.abs(player.bikeSpeed)*dt*.25&&Math.abs(player.bikeSpeed)>5){
       damagePlayer(Math.abs(player.bikeSpeed)*.55,'自転車でぶつかった。');noiseBurst(.18,.2,620);shake=Math.min(1,shake+.35);damageBike(bike,Math.abs(player.bikeSpeed)*1.8,player.pos.clone().add(new THREE.Vector3(0,.5,0)),'crash');player.bikeSpeed*=.25; // v68
@@ -13598,14 +13649,14 @@ function updatePlayer(dt,now){
     car.group.position.addScaledVector(dir,car.speed*dt);
     const gy=groundHeight(car.group.position,car.group.position.y,car.elevated);
     car.group.position.y=lerp(car.group.position.y,gy,1-Math.pow(.001,dt));
-    car.elevated=gy>4;
+    car.elevated=gy>6; // v93
     const before=car.group.position.clone();
     resolveCollisions(car.group.position,car.type==='bus'?1.38:car.type==='truck'?1.28:1.12,car.elevated&&(onExpressway(car.group.position.x,car.group.position.z)||onRamp(car.group.position.x,car.group.position.z)));
     // v92 private cars cannot enter Yumeshima (park-and-ride + shuttle/train only)
     if(car.group.position.x<-356.8&&car.group.position.z>124&&car.group.position.z<156&&prevCarX>=-356.8){
       car.group.position.x=-356.8;car.speed*=.25;
       if(now>(player.barrierMsgCd||0)){player.barrierMsgCd=now+6;
-        message('一般車両通行止め。万博へは電車（ゆめしま駅）かシャトルバスで。徒歩・自転車は橋を渡れるけど遠い',4);
+        message('一般車両通行止め。万博へは電車・シャトルバス・徒歩・自転車（橋の南側レーン）・ヘリ／飛行機（南の滑走路）で',4); // v93
         beep(220,.12,'square',.05);}
     }
     if(before.distanceTo(car.group.position)>.25&&Math.abs(car.speed)>7){
@@ -15489,10 +15540,13 @@ function placeName(){
   if(player.insideShop>=0){const sh=shops[player.insideShop];return `${districtAt(sh.returnPos.x,sh.returnPos.z).name}・${sh.name}${sh.landmark&&player.pos.y>4?'・上階/展望':''}`;}
   if(player.mode==='boat'&&player.boat)return `${ward}・${player.boat.name}で航行中`;
   if(player.deck)return player.deck.name;
+  if(expoAirfieldAt(player.pos.x,player.pos.z)&&player.pos.y<6)return '此花区・ゆめしま・なにわ万博・滑走路／ヘリポート'; // v93
   if(player.mode==='fly'&&player.aircraft)return `${ward}・${player.aircraft.name}・高度${Math.max(0,Math.round(player.aircraft.group.position.y))}m`;
   if(player.shuttle)return '万博シャトルバス'; // v92
   if(player.ringDeck)return '此花区・ゆめしま・なにわ万博・大屋根リング'; // v92
-  for(const lm of LANDMARKS)if((lm.id==='boatraces'||lm.id==='expo')&&Math.hypot(player.pos.x-lm.x,player.pos.z-lm.z)<lm.r)return `${ward}・${lm.name}`; // v92
+  if(expoAirfieldAt(player.pos.x,player.pos.z))return '此花区・ゆめしま・なにわ万博・滑走路／ヘリポート'; // v93
+  if(player.pos.x>=-436&&player.pos.x<=-356&&player.pos.z>=143&&player.pos.z<=149)return '此花区・万博橋・徒歩／自転車レーン'; // v93
+  for(const lm of LANDMARKS)if((lm.id==='boatraces'||lm.id==='expo')&&Math.hypot(player.pos.x-lm.x,player.pos.z-lm.z)<lm.r)return `${lm.id==='expo'?'此花区':'住之江区'}・${lm.name}`; // v93 Yumeshima is Konohana
   if(Math.hypot(player.pos.x-AIRPORT.x,player.pos.z-AIRPORT.z)<100)return `${ward}・うみべ空港`;
   if(player.pos.distanceTo(home.entrance)<42)return `此花区・川沿い住宅街・${home.name}付近`;
   if(alleyAt(player.pos.x,player.pos.z))return `${ward}・住宅街・路地`; // v91
@@ -15739,6 +15793,9 @@ function drawMinimap(){
   x.fillStyle='rgba(120,160,105,.95)';
   x.beginPath();x.arc(px(EXPO.x),pz(EXPO.z),EXPO.r*scale,0,7);x.fill();
   x.fillRect(px(-436),pz(132),80*scale,16*scale);
+  x.fillRect(px(EXPO_AIR.minX),pz(EXPO_AIR.minZ),(EXPO_AIR.maxX-EXPO_AIR.minX)*scale,(EXPO_AIR.maxZ-EXPO_AIR.minZ)*scale); // v93 airfield
+  x.fillStyle='rgba(60,64,70,.95)';x.fillRect(px(-526),pz(EXPO_AIR.runwayZ-7),96*scale,14*scale);
+  x.fillStyle='rgba(120,160,105,.95)';
   x.strokeStyle='rgba(230,200,150,.95)';x.lineWidth=2.4;
   x.beginPath();x.arc(px(EXPO.ringX),pz(EXPO.ringZ),EXPO.ringR*scale,0,7);x.stroke();
   x.fillStyle='rgba(62,145,205,.95)';
@@ -15862,6 +15919,9 @@ function drawFullMap(){
   x.fillStyle='rgba(120,160,105,.95)';
   x.beginPath();x.arc(px(EXPO.x),pz(EXPO.z),EXPO.r*scale,0,7);x.fill();
   x.fillRect(px(-436),pz(132),80*scale,16*scale);
+  x.fillRect(px(EXPO_AIR.minX),pz(EXPO_AIR.minZ),(EXPO_AIR.maxX-EXPO_AIR.minX)*scale,(EXPO_AIR.maxZ-EXPO_AIR.minZ)*scale); // v93 airfield
+  x.fillStyle='rgba(60,64,70,.95)';x.fillRect(px(-526),pz(EXPO_AIR.runwayZ-7),96*scale,14*scale);
+  x.fillStyle='rgba(120,160,105,.95)';
   x.strokeStyle='rgba(230,200,150,.95)';x.lineWidth=5;
   x.beginPath();x.arc(px(EXPO.ringX),pz(EXPO.ringZ),EXPO.ringR*scale,0,7);x.stroke();
   x.fillStyle='rgba(62,145,205,.95)';
