@@ -152,7 +152,12 @@ body.driving #steerButtons{display:flex}
 body.driving #sideButtons{bottom:calc(max(24px,env(safe-area-inset-bottom)) + 122px)}
 #driveButtons button{width:82px;height:112px;font-size:15px;border-radius:26px}
 #btnGas{width:96px;height:150px;font-size:18px}
-#btnBoost{background:rgba(255,122,24,.62)}
+/* v100 boost button shows its meter as a fill, glows while boosting,
+   greys out when empty, and hides on buses where it has no use */
+#btnBoost{background:linear-gradient(to top,rgba(255,122,24,.88) var(--boostFill,100%),rgba(58,42,34,.55) var(--boostFill,100%));transition:transform .12s,box-shadow .12s,filter .12s}
+#btnBoost.boosting{box-shadow:0 0 22px 6px rgba(255,140,30,.85);transform:scale(1.07)}
+#btnBoost.boostEmpty{filter:grayscale(.85);opacity:.55}
+body.driving.busdrive #btnBoost{display:none!important}
 @media(max-width:560px){#steerButtons button{width:92px;height:92px;font-size:40px}#driveButtons button{width:68px;height:104px;font-size:13px}#btnGas{width:84px;height:142px}}
 @media(max-height:500px){#steerButtons button{width:82px;height:82px}#driveButtons button{height:92px}#btnGas{height:118px}}
 
