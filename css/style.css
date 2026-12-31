@@ -770,7 +770,7 @@ body.boating #wheelControl,body.driving #wheelControl{width:104px;height:104px;r
 /* v94 boat race: nitro + drift buttons show while racing (asphalt-style) */
 body.boating.racing #btnBoost,body.boating.racing #btnHand{display:block}
 
-/* v97 race map: bigger square minimap while racing, info below it */
+/* v98 race map (v97): bigger square minimap while racing, info below it */
 body.racing #minimap{width:118px;height:118px;border-radius:18px;opacity:1}
 body.racing #info{top:calc(max(6px,env(safe-area-inset-top)) + 128px)}
 @media(max-height:500px){body.racing #minimap{width:92px;height:92px}body.racing #info{top:calc(max(6px,env(safe-area-inset-top)) + 102px)}}
