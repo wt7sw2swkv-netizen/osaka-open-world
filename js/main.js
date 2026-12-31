@@ -8536,7 +8536,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:95,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:96,cityWinStreak:player.cityWinStreak||0,boatWinStreak:player.boatWinStreak||0,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,deck:player.deck?player.deck.id:null,deckShop:player.deckShop,
@@ -8553,6 +8553,8 @@ try{savedProgress=JSON.parse(localStorage.getItem('naniwa-open-world-v1')||'null
     if(Number.isFinite(saved.outfitIndex))player.outfitIndex=clamp(Math.floor(saved.outfitIndex),0,outfitPalettes.length-1);
     if(Number.isFinite(saved.trainRating))player.trainRating=clamp(saved.trainRating,0,100);
     if(Number.isFinite(saved.reputation))player.reputation=clamp(saved.reputation,-50,100);
+    if(Number.isFinite(saved.cityWinStreak))player.cityWinStreak=Math.max(0,Math.floor(saved.cityWinStreak)); // v96
+    if(Number.isFinite(saved.boatWinStreak))player.boatWinStreak=Math.max(0,Math.floor(saved.boatWinStreak));
     player.ownedShop=!!saved.ownedShop;player.photoSpots=Array.isArray(saved.photoSpots)?saved.photoSpots:[];
     if(Number.isFinite(saved.trainComplaints))player.trainComplaints=Math.max(0,Math.floor(saved.trainComplaints));
     if(Number.isFinite(saved.trainPraise))player.trainPraise=Math.max(0,Math.floor(saved.trainPraise));
@@ -10902,7 +10904,7 @@ function updateCarjack(dt,now){
 function toggleCar(targetCar=null){
   if(player.dead||player.carjack)return;
   if(player.mode==='drive'&&player.car){
-    if(player.cityRace)endCityRace(0,false); // v94 forfeit, then normal exit below
+    if(player.cityRace){endCityRace(0,false);return;} // v96 forfeit returns to the south booth
     const car=player.car,moving=Math.abs(car.speed)>4;
     player.mode='walk';document.body.classList.remove('driving','busdrive');
     const side=new THREE.Vector3(Math.cos(car.angle),0,-Math.sin(car.angle));
@@ -12440,8 +12442,8 @@ function interactLabel(){
   if(player.ringDeck)return '大屋根リングから下りる'; // v92
   if(player.mode==='walk'&&!player.station&&player.insideShop<0&&!player.insideHome){
     const re=raceEntryNear();
-    if(re==='boat')return 'ボートレースに参加（¥1,000）';
-    if(re==='city')return '大阪市全体カーレース（¥2,000）';
+    if(re==='boat')return 'ボートレースに参加（¥1,000・優勝¥20,000）'; // v96
+    if(re==='city')return '大阪市一周カーレース（¥2,000・優勝¥50,000）'; // v96
     if(ringTowerNear()!==null)return '大屋根リングに上がる';
     if(shuttleNear())return '万博シャトルバスに乗る';
   }
@@ -15069,7 +15071,17 @@ function raceEntryNear(){
   if(Math.hypot(player.pos.x+104,player.pos.z-317)<7)return 'city';
   return null;
 }
-const RACE_PRIZES=[10000,6000,3500,2000,1200,600];
+const RACE_PRIZES=[20000,10000,6000,3500,2000,1000]; // v96 1位賞金を明示・増額
+const CITY_PRIZES=[50000,25000,15000,8000,5000,3000];
+function raceCelebrate(){ // v96 winner fireworks over the player
+  for(let i=0;i<5;i++){
+    const pos=player.pos.clone();pos.y+=26+i*5;
+    pos.x+=(i-2)*9;pos.z+=((i%2)*2-1)*7;
+    puff(pos,[0xff5252,0xffd23f,0x69f0ae,0x40c4ff,0xff80ab][i],30,8);
+  }
+  beep(880,.16,'sine',.08);setTimeout(()=>beep(1174.7,.18,'sine',.08),140);
+  setTimeout(()=>beep(1568,.24,'sine',.08),300);
+}
 function startBoatRace(){
   if(player.money<1000){message('参加費¥1,000が足りない。お金を稼いでから来て',3);beep(220,.12,'square',.05);return;}
   player.money-=1000;
@@ -15077,28 +15089,38 @@ function startBoatRace(){
   const startA=-Math.PI/2;
   const rivals=boats.slice(1).map((b,i)=>({b,prog:-i*.045,speed:.142+i*.008+Math.random()*.010,finished:0}));
   player.race={count:3.2,t:0,lap:0,prog:0,lastA:startA,speed:0,angle:Math.atan2(-Math.sin(startA)*12.8,Math.cos(startA)*17.8),
-    x:RACE_POOL.x+Math.cos(startA)*12.8,z:RACE_POOL.z+Math.sin(startA)*17.8,nitro:45,nitroOn:false,rank:1,rivals,driftT:0};
+    x:RACE_POOL.x+Math.cos(startA)*12.8,z:RACE_POOL.z+Math.sin(startA)*17.8,nitro:45,nitroOn:false,rank:1,worstRank:1,bumps:0,rivals,driftT:0}; // v96
   player.mode='boat';player.boat={group:boats[0].g,name:'レース艇',angle:player.race.angle,speed:0};
   player.vel.set(0,0,0);player.swimBlend=0;player.climbingOut=false;
   player.yaw=player.race.angle+Math.PI;player.pitch=-.04;player.faceAngle=player.race.angle;
   document.body.classList.add('boating','racing');document.body.classList.remove('driving','flying');
   $('btnEnter').textContent='降りる';$('btnGas').textContent='アクセル';$('btnBrake').innerHTML='ブレーキ<small>ドリフト</small>';
   $('btnHorn').textContent='汽笛';$('btnExitVehicle').textContent='レースをやめる';$('btnBoost').textContent='ニトロ';$('btnHand').textContent='ドリフト';
-  message('ボートレース参加！参加費¥1,000、優勝賞金¥10,000。3周勝負。自動で加速、ドリフトでニトロが溜まる',4);
+  message('ボートレース参加！参加費¥1,000、1位賞金¥20,000（2位¥10,000・3位¥6,000）。連勝・無接触・逆転優勝でボーナス。3周勝負、黄色い矢印の向きへ時計回り',4.6); // v96
   beep(660,.12,'sine',.06);saveProgress();
 }
 function endBoatRace(rank,finished){
   const r=player.race;if(!r)return;
-  player.race=null;player.mode='walk';player.boat=null;
+  player.race=null;player.mode='walk';player.boat=null;hideRaceGuide(); // v96
   document.body.classList.remove('boating','racing');
-  player.pos.set(-104,0,297);player.vel.set(0,0,0);player.swimBlend=0;
+  player.pos.set(-100.5,0,297);player.vel.set(0,0,0);player.swimBlend=0; // v96 in front of the north booth
+  player.faceAngle=-Math.PI/2;player.yaw=Math.PI/2;
   gas=brake=handbrake=boostHeld=false;wheelAngle=0;wheelSteer=0;
   $('btnEnter').textContent='乗る';$('btnExitVehicle').textContent='車を降りる';$('btnBoost').textContent='ブースト';
-  if(finished){const prize=RACE_PRIZES[rank-1]||600;player.money+=prize;
-    message(`ゴール！${rank}位／6艇　賞金¥${prize.toLocaleString('ja-JP')}`,4);
+  if(finished){const prize=RACE_PRIZES[rank-1]||1000; // v96 prize + bonuses
+    let bonus=0;const parts=[`賞金¥${prize.toLocaleString('ja-JP')}`];
+    if(rank===1){player.boatWinStreak=(player.boatWinStreak||0)+1;
+      const sb=Math.min(8000,(player.boatWinStreak-1)*2000);
+      if(sb){bonus+=sb;parts.push(`${player.boatWinStreak}連勝ボーナス¥${sb.toLocaleString('ja-JP')}`);}
+      if(r.worstRank>=5){bonus+=2000;parts.push('逆転優勝¥2,000');}
+      raceCelebrate();
+    }else player.boatWinStreak=0;
+    if(!r.bumps){bonus+=3000;parts.push('無接触ボーナス¥3,000');}
+    player.money+=prize+bonus;
+    message(`ゴール！${rank}位／6艇　${parts.join('＋')}＝合計¥${(prize+bonus).toLocaleString('ja-JP')}`,4.6);
     addCombo(rank===1?'ボートレース優勝！':'ボートレース'+rank+'位',rank===1?2000:600);
     newsFlash('なにわボートレースで'+rank+'位');}
-  else message('レースをやめた（参加費は戻らない）',2.6);
+  else{player.boatWinStreak=0;message('レースをやめた（参加費は戻らない）',2.6);}
   beep(880,.14,'sine',.06);saveProgress();
 }
 function updateBoatRace(dt,now){
@@ -15128,7 +15150,7 @@ function updateBoatRace(dt,now){
     const eOut=ell(nx,nz,14.6,19.6),eIn=ell(nx,nz,8.2,12.2);
     if(eOut>1){const k=1/Math.sqrt(eOut);nx=RACE_POOL.x+(nx-RACE_POOL.x)*k;nz=RACE_POOL.z+(nz-RACE_POOL.z)*k;}
     else if(eIn<1){const k=1/Math.sqrt(Math.max(eIn,.01));nx=RACE_POOL.x+(nx-RACE_POOL.x)*k;nz=RACE_POOL.z+(nz-RACE_POOL.z)*k;}
-    if(eOut>1.04||eIn<.92){r.speed*=.82;
+    if(eOut>1.04||eIn<.92){r.speed*=.82;r.bumps=(r.bumps||0)+1; // v96
       if(now>(r.bumpCd||0)){r.bumpCd=now+1.6;message('コースの縁に当たった！',1.2);noiseBurst(.14,.1,340);shake=Math.min(1,shake+.2);}}
     r.x=nx;r.z=nz;
     const a=Math.atan2((r.z-RACE_POOL.z)/17.8,(r.x-RACE_POOL.x)/12.8);
@@ -15152,7 +15174,11 @@ function updateBoatRace(dt,now){
     rv.b.g.position.set(x,.22+Math.sin(now*2.2+rv.b.seed)*.05,z);
     rv.b.g.rotation.set(0,Math.atan2(-Math.sin(a)*12.8,Math.cos(a)*17.8),Math.sin(now*3+rv.b.seed)*.05);
   }
-  r.rank=1+r.rivals.filter(rv=>rv.prog>r.prog).length;
+  r.rank=1+r.rivals.filter(rv=>rv.prog>r.prog).length;r.worstRank=Math.max(r.worstRank||1,r.rank); // v96
+  {const a0=Math.atan2((r.z-RACE_POOL.z)/17.8,(r.x-RACE_POOL.x)/12.8),pts=[]; // v96
+   for(let k=0;k<=18;k++){const a=a0+k*.22;
+     pts.push({x:RACE_POOL.x+Math.cos(a)*12.8,z:RACE_POOL.z+Math.sin(a)*17.8});}
+   placeRaceGuide(pts,.5,7);animateRaceGuide(now);}
   g.position.set(r.x,.22+Math.sin(now*2.4)*.04+clamp(r.speed/27,0,1)*.08,r.z);
   g.rotation.set(-clamp(r.speed/27,0,1)*.06,r.angle,-r.steer*clamp(r.speed/20,0,1)*.22);
   if(r.speed>6&&Math.random()<dt*14)puff(new THREE.Vector3(r.x-Math.sin(r.angle)*2.2,.25,r.z-Math.cos(r.angle)*2.2),r.nitroOn?0x9fdcff:0xeaf6ff,r.nitroOn?4:2,1.3);
@@ -15180,21 +15206,114 @@ function updateBoatRace(dt,now){
   if(skidGain)skidGain.gain.value=drifting?.012:0;
 }
 // --- city car race over the whole of Osaka ---
-const CITY_COURSE=[[-90,360,'住吉通スタート'],[-90,270,'四つ橋筋×あべの通'],[0,270,'あべの通'],[180,270,'松屋町筋×あべの通'],[360,180,'今里筋×千日前通'],
- [360,-90,'今里筋×本町通'],[270,-270,'谷町筋×梅田通'],[0,-270,'御堂筋×梅田通'],[-270,-270,'新なにわ筋×梅田通'],
- [-360,-90,'湾岸筋×本町通'],[-360,90,'湾岸筋×長堀通'],[-270,270,'新なにわ筋×あべの通'],[-90,360,'住吉通ゴール']];
-let cityRaceMarker=null;
+// v96 「大阪市一周のレース」「きれいな円を描くコース」「やっぱコースの
+// 形はハヤトにまかせるよ」「観光スポットをすべて通過したい」: one loop
+// around Osaka through EVERY sightseeing spot (all 12 LANDMARKS), in
+// angular order around the city centre so the course draws a clean round
+// loop: south (boat-race venue) -> west/bay side -> north -> east ->
+// south. Checkpoints sit at each spot's entrance. The expo island cannot
+// be entered by car, so its checkpoint is at the causeway foot on the
+// shore facing it. Chevrons route along drivable roads to the next CP;
+// both maps draw the whole loop with numbered checkpoints.
+const CITY_COURSE=[[-90,320,'なにわボートレース場スタート'],
+ [-270,285,'うみべ空港'],[-298,238,'うみべ大観覧車'],[-312,212,'うみべ水族館'],
+ [-225,174,'にしドーム'],[-352,140,'ゆめしま・なにわ万博（橋のたもと）'],
+ [-275,45,'なにわムービーパーク'],[-135,-200,'きたまちツインタワー'],
+ [225,-92,'なにわ城公園'],[135,252,'そらまちタワー'],[45,236,'みなみ展望塔'],
+ [-36,59,'どうとん川・繁華街'],[-100,317,'なにわボートレース場ゴール']];
+let cityRaceMarker=null,cityRaceNextMarker=null,cityRaceRing=null,raceGuideGroup=null,raceGuideArrows=[]; // v96
+// v96 「コースがわからない」: the only guidance was a ring+beam on the next
+// checkpoint and a minimap dot, while the navi banner/route/compass/HUD
+// still pointed at the unrelated mission target. Now: glowing chevron
+// arrows laid along the road route to the next checkpoint, a dimmer
+// marker on the checkpoint after that, the remaining course as a yellow
+// line with numbered checkpoints on both maps, and the banner / compass /
+// HUD all switch to the race (next CP name, distance, direction arrow),
+// with a wrong-way warning. Boat race gets chevrons around the pool.
+function raceArrowChar(dx,dz,heading){
+  let rel=Math.atan2(dx,dz)-heading;
+  while(rel>Math.PI)rel-=Math.PI*2;while(rel<-Math.PI)rel+=Math.PI*2;
+  return ['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(-rel/(Math.PI/4))+8)%8];
+}
+function ensureRaceGuide(){
+  if(raceGuideGroup)return;
+  raceGuideGroup=new THREE.Group();raceGuideGroup.visible=false;scene.add(raceGuideGroup);
+  const geo=new THREE.ConeGeometry(1.7,3.6,4);geo.rotateX(Math.PI/2); // tip toward +z
+  const mat=new THREE.MeshBasicMaterial({color:0xffd23f,transparent:true,opacity:.92,depthWrite:false});
+  for(let i=0;i<18;i++){
+    const m=new THREE.Mesh(geo,mat);m.scale.set(1,.32,1);m.visible=false;
+    raceGuideGroup.add(m);raceGuideArrows.push(m);
+  }
+}
+function placeRaceGuide(pts,y=.55,spacing=14){
+  ensureRaceGuide();raceGuideGroup.visible=true;
+  let placed=0,carry=10; // first chevron a little ahead of the vehicle
+  for(let i=1;i<pts.length&&placed<raceGuideArrows.length;i++){
+    const a=pts[i-1],b=pts[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
+    if(len<.01)continue;
+    let d=carry;
+    while(d<len&&placed<raceGuideArrows.length){
+      const m=raceGuideArrows[placed];
+      m.position.set(a.x+dx*d/len,y,a.z+dz*d/len);
+      m.rotation.set(0,Math.atan2(dx,dz),0);m.visible=true;
+      m.userData.baseY=y;m.userData.phase=placed*.55;
+      placed++;d+=spacing;
+    }
+    carry=d-len;
+  }
+  for(let i=placed;i<raceGuideArrows.length;i++)raceGuideArrows[i].visible=false;
+  return placed;
+}
+function animateRaceGuide(now){
+  if(!raceGuideGroup||!raceGuideGroup.visible)return;
+  for(const m of raceGuideArrows)if(m.visible)
+    m.position.y=(m.userData.baseY??.55)+Math.sin(now*4-(m.userData.phase||0))*.16;
+}
+function hideRaceGuide(){
+  if(raceGuideGroup)raceGuideGroup.visible=false;
+  if(cityRaceNextMarker)cityRaceNextMarker.visible=false;
+}
+function raceHudText(){ // v96 HUD objective box follows the race, not the mission
+  if(player.cityRace){
+    const r=player.cityRace,pt=r.pts[r.i];if(!pt)return null;
+    const d=Math.round(Math.hypot(player.pos.x-pt.x,player.pos.z-pt.z));
+    const heading=player.car?player.car.angle:player.faceAngle;
+    const arrow=raceArrowChar(pt.x-player.pos.x,pt.z-player.pos.z,heading);
+    const nx=r.pts[r.i+1];
+    return {title:'大阪市一周・観光スポット全通過レース',
+      dist:r.wrong?'⚠ 逆走してるかも！黄色い矢印の向きへ戻って':
+        `${arrow} 次のCP${r.i+1}/${r.pts.length}「${pt.name}」まで${d}m${nx?'／その次「'+nx.name+'」':'／次がゴール'}（黄色い矢印と地図の黄色いラインを追って）`,
+      ammo:`${arrow} CP${r.i+1}「${pt.name}」まで${d}m`};
+  }
+  if(player.race){
+    const r=player.race;
+    return {title:'ボートレース（コース案内中）',
+      dist:r.count>0?'スタートしたら黄色い矢印の向きへ（時計回りで3周）':
+        `黄色い矢印の向きへ時計回り・ラップ${Math.min(3,r.lap+1)}/3`,
+      ammo:r.count>0?'スタートまで'+Math.ceil(r.count):'黄色い矢印の向きへ（時計回り）'};
+  }
+  if(typeof fun!=='undefined'&&fun.race){
+    const pt=fun.race.pts[fun.race.i];if(!pt)return null;
+    const d=Math.round(Math.hypot(player.pos.x-pt.x,player.pos.z-pt.z));
+    const heading=player.car?player.car.angle:player.faceAngle;
+    const arrow=raceArrowChar(pt.x-player.pos.x,pt.z-player.pos.z,heading);
+    return {title:'チェックポイントレース（コース案内中）',
+      dist:`${arrow} 次は「${pt.name}」まで${d}m（${fun.race.i+1}/${fun.race.pts.length}）`,
+      ammo:`${arrow} 「${pt.name}」まで${d}m`};
+  }
+  return null;
+}
 function startCityRace(){
   if(player.money<2000){message('参加費¥2,000が足りない。お金を稼いでから来て',3);beep(220,.12,'square',.05);return;}
   if(!ownCar){message('自分の車が見つからない',2.6);return;}
   player.money-=2000;
   repairCar(ownCar);ownCar.ai=false;ownCar.occupied=false;ownCar.elevated=false;ownCar.dead=false;
-  ownCar.group.position.set(-90,0,360);ownCar.angle=Math.PI;ownCar.moveAngle=Math.PI;ownCar.speed=0;ownCar.slip=0;
-  ownCar.group.rotation.set(0,Math.PI,0);ownCar.group.visible=true;
-  player.pos.set(-90,0,360);
+  ownCar.group.position.set(-90,0,320);ownCar.angle=-Math.PI/2;ownCar.moveAngle=-Math.PI/2;ownCar.speed=0;ownCar.slip=0; // v96 start by the venue, heading west
+  ownCar.group.rotation.set(0,-Math.PI/2,0);ownCar.group.visible=true;
+  player.pos.set(-90,0,320);
   const pts=CITY_COURSE.slice(1).map(([x,z,name])=>({x,z,name}));
-  let total=0,px=-90,pz=360;const cum=pts.map(pt=>{total+=Math.hypot(pt.x-px,pt.z-pz);px=pt.x;pz=pt.z;return total;});
-  player.cityRace={count:3.2,t:0,i:0,pts,cum,total,rank:1,nearCd:0,
+  let total=0,px=-90,pz=320;const cum=pts.map(pt=>{total+=Math.hypot(pt.x-px,pt.z-pz);px=pt.x;pz=pt.z;return total;});
+  player.cityRace={count:3.2,t:0,i:0,pts,cum,total,rank:1,worstRank:1,nearCount:0,nearCd:0, // v96
     rivals:[0,1,2,3,4].map(i=>({dist:-i*14,speed:21.5+i*1.05+Math.random()*1.2,finished:0}))};
   player.boost=70;
   finishEnterCar(ownCar);
@@ -15208,25 +15327,65 @@ function startCityRace(){
   }
   cityRaceMarker.visible=true;
   cityRaceMarker.position.set(pts[0].x,0,pts[0].z);
-  message('大阪市全体カーレース！参加費¥2,000、優勝賞金¥30,000。チェックポイントを順に通過して市内を一周。ドリフトとニアミスでニトロ回復',4.6);
-  newsFlash('大阪市全体カーレースがスタート');beep(660,.12,'sine',.06);saveProgress();
+  if(!cityRaceNextMarker){ // v96 dimmer cyan marker on the checkpoint after next
+    cityRaceNextMarker=new THREE.Group();
+    const ring2=new THREE.Mesh(new THREE.TorusGeometry(6,.35,8,32),nightGlowMat(0x35d3f4,.3,1.8));
+    ring2.rotation.x=Math.PI/2;ring2.position.y=1.2;cityRaceNextMarker.add(ring2);
+    const beam2=new THREE.Mesh(new THREE.CylinderGeometry(.8,.8,70,10,1,true),
+      new THREE.MeshBasicMaterial({color:0x35d3f4,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide}));
+    beam2.position.y=35;cityRaceNextMarker.add(beam2);scene.add(cityRaceNextMarker);
+  }
+  cityRaceNextMarker.visible=!!pts[1];
+  if(pts[1])cityRaceNextMarker.position.set(pts[1].x,0,pts[1].z);
+  player.cityRace.guideCd=0;player.cityRace.wrongT=0;player.cityRace.wrong=false;
+  placeRaceGuide(buildNaviRoute(player.pos,pts[0])); // v96 chevrons from the start
+  message('大阪市一周・観光スポット全通過レース！空港→観覧車→水族館→ドーム→万博→ムービーパーク→ツインタワー→城→そらまち→展望塔→どうとん川→ゴール。路面の黄色い矢印と地図の黄色いラインを追って。黄色い輪が次のスポット、水色の輪がその次。1位賞金¥50,000（2位¥25,000・3位¥15,000）。連勝・ノーダメージ・ニアミス・逆転優勝でボーナス',5.6); // v96
+  newsFlash('大阪市一周レースがスタート');beep(660,.12,'sine',.06);saveProgress();
 }
 function endCityRace(rank,finished){
   const r=player.cityRace;if(!r)return;
-  player.cityRace=null;if(cityRaceMarker)cityRaceMarker.visible=false;
-  if(finished){const prize=[30000,18000,10000,6000,3500,2000][rank-1]||2000;player.money+=prize;
-    message(`ゴール！${rank}位／6台　タイム${r.t.toFixed(1)}秒　賞金¥${prize.toLocaleString('ja-JP')}`,4.6);
-    addCombo(rank===1?'大阪市全体レース優勝！':'大阪市全体レース'+rank+'位',rank===1?4000:1000);
-    newsFlash('大阪市全体カーレースで'+rank+'位');}
-  else message('レースをやめた（参加費は戻らない）',2.6);
+  player.cityRace=null;if(cityRaceMarker)cityRaceMarker.visible=false;hideRaceGuide(); // v96
+  if(finished){const prize=CITY_PRIZES[rank-1]||3000; // v96 prize + bonuses
+    let bonus=0;const parts=[`賞金¥${prize.toLocaleString('ja-JP')}`];
+    if(rank===1){player.cityWinStreak=(player.cityWinStreak||0)+1;
+      const sb=Math.min(20000,(player.cityWinStreak-1)*5000);
+      if(sb){bonus+=sb;parts.push(`${player.cityWinStreak}連勝ボーナス¥${sb.toLocaleString('ja-JP')}`);}
+      if(r.worstRank>=5){bonus+=5000;parts.push('逆転優勝¥5,000');}
+      raceCelebrate();
+    }else player.cityWinStreak=0;
+    if(ownCar&&ownCar.health>=ownCar.maxHealth*.98){bonus+=10000;parts.push('ノーダメージ¥10,000');}
+    const nb=Math.min(5000,(r.nearCount||0)*500);
+    if(nb){bonus+=nb;parts.push(`ニアミス${r.nearCount}回¥${nb.toLocaleString('ja-JP')}`);}
+    player.money+=prize+bonus;
+    message(`ゴール！${rank}位／6台　タイム${r.t.toFixed(1)}秒　${parts.join('＋')}＝合計¥${(prize+bonus).toLocaleString('ja-JP')}　南の売場に戻った（再エントリーは「調べる」）`,5.6);
+    addCombo(rank===1?'大阪市一周レース優勝！':'大阪市一周レース'+rank+'位',rank===1?4000:1000);
+    newsFlash('大阪市一周レースで'+rank+'位');}
+  else{player.cityWinStreak=0;message('レースをやめた（参加費は戻らない）。南の売場に戻った',3);}
+  // v96 「レース終わったら南の売り場にもどる」: finish or forfeit, the
+  // player is put back on foot in front of the south ticket booth with
+  // their car parked beside it, ready to enter again.
+  if(player.mode==='drive'){
+    player.mode='walk';document.body.classList.remove('driving','busdrive');
+    cockpit.visible=false;player.car=null;
+    gas=brake=handbrake=boostHeld=false;wheelAngle=0;wheelSteer=0;
+    $('btnEnter').textContent='乗る';
+  }
+  if(ownCar){ownCar.speed=0;ownCar.ai=false;ownCar.occupied=false;ownCar.elevated=false;
+    ownCar.group.position.set(-97,0,326);ownCar.angle=0;ownCar.moveAngle=0;ownCar.slip=0;
+    ownCar.group.rotation.set(0,0,0);ownCar.group.visible=true;
+    if(ownCar.bodyGroup)ownCar.bodyGroup.visible=true;
+    for(const fg of ownCar.frontWheelGroups||[])fg.visible=true;}
+  player.pos.set(-100.5,0,317);player.vel.set(0,0,0);
+  player.faceAngle=-Math.PI/2;player.yaw=Math.PI/2;player.pitch=-.04;
+  player.elevated=false;player.swimBlend=0;player.climbingOut=false;
   beep(880,.14,'sine',.06);saveProgress();
 }
 function updateCityRace(dt,now){
   const r=player.cityRace;if(!r||player.mode!=='drive'||!player.car)return;
   if(r.count>0){const before=Math.ceil(r.count);r.count-=dt;player.car.speed=0;
     if(Math.ceil(r.count)!==before&&r.count>0){message(String(Math.ceil(r.count)),.9);beep(440,.1,'sine',.06);}
-    if(r.count<=0){message('スタート！次は'+r.pts[0].name,2.2);beep(990,.25,'sine',.08);}
-    return;}
+    if(r.count<=0){message('スタート！黄色い矢印を追って、次は「'+r.pts[0].name+'」',2.4);beep(990,.25,'sine',.08);}
+    animateRaceGuide(now);return;}
   r.t+=dt;
   const pt=r.pts[r.i];if(!pt)return;
   const d=Math.hypot(player.pos.x-pt.x,player.pos.z-pt.z);
@@ -15240,7 +15399,7 @@ function updateCityRace(dt,now){
       if(rv.dist>=r.total)rv.finished=r.t;
     }
   }
-  r.rank=1+r.rivals.filter(rv=>rv.dist>r.dist).length;
+  r.rank=1+r.rivals.filter(rv=>rv.dist>r.dist).length;r.worstRank=Math.max(r.worstRank||1,r.rank); // v96
   // near-miss bonus (asphalt-style): skim traffic at speed to refill nitro
   r.nearCd-=dt;
   if(Math.abs(player.car.speed)>19&&r.nearCd<=0){
@@ -15248,16 +15407,31 @@ function updateCityRace(dt,now){
       if(car===player.car||car.dead)continue;
       const dd=car.group.position.distanceTo(player.pos);
       if(dd>2.6&&dd<4.6&&Math.abs(car.group.position.y-player.pos.y)<2){
-        r.nearCd=1.4;player.boost=Math.min(100,player.boost+16);
+        r.nearCd=1.4;r.nearCount=(r.nearCount||0)+1;player.boost=Math.min(100,player.boost+16); // v96
         addCombo('ニアミス！ニトロ回復',300);noiseBurst(.12,.08,1500);break;
       }
     }
   }
   if(cityRaceMarker){cityRaceMarker.position.set(pt.x,0,pt.z);cityRaceMarker.rotation.y=now*1.6;}
+  {const nx=r.pts[r.i+1]; // v96 checkpoint after next, so corners are readable
+   if(cityRaceNextMarker){cityRaceNextMarker.visible=!!nx;
+     if(nx){cityRaceNextMarker.position.set(nx.x,0,nx.z);cityRaceNextMarker.rotation.y=-now*1.2;}}}
+  r.guideCd=(r.guideCd||0)-dt; // v96 chevrons along the road route to the next CP
+  if(r.guideCd<=0){r.guideCd=.6;placeRaceGuide(buildNaviRoute(player.pos,pt));}
+  animateRaceGuide(now);
+  {const fx=Math.sin(player.car.angle),fz=Math.cos(player.car.angle); // v96 wrong-way
+   const dot=d>1?(fx*(pt.x-player.pos.x)+fz*(pt.z-player.pos.z))/d:1;
+   if(Math.abs(player.car.speed)>8&&dot<-.45&&d>30)r.wrongT=(r.wrongT||0)+dt;
+   else r.wrongT=Math.max(0,(r.wrongT||0)-dt*2);
+   const wasWrong=r.wrong;r.wrong=r.wrongT>1.2;
+   if(r.wrong&&!wasWrong){message('逆走してるかも！路面の黄色い矢印の向きへ戻って',2.6);beep(220,.16,'square',.06);}}
   if(d<17){
-    r.i++;player.boost=Math.min(100,player.boost+30);
+    r.i++;player.boost=Math.min(100,player.boost+30);r.guideCd=0;r.wrongT=0;r.wrong=false;
     if(r.i>=r.pts.length){const rank=1+r.rivals.filter(rv=>rv.finished).length;endCityRace(rank,true);return;}
-    message(`チェックポイント通過（${r.rank}位）次は${r.pts[r.i].name}`,2.8);beep(880,.12,'sine',.06);
+    const np=r.pts[r.i],nd=Math.round(Math.hypot(player.pos.x-np.x,player.pos.z-np.z));
+    const arrow=raceArrowChar(np.x-player.pos.x,np.z-player.pos.z,player.car.angle);
+    const after=r.pts[r.i+1];
+    message(`CP${r.i}/${r.pts.length}通過（${r.rank}位）${arrow} 次は「${np.name}」まで${nd}m${after?'、その次「'+after.name+'」':'、次がゴール'}`,3);beep(880,.12,'sine',.06);
   }
 }
 // v92 race boats circle the pool, fountain jets pulse, expo flags sway.
@@ -15815,7 +15989,7 @@ function placeName(){
   if(player.insideHome)return `此花区・川沿い住宅街・${home.name} ${home.unit}`;
   if(player.insideShop>=0){const sh=shops[player.insideShop];return `${districtAt(sh.returnPos.x,sh.returnPos.z).name}・${sh.name}${sh.landmark&&player.pos.y>4?'・上階/展望':''}`;}
   if(player.race)return '住之江区・なにわボートレース場・レース中';
-  if(player.cityRace)return `${ward}・大阪市全体カーレース中`;
+  if(player.cityRace)return `${ward}・大阪市一周レース中`;
   if(player.mode==='boat'&&player.boat)return `${ward}・${player.boat.name}で航行中`;
   if(player.deck)return player.deck.name;
   if(expoAirfieldAt(player.pos.x,player.pos.z)&&player.pos.y<6)return '此花区・ゆめしま・なにわ万博・滑走路／ヘリポート'; // v93
@@ -15982,7 +16156,11 @@ function setNaviBanner(arrow,text){
 }
 function updateNavi(dt){
   navi.timer-=dt;navi.rerouteCd-=dt;
-  if(!started||player.dead||currentMission().kind==='escape'){setNaviBanner('','');return;}
+  if(!started||player.dead){setNaviBanner('','');return;}
+  {const rh=raceHudText(); // v96 race guidance replaces mission navi
+   if(rh){setNaviBanner(player.cityRace&&player.cityRace.wrong?'⚠':
+     rh.ammo&&rh.ammo[0]&&'↑↗→↘↓↙←↖'.includes(rh.ammo[0])?rh.ammo[0]:'↻',rh.dist.replace(/^[↑↗→↘↓↙←↖] /,''));return;}}
+  if(currentMission().kind==='escape'){setNaviBanner('','');return;}
   const key=naviTargetKey(),origin=naviOrigin(),target=missionTarget();
   const inVehicle=player.mode==='drive'||player.mode==='bike'||player.mode==='boat';
   if(key!==navi.targetKey||!navi.route.length){
@@ -16078,8 +16256,23 @@ function drawMinimap(){
   x.beginPath();x.arc(px(EXPO.ringX),pz(EXPO.ringZ),EXPO.ringR*scale,0,7);x.stroke();
   x.fillStyle='rgba(62,145,205,.95)';
   x.beginPath();x.ellipse(px(RACE_POOL.x),pz(RACE_POOL.z),RACE_POOL.rx*scale,RACE_POOL.rz*scale,0,0,7);x.fill();
-  if(player.cityRace){const cp=player.cityRace.pts[player.cityRace.i];if(cp){x.fillStyle='#ffd23f';x.strokeStyle='#111';x.lineWidth=2;
-    x.beginPath();x.arc(clamp(px(cp.x),8,S-8),clamp(pz(cp.z),8,S-8),7,0,7);x.fill();x.stroke();}} // v94 next checkpoint
+  if(player.cityRace){ // v96 remaining course: yellow line + numbered CPs
+    const r=player.cityRace,rem=r.pts.slice(r.i);
+    if(rem.length){x.lineCap='round';x.lineJoin='round';
+      const loop=()=>{x.beginPath();CITY_COURSE.forEach(([cx,cz],k)=>k?x.lineTo(px(cx),pz(cz)):x.moveTo(px(cx),pz(cz)));x.closePath();};
+      x.strokeStyle='rgba(255,210,63,.45)';x.lineWidth=3;loop();x.stroke(); // v96 whole loop
+      const trace=()=>{x.beginPath();x.moveTo(px(player.pos.x),pz(player.pos.z));
+        for(const cp of rem)x.lineTo(px(cp.x),pz(cp.z));};
+      x.strokeStyle='rgba(255,255,255,.95)';x.lineWidth=6.4;trace();x.stroke();
+      x.strokeStyle='#ffd23f';x.lineWidth=3.8;trace();x.stroke();
+      rem.forEach((cp,k)=>{const X=clamp(px(cp.x),9,S-9),Y=clamp(pz(cp.z),9,S-9);
+        x.fillStyle=k===0?'#ffd23f':'#35d3f4';x.strokeStyle='#111';x.lineWidth=2;
+        x.beginPath();x.arc(X,Y,k===0?8.5:6,0,7);x.fill();x.stroke();
+        x.fillStyle='#111';x.font='900 9px sans-serif';x.textAlign='center';
+        x.fillText(String(r.i+k+1),X,Y+3.2);});}}
+  if(player.race){ // v96 boat course ellipse + direction
+    x.strokeStyle='#ffd23f';x.lineWidth=3;x.beginPath();
+    x.ellipse(px(RACE_POOL.x),pz(RACE_POOL.z),12.8*scale,17.8*scale,0,0,7);x.stroke();}
   x.fillStyle='rgba(255,255,255,.82)';x.font='700 9px sans-serif';x.textAlign='left';
   if(px(GEO.bayX)>18)x.fillText('大阪湾',5,S-8);
   if(pz(GEO.yodo.center)>8&&pz(GEO.yodo.center)<S-4)x.fillText('淀川',S-34,pz(GEO.yodo.center)+3);
@@ -16162,7 +16355,7 @@ function drawMinimap(){
   }
   if(heli.g.visible)policeBlip(heli.g.position.x,heli.g.position.z,6.5);
   const mt=missionTarget();
-  if(currentMission().kind!=='escape'){
+  if(currentMission().kind!=='escape'&&!player.cityRace&&!player.race&&!(typeof fun!=='undefined'&&fun.race)){ // v96
     drawNaviRoute(x,px,pz,4.2);
     blip(mt.x,mt.z,'#ffd23f',6);
   }
@@ -16253,7 +16446,16 @@ function drawFullMap(){
   for(const st of railStations)dot(st.entrance.x,st.entrance.z,'#ffffff',6,fullMapView.zoom>1.7?st.name+'駅':null);
   dot(home.entrance.x,home.entrance.z,'#ffd23f',11,'家');
   const mt=missionTarget();
-  if(currentMission().kind!=='escape'){
+  if(player.cityRace){ // v96 whole remaining course, numbered
+    const r=player.cityRace,rem=r.pts.slice(r.i);
+    if(rem.length){
+      line(CITY_COURSE.map(([cx,cz])=>[cx,cz]),'rgba(255,210,63,.45)',7,true); // v96 whole loop
+      line([[player.pos.x,player.pos.z],...rem.map(cp=>[cp.x,cp.z])],'rgba(255,255,255,.95)',13);
+      line([[player.pos.x,player.pos.z],...rem.map(cp=>[cp.x,cp.z])],'#ffd23f',8);
+      rem.forEach((cp,k)=>dot(cp.x,cp.z,k===0?'#ffd23f':'#35d3f4',k===0?15:11,
+        k===0?'次CP'+(r.i+1)+' '+cp.name:(k===rem.length-1?'ゴール':String(r.i+k+1))));
+    }
+  }else if(currentMission().kind!=='escape'&&!player.race){
     drawNaviRoute(x,px,pz,9);
     dot(mt.x,mt.z,'#ffd23f',13,'目的地');
   }
@@ -16312,9 +16514,10 @@ function updateHUD(dt){
   const hh=Math.floor(worldState.hour),mm=Math.floor((worldState.hour-hh)*60);
   const duskLabel=(worldState.hour>=16.6&&worldState.hour<19.2)?'夕方・':'';$('clock').textContent=`${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} ${duskLabel}${worldState.weather==='rain'?'雨':worldState.wetness>.45?'雨上がり':worldState.weather==='cloud'?'曇り':'晴れ'}`;
   const mission=currentMission();
-  $('objectiveText').textContent=mission.title;
+  const rh=raceHudText(); // v96
+  $('objectiveText').textContent=rh?rh.title:mission.title;
   const timeLeft=missionTimeLeft();
-  $('objectiveDist').textContent=player.insideHome?'家の中（拠点）':player.insideShop>=0?(shops[player.insideShop].landmark?shops[player.insideShop].name+'の中':shops[player.insideShop].mall?'モールの中':'店の中'):mission.kind==='escape'?(player.wanted?'警察の視界を切ろう':'手配度が付いたら逃げ切ろう'):`目的地まで ${Math.round(navi.route.length&&mission.kind!=='escape'?navi.remaining:player.pos.distanceTo(missionTarget()))}m${mission.needCar&&player.mode!=='drive'?'（車で）':mission.needBike&&player.mode!=='bike'?'（自転車で）':mission.kind==='train'?'（駅入口へ）':''} ${(()=>{const t=missionTarget(),a=Math.atan2(-(t.x-player.pos.x),-(t.z-player.pos.z))-player.yaw;const n=((a+Math.PI*3)%(Math.PI*2))-Math.PI;return ['↑','↗','→','↘','↓','↙','←','↖'][Math.round(n/(Math.PI/4)+8)%8];})()}${timeLeft!==null?` ／ 残り${Math.ceil(timeLeft)}秒`:''}${mission.need?` ／ 進捗 ${missionProgress}/${mission.need}`:''}${mission.kind==='collect'?` ／ ${missionCheckpoint}/${mission.targets.length}`:''}${mission.reward?` ／ 報酬¥${mission.reward.toLocaleString('ja-JP')}`:''}`;
+  $('objectiveDist').textContent=rh?rh.dist:player.insideHome?'家の中（拠点）':player.insideShop>=0?(shops[player.insideShop].landmark?shops[player.insideShop].name+'の中':shops[player.insideShop].mall?'モールの中':'店の中'):mission.kind==='escape'?(player.wanted?'警察の視界を切ろう':'手配度が付いたら逃げ切ろう'):`目的地まで ${Math.round(navi.route.length&&mission.kind!=='escape'?navi.remaining:player.pos.distanceTo(missionTarget()))}m${mission.needCar&&player.mode!=='drive'?'（車で）':mission.needBike&&player.mode!=='bike'?'（自転車で）':mission.kind==='train'?'（駅入口へ）':''} ${(()=>{const t=missionTarget(),a=Math.atan2(-(t.x-player.pos.x),-(t.z-player.pos.z))-player.yaw;const n=((a+Math.PI*3)%(Math.PI*2))-Math.PI;return ['↑','↗','→','↘','↓','↙','←','↖'][Math.round(n/(Math.PI/4)+8)%8];})()}${timeLeft!==null?` ／ 残り${Math.ceil(timeLeft)}秒`:''}${mission.need?` ／ 進捗 ${missionProgress}/${mission.need}`:''}${mission.kind==='collect'?` ／ ${missionCheckpoint}/${mission.targets.length}`:''}${mission.reward?` ／ 報酬¥${mission.reward.toLocaleString('ja-JP')}`:''}`;
   const interactText=interactLabel();$('btnInteract').textContent=interactText;
   if(player.mode==='walk'&&player.station){const bt=stoppedTrainAt(player.station);
     $('btnEnter').textContent=player.queuedBoard&&!bt?'乗車予約中':'電車に乗る';
@@ -16325,8 +16528,8 @@ function updateHUD(dt){
   else if(player.mode==='walk'){$('btnEnter').textContent='乗る';$('btnEnter').classList.remove('actionable');}$('btnInteract').classList.toggle('actionable',interactText!=='調べる'&&(player.mode==='walk'||player.mode==='train'||player.mode==='bus'));
   $('money').textContent='¥'+player.money.toLocaleString('ja-JP');
   $('place').textContent=placeName();
-  $('weapon').textContent=player.race?'ボートレース':player.cityRace?'大阪市全体レース':player.mode==='boat'?'ボート':player.mode==='bike'?'自転車':player.mode==='drive'?'運転中':player.mode==='fly'&&player.aircraft?player.aircraft.name:currentWeapon().name;
-  $('ammo').textContent=player.race?(player.race.count>0?'スタートまで'+Math.ceil(player.race.count):'ドリフトでニトロ、ブーストで加速'):player.cityRace?'次のチェックポイントへ':player.mode==='boat'?'航行中':player.mode==='bike'?'漕いで移動':player.mode==='drive'?'運転中':player.mode==='fly'&&player.aircraft?`高度 ${Math.max(0,Math.round(player.aircraft.group.position.y))}m`:player.reloading>0?'装填中…':`${weaponAmmoText()}${player.mode==='train'&&player.train?` ／ 次は ${player.train.nextStation.name}`:player.mode==='bus'&&player.bus?` ／ 次は ${nextBusStop(player.bus.route,player.bus.routeS).name}`:''}`;
+  $('weapon').textContent=player.race?'ボートレース':player.cityRace?'大阪市一周レース':player.mode==='boat'?'ボート':player.mode==='bike'?'自転車':player.mode==='drive'?'運転中':player.mode==='fly'&&player.aircraft?player.aircraft.name:currentWeapon().name;
+  $('ammo').textContent=player.race?(rh?rh.ammo:'黄色い矢印の向きへ'):player.cityRace?(rh?rh.ammo:'次のチェックポイントへ'):player.mode==='boat'?'航行中':player.mode==='bike'?'漕いで移動':player.mode==='drive'?'運転中':player.mode==='fly'&&player.aircraft?`高度 ${Math.max(0,Math.round(player.aircraft.group.position.y))}m`:player.reloading>0?'装填中…':`${weaponAmmoText()}${player.mode==='train'&&player.train?` ／ 次は ${player.train.nextStation.name}`:player.mode==='bus'&&player.bus?` ／ 次は ${nextBusStop(player.bus.route,player.bus.routeS).name}`:''}`;
   document.body.classList.toggle('train-drive',player.mode==='train'&&!!(player.train&&player.train.playerDrive));
   document.body.classList.toggle('train-cab',player.mode==='train'&&!!(player.train&&player.train.playerDrive&&player.trainCab));
   {const mn=$('masconNotch');if(mn&&player.train)mn.textContent=(player.train.notch||0)>0?'力行'+player.train.notch:(player.train.notch||0)<0?'ブレーキ'+(-player.train.notch):'惰行';
@@ -16358,7 +16561,9 @@ const compassStripEl=$('compassStrip'),compassMarkerEl=$('compassMarker');
 function updateCompass(){
   let heading=-player.yaw;while(heading>Math.PI)heading-=Math.PI*2;while(heading<-Math.PI)heading+=Math.PI*2; // 0 = north (-z), clockwise
   compassStripEl.style.transform=`translateX(${-heading*180/Math.PI*2}px)`;
-  const t=missionTarget(),bearing=Math.atan2(t.x-player.pos.x,-(t.z-player.pos.z));
+  const t=(player.cityRace&&player.cityRace.pts[player.cityRace.i])||
+    (typeof fun!=='undefined'&&fun.race&&fun.race.pts[fun.race.i])||missionTarget(); // v96
+  const bearing=Math.atan2(t.x-player.pos.x,-(t.z-player.pos.z));
   let rel=bearing-heading;while(rel>Math.PI)rel-=Math.PI*2;while(rel<-Math.PI)rel+=Math.PI*2;
   const marker=compassMarkerEl,px=clamp(rel*180/Math.PI*2,-(innerWidth<700?96:136),innerWidth<700?96:136);
   marker.style.transform=`translateX(calc(-50% + ${px}px))`;
