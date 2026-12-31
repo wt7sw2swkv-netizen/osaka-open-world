@@ -228,8 +228,9 @@ const buildingMats=[
 const BASE_BUILDING_MATS=buildingMats.length;
 const roofMat=stdMat(0x555b60,.95);
 const roofMats=[0x555b60,0x4d4a43,0x6b4a3a,0x37474f,0x7a6a58,0x315a6b].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.95}));
-const cityStats={buildings:0,rejectedBuildings:0,frontage:0,convenienceFrontage:0,enterableConvenience:0,enterable:0,farBeltBuildings:0};
+const cityStats={buildings:0,rejectedBuildings:0,frontage:0,convenienceFrontage:0,enterableConvenience:0,enterable:0,farBeltBuildings:0,houses:0,alleyBlocks:0,alleys:0};
 const parkTreeSpots=[],parkingLineTransforms=[],containerTransforms=[];
+const houseTransforms=[],alleyPavements=[],alleyLamps=[],alleyPlanters=[]; // v91 residential alleys (instanced)
 const buildingFaceCache=new Map();
 function buildingFaceMat(index,width,height){
   const rx=clamp(Math.round(width/25),1,3),ry=clamp(Math.round(height/37),1,3); // v75 few variants: each clone is a GPU texture
@@ -297,7 +298,28 @@ const BOAT_PIERS=[
  {name:'どうとん川桟橋',minX:-2,maxX:2,minZ:42,maxZ:56},
  {name:'東部運河桟橋',minX:272,maxX:292,minZ:88,maxZ:92},
 ];
-const isPierAt=(x,z)=>BOAT_PIERS.some(r=>x>=r.minX&&x<=r.maxX&&z>=r.minZ&&z<=r.maxZ);
+const isPierAt=(x,z,pad=0)=>BOAT_PIERS.some(r=>x>=r.minX-pad&&x<=r.maxX+pad&&z>=r.minZ-pad&&z<=r.maxZ+pad);
+// v91 住宅街の路地: one-car-wide (4.2m) alleys through residential blocks,
+// aligned block-centre to block-centre so they connect road to road.
+// Patrol cars cannot enter (see updatePolice); officers on foot are slow
+// in them and sight lines break at every house corner, so alleys are the
+// way to shake the police (「路地は警察から巻きやすくなるが車一台分ぐらいの狭さ」).
+const ALLEY_W=4.2,ALLEYS=[];
+function alleyAt(x,z,pad=0){
+  for(const a of ALLEYS){
+    if(a.vertical){if(Math.abs(x-a.x)<=ALLEY_W/2+pad&&Math.abs(z-a.z)<=34.5+pad)return a;}
+    else if(Math.abs(z-a.z)<=ALLEY_W/2+pad&&Math.abs(x-a.x)<=34.5+pad)return a;
+  }
+  return null;
+}
+function alleyRectBlocked(minX,maxX,minZ,maxZ){ // would a rect sit in an alley?
+  for(const a of ALLEYS){
+    const ax1=a.vertical?a.x-ALLEY_W/2:a.x-40,ax2=a.vertical?a.x+ALLEY_W/2:a.x+40;
+    const az1=a.vertical?a.z-40:a.z-ALLEY_W/2,az2=a.vertical?a.z+40:a.z+ALLEY_W/2;
+    if(maxX>ax1&&minX<ax2&&maxZ>az1&&minZ<az2)return true;
+  }
+  return false;
+}
 const LANDMARKS=[
  {id:'twin',name:'きたまちツインタワー',x:-135,z:-225,r:52},
  {id:'castle',name:'なにわ城公園',x:225,z:-135,r:62},
@@ -596,6 +618,7 @@ function propClear(x,z,r=0){
     for(let i=0;i<route.pts.length-1;i++)
       if(distToSegment(x,z,route.pts[i][0],route.pts[i][1],route.pts[i+1][0],route.pts[i+1][1]).dist<10.5+r)return false;
   if(isWaterAt(x,z))return false;
+  if(alleyAt(x,z,r))return false; // v91 keep alleys clear to drive/walk through
   const exp=expresswayInfo(x,z);
   if(exp.ramp.dist<8.5+r&&exp.ramp.height<4.5)return false; // low ramp = road surface
   for(const [a,b] of arcadeSegs) // v68: no trees/poles/signs through the arcade roof
@@ -1039,16 +1062,60 @@ function addBuilding(x,z,w,d,h,style=null,lite=false){
   }
   return b;
 }
+// v91 住宅街と路地 (「住宅街とか路地とか作って欲しい」): residential / green
+// blocks become dense low houses (2-3 floors, some small mansions) around a
+// cross of one-car-wide alleys (4.2m) that run road to road through the
+// block centre, so neighbouring blocks line up into an alley network.
+// Houses are instanced (3 draw calls for the whole city) instead of the old
+// 4 quadrant slabs with their many meshes, so density rises while mesh
+// count falls. Every house still passes footprintClear (never in a road /
+// rail / expressway / water) and gets a collider; the alley strip itself
+// stays empty (frontage / infill / props are guarded against it below).
+const HOUSE_COLORS=[0xe8e0cc,0xdccbb4,0xcfd8dc,0xe6d3c3,0xf0e9da,0xd8c8b0,0xc9d4d8,0xe2d4c4,0xd6c2a8,0xe9e2d2];
+const HOUSE_ROOFS=[0x4d4a43,0x5d4a3a,0x37474f,0x6b4a3a,0x315a6b,0x7a6a58];
+function buildResidentialBlock(cx,cz,district){
+  ALLEYS.push({x:cx,z:cz,vertical:true},{x:cx,z:cz,vertical:false});
+  cityStats.alleyBlocks++;cityStats.alleys+=2;
+  alleyPavements.push({x:cx,z:cz,vertical:true},{x:cx,z:cz,vertical:false});
+  for(const sx of[-1,1])for(const sz of[-1,1])
+    for(let i=0;i<2;i++)for(let j=0;j<2;j++){
+      if(srand()<.04)continue; // rare empty lot / garden gap
+      const hx=cx+sx*(9.7+i*15.4)+srand(-.5,.5),hz=cz+sz*(9.7+j*15.4)+srand(-.5,.5);
+      const w=srand(11.4,13.0),d=srand(11.4,13.0);
+      const mansion=srand()<.16;
+      const h=mansion?srand(12,17):srand(6.4,10.6);
+      if(!footprintClear(hx,hz,w,d)){cityStats.rejectedBuildings++;continue;}
+      houseTransforms.push({x:hx,z:hz,w,d,h,mansion,
+        color:schoice(HOUSE_COLORS),roof:schoice(HOUSE_ROOFS),phase:srand(1)});
+      colliders.push({minX:hx-w/2,maxX:hx+w/2,minZ:hz-d/2,maxZ:hz+d/2});
+      cityStats.houses++;cityStats.buildings++;
+      // planter / hedge against the alley wall (outside the 4.2m strip)
+      if(i===0&&srand()<.55)alleyPlanters.push([cx+sx*2.85,hz+srand(-3,3)]);
+      if(j===0&&srand()<.55)alleyPlanters.push([hx+srand(-3,3),cz+sz*2.85]);
+    }
+  // alley lamps alternating sides (instanced later), clear of the crossing
+  for(const t of[-27,-16,-6,6,16,27]){
+    const side=(Math.round(t)%2===0)?1:-1;
+    alleyLamps.push([cx+side*2.8,cz+t]);
+    alleyLamps.push([cx+t,cz-side*2.8]);
+  }
+}
 {
   const centers=[];for(let i=0;i<ROADS.length-1;i++)centers.push((ROADS[i]+ROADS[i+1])/2);
   for(const cx of centers)for(const cz of centers){
     if(isWaterAt(cx,cz)||cx<GEO.bayX+24)continue;
-    if(nearRailCorridor(cx,cz,31))continue;
-    if(RADIAL_ROADS.some(r=>nearestOnPolyline(r,cx,cz).dist<37))continue;
-    if(expresswayInfo(cx,cz).deckDist<31)continue;
+    const district=districtAt(cx,cz),prof=district.profile;
+    // v91 住宅街: houses pass footprintClear one by one, so a residential
+    // block centre may sit closer to rail/radial/expressway than a slab
+    // block could -- otherwise almost every housing block was skipped and
+    // only 5 alley blocks existed in the whole city.
+    const housing=['residential','green','danchi'].includes(district.profileName)
+      ||['ikuno','higashinari','taisho'].includes(district.id);
+    if(nearRailCorridor(cx,cz,housing?19:31))continue;
+    if(RADIAL_ROADS.some(r=>nearestOnPolyline(r,cx,cz).dist<(housing?23:37)))continue;
+    if(expresswayInfo(cx,cz).deckDist<(housing?19:31))continue;
     if(nearLandmark(cx,cz,6))continue; // reserved landmark plots
     if(Math.abs(cz-GEO.doton.center)<52&&Math.abs(cx)<235)continue; // canal + banks + arcade frontage
-    const district=districtAt(cx,cz),prof=district.profile;
     const plaza=srand()<district.plaza*(prof===DISTRICT_PROFILES.downtown?.30:.55); // v65: fewer empty plaza blocks
     if(plaza){
       const kind=prof===DISTRICT_PROFILES.port?'containers':prof===DISTRICT_PROFILES.downtown||prof===DISTRICT_PROFILES.commercial?'parking':srand()<.72?'park':'parking';
@@ -1082,6 +1149,11 @@ function addBuilding(x,z,w,d,h,style=null,lite=false){
       continue;
     }
     box(66,.36,66,profileGroundMat(district),cx,.18,cz,scene,false);
+    if(district.profileName==='residential'||district.profileName==='green'
+      ||(district.profileName==='danchi'&&srand()>.45) // danchi wards: mix of slabs and house alleys
+      ||(['ikuno','higashinari','taisho'].includes(district.id)&&srand()<.62)){ // machiya wards
+      buildResidentialBlock(cx,cz,district);continue; // v91 houses + alleys
+    }
     const hh=v=>Math.max(7,v*district.height*prof.heightMul);
     if(district.danchi&&srand()<district.danchi){ // slab danchi: long blocks, balconies, gaps
       for(const oz of[-19,0,19])addBuilding(cx,cz+oz,54,15,srand(28,44),district,true);
@@ -1148,6 +1220,11 @@ function addBuilding(x,z,w,d,h,style=null,lite=false){
     }else if(roll<(isFar?.16:.24)){ // parking
       box(66,.36,66,stdMat(0x3d4248,.97),cx,.18,cz,scene,false);
       for(let i=-3;i<=3;i++){parkingLineTransforms.push([cx+i*9,cz-18,0]);parkingLineTransforms.push([cx+i*9,cz+18,0]);}
+    }else if(!isFar&&(['residential','green','danchi'].includes(district.profileName)
+      ||['ikuno','higashinari','taisho'].includes(district.id))){
+      // v91 outer residential belt: houses + alleys meeting the ring road.
+      box(66,.36,66,profileGroundMat(district),cx,.18,cz,scene,false);
+      buildResidentialBlock(cx,cz,district);
     }else{
       box(66,.36,66,profileGroundMat(district),cx,.18,cz,scene,false);
       const oxs=cx>520?[-22,6]:cx<-520?[-6,22]:[-17,17];
@@ -1786,6 +1863,8 @@ let parkRide=null;
       if(nearLandmark(gx,gz,4)||Math.hypot(gx+208,gz+222)<34)continue;
       if(nearRailCorridor(gx,gz,16)||expresswayInfo(gx,gz).deckDist<20)continue;
       if(!footprintClear(gx,gz,15,14))continue;
+      if(alleyRectBlocked(gx-7.5,gx+7.5,gz-7,gz+7))continue; // v91 never block an alley
+      if(colliders.some(c=>gx+7>c.minX&&gx-7<c.maxX&&gz+6.5>c.minZ&&gz-6.5<c.maxZ))continue; // v91 no overlap with alley houses
       if(srand()<.45)continue;
       const h=srand(5.5,8.5),w=srand(11,15),d=srand(10,14);
       const b=box(w,h,d,schoice(houseMats),gx,h/2,gz);markShootable(b,'building');
@@ -1928,6 +2007,7 @@ function signalPhase(now=performance.now()/1000){
   // Distant skyline silhouettes for air/depth
   for(let i=0;i<72;i++){
     const a=i/72*Math.PI*2+srand(-.03,.03),dist=srand(590,720),h=srand(45,165);
+    if(Math.cos(a)*dist<GEO.bayX+30)continue; // v91 no skyline standing in Osaka Bay (「海の上に建物」)
     const b=box(srand(34,76),h,srand(34,76),schoice(buildingMats),Math.cos(a)*dist,h/2,Math.sin(a)*dist,scene,false);
     b.rotation.y=-a;
   }
@@ -2269,12 +2349,15 @@ for(const def of RAIL_LINES){
     // v64: entrance building must not stand in a carriageway/intersection;
     // search side / distance from track / along-platform shifts for a
     // sidewalk spot (also clear of the expressway deck for elevated lines).
-    if(!propClear(station.entrance.x,station.entrance.z,3.0)){
+    const entranceBad=(x,z)=>!propClear(x,z,3.0)
+      ||isWaterAt(x-3.2,z-2.8)||isWaterAt(x+3.2,z-2.8)||isWaterAt(x-3.2,z+2.8)||isWaterAt(x+3.2,z+2.8) // v91 entrance box never in water
+      ||alleyRectBlocked(x-3.2,x+3.2,z-2.8,z+2.8); // v91 nor across an alley
+    if(entranceBad(station.entrance.x,station.entrance.z)){
       let placed=false;
       entranceSearch:for(const sideSign of[1,-1])for(const nd of[14.5,11,20,8,18,26])for(const shift of[0,16,-16,26,-26,36,-36,48,-48,58,-58,72,-72]){
         const nx=pt.x+pt.nx*side*sideSign*nd+pt.tx*shift;
         const nz=pt.z+pt.nz*side*sideSign*nd+pt.tz*shift;
-        if(!propClear(nx,nz,3.0))continue;
+        if(entranceBad(nx,nz))continue;
         if(expresswayInfo(nx,nz).deckDist<14.5)continue;
         station.entrance.x=nx;station.entrance.z=nz;placed=true;break entranceSearch;
       }
@@ -3859,6 +3942,7 @@ function makePlane(x,z,angle){
   const fus=new THREE.Mesh(new THREE.CapsuleGeometry(1.55,11.5,6,18),paint);fus.rotation.x=Math.PI/2;fus.castShadow=true;g.add(fus);markAircraft(air,fus);
   const nose=new THREE.Mesh(new THREE.SphereGeometry(1.48,18,13),paint);nose.position.set(0,.08,7.15);nose.scale.set(.96,.92,1.25);nose.castShadow=true;g.add(nose);markAircraft(air,nose);
   const cockpitGlass=roundedBoxPart(2.25,1.05,2.3,glassMat,0,.72,6.15,g,true);markAircraft(air,cockpitGlass);air.cockpitGlass=cockpitGlass;
+  air.fpHide=[fus,nose,cockpitGlass]; // v91 white nose filled the lower half of first person
   for(const side of[-1,1]){
     const stripe=box(.045,.42,11.8,accent,side*1.53,-.18,.2,g,false);
     for(let i=0;i<9;i++)box(.04,.34,.52,glassMat,side*1.56,.48,4.4-i*1.08,g,false);
@@ -3886,6 +3970,7 @@ function makeHelicopter(x,z,angle){
   const air={kind:'heli',name:'ヘリコプター',group:g,angle,speed:0,vy:0,pitch:0,roll:0,health:190,maxHealth:190,dead:false,burned:false,fireT:0,paint,paintBase:0xf4f6f8,homeX:x,homeZ:z,homeAngle:angle,homeY:1.35,rotor:null,tailRotor:null};
   const body=roundedBoxPart(2.55,2.15,5.4,paint,0,.25,.35,g);markAircraft(air,body);
   const glass=roundedBoxPart(2.25,1.35,1.9,glassMat,0,.62,2.55,g,true);markAircraft(air,glass);air.cockpitGlass=glass;
+  air.fpHide=[body,glass]; // v91
   for(const side of[-1,1]){
     box(.045,.48,4.5,accent,side*1.30,-.25,.15,g,false);
     box(.04,.72,1.05,glassMat,side*1.31,.55,.55,g,false);
@@ -7094,6 +7179,7 @@ function shopFloorY(shop,pos,currentY){
     // vertical: avenue runs N-S, slab depth is in x; otherwise depth is in z.
     const w=vertical?6:UNIT,d=vertical?UNIT:6;
     if(!footprintClear(cx,cz,w,d))return;
+    if(alleyRectBlocked(cx-w/2,cx+w/2,cz-d/2,cz+d/2))return; // v91 keep alley mouths open
     if(nearLandmark(cx,cz,2))return;
     if(rectHits(cx-w/2,cx+w/2,cz-d/2,cz+d/2,homeRect))return;
     if(!entranceClear(cx,cz))return;
@@ -7238,6 +7324,7 @@ function shopFloorY(shop,pos,currentY){
     if(railStations.some(st=>Math.hypot(x-st.entrance.x,z-st.entrance.z)<14))continue;
     if(DISTRICTS.some(d=>Math.hypot(x-d.spawn[0],z-d.spawn[1])<12))continue;
     if(arcadeSegs.some(([a,b])=>distToSegment(x,z,a[0],a[1],b[0],b[1]).dist<19))continue;
+    if(alleyAt(x,z,7))continue; // v91 infill never blocks an alley
     if(x>-390&&x<-200&&z>288&&z<348)continue; // airport runway/apron
     const district=districtAt(x,z);
     const score=district.day*1.6+district.pop/28+srand(6);
@@ -7298,6 +7385,67 @@ function shopFloorY(shop,pos,currentY){
   for(const [word,list] of signs)buildInst(list,signMatByWord[word],planeGeo(1,1));
   cityStats.infillBuildings=placed;
   cityStats.buildings+=placed;
+}
+
+// v91 住宅街・路地の描画: every house in the city in 2 instanced meshes
+// (body + hip roof), alley pavement / edge lines / lamps / planters in 5
+// more. Whole-city instancing must not be frustum-culled as one blob.
+{
+  const houseTex=canvasTex(256,256,(x,w,h)=>{
+    x.fillStyle='#f4efe4';x.fillRect(0,0,w,h);
+    for(let i=0;i<900;i++){x.fillStyle=`rgba(120,105,85,${Math.random()*.06})`;
+      x.fillRect(Math.random()*w,Math.random()*h,3,3);}
+    x.fillStyle='rgba(90,80,65,.35)';x.fillRect(0,h-14,w,14); // plinth
+    for(const wy of[36,116])for(const wx of[26,104,182]){
+      x.fillStyle='#3d4a52';x.fillRect(wx,wy,48,58);
+      const g=x.createLinearGradient(wx,wy,wx+48,wy+58);
+      g.addColorStop(0,'rgba(190,220,235,.75)');g.addColorStop(.5,'rgba(90,120,140,.25)');g.addColorStop(1,'rgba(40,60,75,.5)');
+      x.fillStyle=g;x.fillRect(wx+3,wy+3,42,52);
+      x.fillStyle='rgba(240,240,235,.9)';x.fillRect(wx+22,wy,4,58);x.fillRect(wx,wy+27,48,4);
+      x.fillStyle='rgba(70,60,50,.55)';x.fillRect(wx-3,wy+58,54,5); // sill
+    }
+    x.fillStyle='#4a3b2c';x.fillRect(104,196,48,60); // entrance door
+    x.fillStyle='rgba(200,225,240,.8)';x.fillRect(112,204,32,20);
+    x.fillStyle='#c8b98a';x.fillRect(140,228,5,5);
+  });
+  const buildInst91=(list,mat,geo,shadow=false)=>{
+    if(!list.length)return null;
+    const mesh=new THREE.InstancedMesh(geo,mat,list.length);
+    const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),
+      v=new THREE.Vector3(),sc=new THREE.Vector3(),col=new THREE.Color();
+    list.forEach((t,i)=>{
+      e.set(t.rx||0,t.rotY||0,t.rz||0);q.setFromEuler(e);
+      m4.compose(v.set(t.x,t.y,t.z),q,sc.set(t.sx??1,t.sy??1,t.sz??1));
+      mesh.setMatrixAt(i,m4);
+      if(t.color!==undefined)mesh.setColorAt(i,col.setHex(t.color));
+    });
+    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+    mesh.castShadow=shadow;mesh.receiveShadow=true;mesh.frustumCulled=false;
+    scene.add(mesh);return mesh;
+  };
+  buildInst91(houseTransforms.map(t=>({x:t.x,y:t.h/2+.18,z:t.z,sx:t.w,sy:t.h,sz:t.d,color:t.color})),
+    new THREE.MeshStandardMaterial({map:houseTex,roughness:.9}),new THREE.BoxGeometry(1,1,1),true);
+  const roofGeo=new THREE.ConeGeometry(.72,1,4,1);roofGeo.rotateY(Math.PI/4);roofGeo.translate(0,.5,0);
+  buildInst91(houseTransforms.map(t=>({x:t.x,y:t.h+.16,z:t.z,
+      sx:t.w+.7,sy:t.mansion?.55:1.7+t.phase*.9,sz:t.d+.7,color:t.roof})),
+    new THREE.MeshStandardMaterial({roughness:.85}),roofGeo,true);
+  // alley pavement + worn centre dashes feel: dark asphalt strip, pale edges
+  buildInst91(alleyPavements.map(a=>({x:a.x,y:.40,z:a.z,rotY:a.vertical?0:Math.PI/2,
+      sx:ALLEY_W,sy:.07,sz:70})),
+    stdMat(0x3a3f45,.97),new THREE.BoxGeometry(1,1,1));
+  const edges=[];
+  for(const a of alleyPavements)for(const sd of[-1,1])
+    edges.push(a.vertical?{x:a.x+sd*(ALLEY_W/2-.14),y:.45,z:a.z,sx:.16,sy:.03,sz:70}
+                         :{x:a.x,y:.45,z:a.z+sd*(ALLEY_W/2-.14),sx:70,sy:.03,sz:.16});
+  buildInst91(edges,stdMat(0xb9b4a4,.9),new THREE.BoxGeometry(1,1,1));
+  buildInst91(alleyLamps.map(([x,z])=>({x,y:1.9,z,sx:.09,sy:3.8,sz:.09})),
+    steelMat,new THREE.CylinderGeometry(.5,.5,1,6));
+  buildInst91(alleyLamps.map(([x,z])=>({x,y:3.9,z,sx:.34,sy:.34,sz:.34})),
+    nightGlowMat(0xffc98a,.30,2.4),new THREE.SphereGeometry(.5,8,6));
+  buildInst91(alleyPlanters.map(([x,z])=>({x,y:.55,z,sx:.8,sy:.75,sz:.8,
+      color:[0x4a7a3a,0x5d8a44,0x3f6e35][Math.floor(Math.random()*3)]})),
+    stdMat(0xffffff,1),new THREE.BoxGeometry(1,1,1));
+  cityStats.alleyLamps=alleyLamps.length;
 }
 
 // v56 covered shopping arcades (shotengai): arched translucent roof, entrance
@@ -7874,7 +8022,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:90,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:91,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,deck:player.deck?player.deck.id:null,deckShop:player.deckShop,
@@ -10204,7 +10352,7 @@ function toggleAircraft(targetAir=null){
     player.mode='walk';document.body.classList.remove('flying');
     const side=new THREE.Vector3(Math.cos(air.angle),0,-Math.sin(air.angle));
     player.pos.copy(air.group.position).addScaledVector(side,air.kind==='plane'?4.2:3.2);
-    player.pos.y=Math.max(0,alt-1.2);if(air.cockpitGlass)air.cockpitGlass.visible=true;player.aircraft=null;player.elevated=false;yokePitch=0;wheelSteer=0;
+    player.pos.y=Math.max(0,alt-1.2);if(air.cockpitGlass)air.cockpitGlass.visible=true;if(air.fpHide)for(const m of air.fpHide)m.visible=true; // v91player.aircraft=null;player.elevated=false;yokePitch=0;wheelSteer=0;
     player.vel.set(Math.sin(air.angle)*Math.min(air.speed,18)*.35,0,Math.cos(air.angle)*Math.min(air.speed,18)*.35);
     player.vy=alt>5?-2.2:0;player.onGround=alt<=2.2;
     gas=brake=flyUp=flyDown=false;wheelAngle=0;wheelSteer=0;
@@ -10249,14 +10397,14 @@ function toggleBoat(targetBoat=null){
     const onPier=isPierAt(player.pos.x,player.pos.z);
     player.pos.y=onPier?0:(isWaterAt(player.pos.x,player.pos.z)?-.62:0);
     player.vel.set(Math.sin(boat.angle)*boat.speed*.3,0,Math.cos(boat.angle)*boat.speed*.3);
-    player.boat=null;gas=brake=handbrake=boostHeld=false;wheelAngle=0;wheelSteer=0;
+    player.boat=null;player.swimBlend=0;player.climbingOut=false;gas=brake=handbrake=boostHeld=false;wheelAngle=0;wheelSteer=0; // v91 upright on the pier
     $('btnEnter').textContent='乗る';$('btnGas').textContent='アクセル';$('btnBrake').innerHTML='ブレーキ<small>バック</small>';$('btnHorn').textContent='クラクション';
     message(onPier?'桟橋に降りた':'船から降りた（泳いで岸へ）',2.4);beep(300,.09,'sine',.05);noiseBurst(.12,.08,520);
     saveProgress();return;
   }
   const boat=targetBoat||nearestRideableBoat();if(!boat){message('近くに乗れるボートがない。桟橋へ');return;}
   if(boat.wrecked||boat.dead){message('大破したボートは動かない。しばらくすると撤去されて新しいのが来る',3);return;} // v84
-  player.mode='boat';player.boat=boat;boat.camSnap=true;player.car=null;player.aircraft=null;player.vel.set(0,0,0);
+  player.mode='boat';player.boat=boat;boat.camSnap=true;player.car=null;player.aircraft=null;player.vel.set(0,0,0);player.swimBlend=0;player.climbingOut=false;
   boat.speed=0;player.pos.copy(boat.group.position);player.pos.y=.55;
   player.yaw=boat.angle+Math.PI;player.pitch=-.04;player.faceAngle=boat.angle;player.elevated=false;
   document.body.classList.add('boating');document.body.classList.remove('driving','flying');
@@ -11181,6 +11329,7 @@ function spawnPolice(){
       x=clamp(x,-430,430);z=clamp(z,-430,430);
       angle=Math.atan2(player.pos.x-x,player.pos.z-z);
     }
+    if(alleyAt(x,z,4))x=ROADS.reduce((p2,r)=>Math.abs(r-x)<Math.abs(p2-x)?r:p2,0); // v91 never spawn inside an alley
     let car=policeCarPool.pop();
     if(car){ // v88 pooled patrol car: reset + place, zero mesh building
       car.dead=false;car.wrecked=false;car.burned=false;car.fireT=0;car.stolen=false;
@@ -12369,7 +12518,7 @@ function updatePlayer(dt,now){
     const run=wantRun&&player.stamina>2;
     player.stamina=clamp(player.stamina+(run&&player.vel.length()>2.75?-8*dt:9*dt),0,100);
     if(wantRun&&!run&&Math.random()<dt*.8)message('疲れた。少し歩いて回復',1.2);
-    const swimming=player.insideShop<0&&!player.insideHome&&!player.station&&isWaterAt(player.pos.x,player.pos.z)&&!isBridgeAt(player.pos.x,player.pos.z)&&!isPierAt(player.pos.x,player.pos.z);
+    const swimming=player.insideShop<0&&!player.insideHome&&!player.station&&isWaterAt(player.pos.x,player.pos.z)&&!isBridgeAt(player.pos.x,player.pos.z)&&!isPierAt(player.pos.x,player.pos.z,.55); // v91 pier edge counts as land: no swim pose on the deck
     player.swimming=swimming;
     const speed=swimming?(run?3.55:2.55):(run?5.45:2.2); // v76 real swimming pace
     const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
@@ -12436,13 +12585,21 @@ function updatePlayer(dt,now){
       if(!player.wasSwimming){message('泳いでる。岸に近づくと上がれる',2.2);noiseBurst(.25,.05*outdoorVol+.01,620);}
     }else if(player.wasSwimming&&player.insideShop<0&&!player.insideHome){
       message('岸に上がった',1.6);noiseBurst(.2,.04*outdoorVol+.008,540);
+      player.climbingOut=true; // v91 rise onto the pier/bank instead of snapping
     }
     player.wasSwimming=swimming;
-    if(player.pos.y>gy+.02||!player.onGround){
+    if(player.climbingOut&&!swimming&&player.pos.y<gy-.02){
+      // v91 hauling out of the water onto a pier/bank: rise smoothly while
+      // the body rotates back upright (was: instant snap + horizontal body
+      // floating over the deck).
+      player.pos.y=Math.min(gy,player.pos.y+dt*2.4);player.vy=0;
+      player.onGround=player.pos.y>=gy-.02;
+      if(player.onGround)player.climbingOut=false;
+    }else if(player.pos.y>gy+.02||!player.onGround){
       player.vy-=18*dt;player.pos.y+=player.vy*dt;
-      if(player.pos.y<=gy){const impact=-player.vy;player.pos.y=gy;player.landDip=clamp(impact/22,0,.32);player.vy=0;player.onGround=true;player.elevated=gy>4;noiseBurst(.07,.06,420);
+      if(player.pos.y<=gy){const impact=-player.vy;player.pos.y=gy;player.landDip=clamp(impact/22,0,.32);player.vy=0;player.onGround=true;player.elevated=gy>4;player.climbingOut=false;noiseBurst(.07,.06,420);
         if(impact>11&&!swimming){const dmg=clamp((impact-11)*1.1,1,18);damagePlayer(dmg,'高いところから落ちた。');message('着地した（少しダメージ）',1.8);}}
-    }else{player.pos.y=gy;player.onGround=true;player.elevated=gy>4;}
+    }else{player.pos.y=gy;player.onGround=true;player.elevated=gy>4;player.climbingOut=false;}
     if(player.insideShop>=0){
       const shop=shops[player.insideShop],c=shop.interior,b=shop.bounds;
       player.pos.x=clamp(player.pos.x,c.x-b.hx+.35,c.x+b.hx-.35);
@@ -12547,8 +12704,12 @@ function updatePlayer(dt,now){
       }
     }
     player.landDip=lerp(player.landDip,0,1-Math.exp(-9*dt));
-    playerAvatar.position.set(player.pos.x,player.pos.y-player.landDip*.45+(swimming?.62:0),player.pos.z);
-    playerAvatar.rotation.set(swimming?1.18:0,player.faceAngle,0); // v76 horizontal swim body
+    // v91 swim pose blends in/out (no instant horizontal snap) and the body
+    // sits in the water, not floating above a pier deck.
+    player.swimBlend=lerp(player.swimBlend||0,swimming?1:0,1-Math.exp(-5.5*dt));
+    if(!swimming&&player.swimBlend<.02)player.swimBlend=0;
+    playerAvatar.position.set(player.pos.x,player.pos.y-player.landDip*.45+player.swimBlend*.42,player.pos.z);
+    playerAvatar.rotation.set(player.swimBlend*1.05,player.faceAngle,0); // v76 swim body, v91 blended
     let lookYaw=(player.yaw+Math.PI)-player.faceAngle;
     while(lookYaw>Math.PI)lookYaw-=Math.PI*2;while(lookYaw<-Math.PI)lookYaw+=Math.PI*2;
     poseHuman(playerRig,{
@@ -12557,7 +12718,7 @@ function updatePlayer(dt,now){
       turn:player.turnLean,accel:player.accelLean||0,fatigue:clamp((38-player.stamina)/38,0,1),lookYaw:firing?0:lookYaw,lookPitch:firing?0:clamp(-player.pitch*.55,-.4,.4),
       air:player.onGround?0:clamp(Math.abs(player.pos.y-(player.insideShop>=0?shopFloorY(shops[player.insideShop],player.pos,player.pos.y):player.insideHome?home.interior.y:groundHeight(player.pos,player.pos.y,player.elevated)))/2.2,0,1),turnStep:player.turnStepAmt||0,land:clamp(player.landDip*3.4,0,1),punchPhase:player.punchAge/player.punchDur,punchSide:player.punchSide,punchGuardFloor:player.punchGuardFloor*(1-clamp(player.punchAge/player.punchDur,0,1))
     });
-        if(swimming){ // v76 crawl stroke + flutter kick over the walk pose
+        if(player.swimBlend>.25){ // v76 crawl stroke + flutter kick, v91 until upright again
       const ph=player.swimPhase||0;
       playerRig.shoulderL.rotation.x=-2.6+Math.sin(ph)*1.9;
       playerRig.shoulderR.rotation.x=-2.6+Math.sin(ph+Math.PI)*1.9;
@@ -12762,12 +12923,13 @@ function updatePlayer(dt,now){
     // (it filled the whole screen); third person carries the camera with
     // the aircraft delta so the plane can never be left behind.
     if(air.cockpitGlass)air.cockpitGlass.visible=player.view!=='first';
+    if(air.fpHide)for(const m of air.fpHide)m.visible=player.view!=='first'; // v91 nose/body out of the pilot's face
     if(player.view==='first'){
       // v86 pilot seat: offset to the seat, nose low in frame, low
       // instrument panel overlay (yoke for plane, cyclic for heli).
       const sideV=new THREE.Vector3(Math.cos(air.angle),0,-Math.sin(air.angle));
-      const eye=g.position.clone().addScaledVector(forward,air.kind==='plane'?5.0:1.55).addScaledVector(sideV,.42);
-      eye.y+=air.kind==='plane'?1.78:1.50;camera.position.copy(eye);cameraPos.copy(eye);
+      const eye=g.position.clone().addScaledVector(forward,air.kind==='plane'?5.6:1.9).addScaledVector(sideV,.42);
+      eye.y+=air.kind==='plane'?2.0:1.72;camera.position.copy(eye);cameraPos.copy(eye); // v91 higher eye, ground visible
       camKey='flyFirst'+air.kind;camPrevTarget=null;
       firstPersonLook(behindYaw,-air.pitch*.55,dt,now,.68); // climb = look up (sign was reversed)
       camRoll=air.roll*.55;
@@ -12778,9 +12940,9 @@ function updatePlayer(dt,now){
         flightStick.rotation.z=-steer*.38;flightStick.rotation.x=-yokePitch*.30;}
       flightNeedles.forEach((n,i)=>{n.rotation.z=lerp(2.2,-2.2,clamp(Math.abs(air.speed)/(air.kind==='plane'?68:36),0,1))*(i%2?1:.82);});
     }else{
-      const dist=player.view==='far'?(air.kind==='plane'?30:22):(air.kind==='plane'?21:15);
-      const target=g.position.clone();target.y+=1.2;
-      const desired=orbitDesired(target,dist,air.kind==='plane'?3.2:2.4); // v88 spherical orbit, never under the aircraft
+      const dist=player.view==='far'?(air.kind==='plane'?34:24):(air.kind==='plane'?24:16);
+      const target=g.position.clone();target.y+=.6; // v91 aircraft lower in frame, more city/ground visible
+      const desired=orbitDesired(target,dist,air.kind==='plane'?4.8:3.4); // v88 spherical orbit, never under the aircraft
       if(desired.y<g.position.y+1.4)desired.y=g.position.y+1.4;
       chaseCam('fly'+air.kind+player.view,desired,target,dt,12,true); // v88 rigid: exact orbit, centred, snap on switch
     }
@@ -13026,6 +13188,7 @@ function updatePlayer(dt,now){
       else if(inBusCover())rate*=2.4;
       else if(player.mode==='drive'&&player.car&&Math.abs(player.car.speed)>12)rate*=1.5;
       else if(player.mode==='bike'&&Math.abs(player.bikeSpeed)>6)rate*=1.3;
+      if(alleyAt(player.pos.x,player.pos.z))rate*=2.6; // v91 路地: sight lines break, patrol cars cannot follow -- shake them here
       player.escapeTimer+=dt*rate;
       if(player.escapeTimer>6+player.wanted*2){ // v88 was 11+4/star and blocked near police
         player.wanted--;player.escapeTimer=0;player.lastCrime=now;
@@ -13147,6 +13310,8 @@ function flashBeacon(car,now){
 }
 let policeSpawnT=0,policeSeenT=0; // v88 throttles: no per-frame filter/sort/LOS storms
 function updatePolice(dt,now){
+  const playerAlley=alleyAt(player.pos.x,player.pos.z); // v91
+  const playerInAlley=!!playerAlley;
   policeSpawnT-=dt;
   if(policeSpawnT<=0){policeSpawnT=.25;spawnPolice();ensureOfficers();}
   policeHitCd-=dt;sirenCd-=dt;
@@ -13176,7 +13341,17 @@ function updatePolice(dt,now){
     const ringRadius=player.mode==='drive'?(playerSpeed>16?27:15):11.5;
     const slot=player.pos.clone().add(new THREE.Vector3(Math.sin(slotAngle)*ringRadius,0,Math.cos(slotAngle)*ringRadius));
     const intercept=player.pos.clone().addScaledVector(playerVel,clamp(dist/80,0,.7));
-    const target=dist>46?intercept:slot;
+    let target=dist>46?intercept:slot;
+    // v91 patrol cars cannot enter the one-car-wide (4.2m) alleys: while
+    // the player is in one they wait at the nearest alley mouth on the
+    // road instead of following in (「路地は警察から巻きやすくなる」).
+    if(alleyAt(player.pos.x,player.pos.z)){
+      const rx=ROADS.reduce((a,r)=>Math.abs(r-player.pos.x)<Math.abs(a-player.pos.x)?r:a,0);
+      const rz=ROADS.reduce((a,r)=>Math.abs(r-player.pos.z)<Math.abs(a-player.pos.z)?r:a,0);
+      target=Math.abs(rx-player.pos.x)<Math.abs(rz-player.pos.z)
+        ?new THREE.Vector3(rx+(idx%2?5:-5),0,player.pos.z)
+        :new THREE.Vector3(player.pos.x,0,rz+(idx%2?5:-5));
+    }
     const toT=target.clone().sub(p);toT.y=0;
     const ahead=p.clone().add(new THREE.Vector3(Math.sin(car.angle),0,Math.cos(car.angle)).multiplyScalar(9));
     let avoid=0;for(const c of colliders){if(ahead.x>c.minX-1&&ahead.x<c.maxX+1&&ahead.z>c.minZ-1&&ahead.z<c.maxZ+1){avoid=(p.x<(c.minX+c.maxX)/2?-1:1)*.85;break;}}
@@ -13245,7 +13420,15 @@ function updatePolice(dt,now){
     const slotAngle=officer.slotAngle;
     const closing=player.wanted>=5||playerSpeed<2.6||dist<12; // v87
     const ringRadius=sheltered?13:closing?(player.mode==='drive'?4.6:2.35):6.8;
-    const slot=player.pos.clone().add(new THREE.Vector3(Math.sin(slotAngle)*ringRadius,0,Math.cos(slotAngle)*ringRadius));
+    let slot=player.pos.clone().add(new THREE.Vector3(Math.sin(slotAngle)*ringRadius,0,Math.cos(slotAngle)*ringRadius));
+    // v91 officers enter an alley through its mouth instead of pushing
+    // straight through house walls (they were stuck 30m+ away forever).
+    if(playerAlley&&!alleyAt(g.position.x,g.position.z)){
+      const mouth=playerAlley.vertical
+        ?new THREE.Vector3(playerAlley.x,0,playerAlley.z+Math.sign(g.position.z-playerAlley.z||1)*36)
+        :new THREE.Vector3(playerAlley.x+Math.sign(g.position.x-playerAlley.x||1)*36,0,playerAlley.z);
+      if(g.position.distanceTo(mouth)>3.2)slot=mouth;
+    }
     const toSlot=slot.clone().sub(g.position);toSlot.y=0;
     const slotDist=toSlot.length();
     let targetSpeed=0;
@@ -13254,6 +13437,7 @@ function updatePolice(dt,now){
       if(worldState.rainAmount>.35)targetSpeed*=.92;
     }
     if(officer.stumble>0)targetSpeed*=.25;
+    if(alleyAt(g.position.x,g.position.z))targetSpeed*=.55; // v91 officers pick their way through alleys
     officer.speed=lerp(officer.speed,targetSpeed,1-Math.exp(-5.2*dt));
     g.position.x+=(officer.kbX||0)*dt;g.position.z+=(officer.kbZ||0)*dt;
     const okbDecay=Math.exp(-6.5*dt);officer.kbX=(officer.kbX||0)*okbDecay;officer.kbZ=(officer.kbZ||0)*okbDecay;
@@ -13295,14 +13479,14 @@ function updatePolice(dt,now){
   // v88 ground police spot you from much closer, and not at all once a
   // plane/heli is up high or a boat is out on the water away from shore.
   const groundBlind=(player.mode==='fly'&&player.pos.y>16)||player.mode==='train';
-  const spotRange=player.mode==='boat'?30:44;
+  const spotRange=player.mode==='boat'?30:playerInAlley?26:44; // v91 houses hide you in alleys
   policeSeenT-=dt;
   if(policeSeenT<=0){policeSeenT=.12; // v88 LOS vs 743 colliders at 8Hz, not 60Hz
     player.seenByPolice=player.wanted>0&&!sheltered&&!groundBlind&&player.pos.y<26&&(
       officers.some(o=>!o.dead&&o.group.position.distanceTo(player.pos)<spotRange&&
-        (o.group.position.distanceTo(player.pos)<11||losClear(o.group.position,player.pos)))||
+        (o.group.position.distanceTo(player.pos)<(playerInAlley?6:11)||losClear(o.group.position,player.pos)))||
       policeCars.some(c=>c.occupied&&c.group.position.distanceTo(player.pos)<spotRange+6&&
-        (c.group.position.distanceTo(player.pos)<13||losClear(c.group.position,player.pos))));
+        (c.group.position.distanceTo(player.pos)<(playerInAlley?7:13)||losClear(c.group.position,player.pos))));
   }else if(player.wanted<=0||sheltered||groundBlind)player.seenByPolice=false;
   // Stage + warnings.
   let stage='none';
@@ -14240,12 +14424,44 @@ function updateBoats(dt,now){
 // Piers + rideable boats (detailed small motorboats, light LOD by distance in updateBoats).
 const rideableBoats=[];
 {
-  const pierMat=stdMat(0x8a6f4d,.92);
-  const pierEdge=stdMat(0x5d4a33,.95);
+  // v91 pier decks read as land at night: dark plank texture (was a pale
+  // slab that looked like sand/water), dark edge trim on every side, pale
+  // foam where the deck meets the water, and lamps on the deck.
+  const pierTex=canvasTex(256,256,(x,w,h)=>{
+    x.fillStyle='#6e5638';x.fillRect(0,0,w,h);
+    for(let i=0;i<8;i++){const y=i*32;
+      x.fillStyle=i%2?'#775e3e':'#654e32';x.fillRect(0,y,w,30);
+      x.fillStyle='rgba(30,20,10,.85)';x.fillRect(0,y+30,w,2);
+      for(let j=0;j<26;j++){x.fillStyle=`rgba(40,28,16,${Math.random()*.25})`;
+        x.fillRect(Math.random()*w,y+Math.random()*28,18+Math.random()*40,1.4);}
+      x.fillStyle='rgba(20,14,8,.9)';
+      x.beginPath();x.arc(14,y+15,2.4,0,7);x.arc(w-14,y+15,2.4,0,7);x.fill();}
+  },1,6);
+  const pierMat=new THREE.MeshStandardMaterial({map:pierTex,roughness:.94});
+  const pierEdge=stdMat(0x3d2f1e,.95);
+  const pierFoam=new THREE.MeshBasicMaterial({color:0xdff2fb,transparent:true,opacity:.55,depthWrite:false});
   for(const r of BOAT_PIERS){
     const w=r.maxX-r.minX,d=r.maxZ-r.minZ,cx=(r.minX+r.maxX)/2,cz=(r.minZ+r.maxZ)/2;
     const deck=box(w,.32,d,pierMat,cx,.18,cz,scene,false);markShootable(deck,'structure');
     box(w,.10,.28,pierEdge,cx,.38,r.minZ+.14,scene,false);box(w,.10,.28,pierEdge,cx,.38,r.maxZ-.14,scene,false);
+    box(.28,.10,d,pierEdge,r.minX+.14,.38,cz,scene,false);box(.28,.10,d,pierEdge,r.maxX-.14,.38,cz,scene,false);
+    // foam line where deck meets water, all four sides
+    for(const [fx,fz,fw,fd] of [[cx,r.minZ-.35,w+.7,.7],[cx,r.maxZ+.35,w+.7,.7],
+        [r.minX-.35,cz,.7,d+.7],[r.maxX+.35,cz,.7,d+.7]]){
+      const foam=new THREE.Mesh(planeGeo(fw,fd),pierFoam);
+      foam.rotation.x=-Math.PI/2;foam.position.set(fx,.10,fz);scene.add(foam);
+    }
+    // deck lamps so the pier is visibly land at night
+    const lampCount=Math.max(2,Math.round(Math.max(w,d)/16));
+    for(let i=0;i<lampCount;i++){
+      const t=lampCount===1?.5:i/(lampCount-1);
+      const lx=w>=d?lerp(r.minX+2,r.maxX-2,t):cx+(i%2?1:-1)*(w/2-.5);
+      const lz=w>=d?cz+(i%2?1:-1)*(d/2-.5):lerp(r.minZ+2,r.maxZ-2,t);
+      cyl(.06,.08,3.2,steelMat,lx,1.6,lz,scene,7);
+      const bulb=new THREE.Mesh(cachedGeo('pierLamp',()=>new THREE.SphereGeometry(.17,9,7)),
+        nightGlowMat(0xffc98a,.34,2.6));
+      bulb.position.set(lx,3.3,lz);scene.add(bulb);
+    }
     const posts=Math.max(2,Math.round(Math.max(w,d)/9));
     for(let i=0;i<=posts;i++){
       const t=i/posts,px=w>=d?lerp(r.minX+1,r.maxX-1,t):cx,pz=w>=d?cz:lerp(r.minZ+1,r.maxZ-1,t);
@@ -14653,6 +14869,7 @@ function placeName(){
   if(player.mode==='fly'&&player.aircraft)return `${ward}・${player.aircraft.name}・高度${Math.max(0,Math.round(player.aircraft.group.position.y))}m`;
   if(Math.hypot(player.pos.x-AIRPORT.x,player.pos.z-AIRPORT.z)<100)return `${ward}・うみべ空港`;
   if(player.pos.distanceTo(home.entrance)<42)return `此花区・川沿い住宅街・${home.name}付近`;
+  if(alleyAt(player.pos.x,player.pos.z))return `${ward}・住宅街・路地`; // v91
   const {x,z}=player.pos;
   if(player.elevated){const info=expresswayInfo(x,z);return `${ward}・${info.inner.dist<info.outer.dist?'環状高速':x<0?'湾岸高速':'近畿外環高速'}`;}
   let nearestStation=null,stationDist=95;
@@ -14903,6 +15120,12 @@ function drawMinimap(){
     x.beginPath();x.moveTo(px(r),0);x.lineTo(px(r),S);x.stroke();
     x.beginPath();x.moveTo(0,pz(r));x.lineTo(S,pz(r));x.stroke();
   }
+  // v91 alleys: thin pale lines through the residential blocks
+  x.strokeStyle='rgba(230,225,205,.55)';x.lineWidth=1.3;
+  for(const a of ALLEYS){x.beginPath();
+    if(a.vertical){x.moveTo(px(a.x),pz(a.z-38));x.lineTo(px(a.x),pz(a.z+38));}
+    else{x.moveTo(px(a.x-38),pz(a.z));x.lineTo(px(a.x+38),pz(a.z));}
+    x.stroke();}
   x.lineWidth=3;
   for(const road of RADIAL_ROADS){
     x.beginPath();x.moveTo(px(road[0][0]),pz(road[0][1]));x.lineTo(px(road[1][0]),pz(road[1][1]));x.stroke();
@@ -15007,6 +15230,11 @@ function drawFullMap(){
   x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=5;x.lineCap='round';
   for(const r of ROADS){x.beginPath();x.moveTo(px(r),0);x.lineTo(px(r),S);x.stroke();x.beginPath();x.moveTo(0,pz(r));x.lineTo(S,pz(r));x.stroke();}
   const line=(pts,color,w,loop=false)=>{x.strokeStyle=color;x.lineWidth=w;x.beginPath();pts.forEach((pt,i)=>i?x.lineTo(px(pt[0]),pz(pt[1])):x.moveTo(px(pt[0]),pz(pt[1])));if(loop)x.closePath();x.stroke();};
+  x.strokeStyle='rgba(230,225,205,.6)';x.lineWidth=2.2; // v91 alleys
+  for(const a of ALLEYS){x.beginPath();
+    if(a.vertical){x.moveTo(px(a.x),pz(a.z-38));x.lineTo(px(a.x),pz(a.z+38));}
+    else{x.moveTo(px(a.x-38),pz(a.z));x.lineTo(px(a.x+38),pz(a.z));}
+    x.stroke();}
   line(OUTER_EXPRESSWAY,'rgba(255,210,63,.75)',7,true);line(INNER_EXPRESSWAY,'#ffd23f',8,true);
   for(const route of OSAKA_ROUTES)line(route.pts,'rgba(255,170,60,.85)',6);
   x.font='900 19px sans-serif';x.textAlign='center';
