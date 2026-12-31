@@ -279,6 +279,12 @@ const OSAKA_ROUTES=[
 // Osaka-like geography (fictionalised): Yodo River north, Yamato River south,
 // Osaka Bay west, an eastern canal, inner/outer expressway rings and radial roads.
 // Coordinate convention: +x = east, +z = south, -z = north.
+// v92: Yumeshima-like expo island in the bay (Konohana side, south-west
+// of the movie park) and a boat-race pool in Suminoe. Fictional names;
+// proportions echo the real 2025 expo (ring / pavilions / forest / water)
+// and the Suminoe boat-race course, compressed to game scale.
+const EXPO={x:-478,z:140,r:48,ringX:-472,ringZ:140,ringR:35.5,pondX:-455,pondZ:172,pondR:8};
+const RACE_POOL={x:-138,z:312,rx:16,rz:21};
 const GEO={
   bayX:-388,
   yodo:{min:-414,max:-350,center:-382},
@@ -293,10 +299,10 @@ const GEO={
 // dome W, aquarium+ferris wheel on the bay SW, home in the west residential area.
 const BOAT_PIERS=[
  {name:'うみべ桟橋',minX:-410,maxX:-374,minZ:202,maxZ:208},
- {name:'淀川桟橋',minX:-92,maxX:-88,minZ:-386,maxZ:-348},
- {name:'大和川桟橋',minX:88,maxX:92,minZ:370,maxZ:406},
+ {name:'淀川桟橋',minX:-92,maxX:-88,minZ:-356,maxZ:-348}, // v92 bank-side: river ships pass clear
+ {name:'大和川桟橋',minX:88,maxX:92,minZ:370,maxZ:378}, // v92 bank-side
  {name:'どうとん川桟橋',minX:-2,maxX:2,minZ:42,maxZ:56},
- {name:'東部運河桟橋',minX:272,maxX:292,minZ:88,maxZ:92},
+ {name:'東部運河桟橋',minX:272,maxX:282,minZ:88,maxZ:92}, // v92 bank-side
 ];
 const isPierAt=(x,z,pad=0)=>BOAT_PIERS.some(r=>x>=r.minX-pad&&x<=r.maxX+pad&&z>=r.minZ-pad&&z<=r.maxZ+pad);
 // v91 住宅街の路地: one-car-wide (4.2m) alleys through residential blocks,
@@ -331,6 +337,8 @@ const LANDMARKS=[
  {id:'ferris',name:'うみべ大観覧車',x:-310,z:238,r:42}, // v77 Tempozan side, east of the aquarium, still Minato,
  {id:'airport',name:'うみべ空港',x:-285,z:302,r:96},
  {id:'moviepark',name:'なにわムービーパーク',x:-315,z:45,r:48}, // v69 Konohana bay side (Sakurajima relative position)
+ {id:'boatraces',name:'なにわボートレース場',x:-112,z:312,r:46}, // v92 Suminoe side, east of the airport
+ {id:'expo',name:'ゆめしま・なにわ万博',x:-470,z:140,r:56}, // v92 Yumeshima-like island in the bay
 ];
 const nearLandmark=(x,z,pad=0)=>LANDMARKS.some(l=>Math.hypot(x-l.x,z-l.z)<l.r+pad);
 // v76 exterior observation decks: every spot is visible from both.
@@ -431,6 +439,16 @@ function expresswayInfo(x,z){
   return {inner,outer,ramp,deckDist:deck,nearest:inner.dist<outer.dist?inner:outer};
 }
 function isWaterAt(x,z){
+  // v92 expo island + causeway are land in the bay; its pond is water.
+  if(Math.hypot(x-EXPO.pondX,z-EXPO.pondZ)<EXPO.pondR)return true;
+  if(Math.hypot(x-EXPO.x,z-EXPO.z)<EXPO.r)return false;
+  if(x>=-420&&x<=-396&&z>=132&&z<=148)return true; // water under the expo causeway arch
+  if(x>=-436&&x<=-356&&z>=132&&z<=148)return false; // expo causeway
+  if(x>=-539&&x<=-525&&z>=136&&z<=144)return false; // expo west pier
+  if(x>=-429&&x<=-411&&z>=117&&z<=131)return false; // expo station deck on piles
+  // v92 boat-race pool (swimmable, enclosed)
+  {const dx=(x-RACE_POOL.x)/RACE_POOL.rx,dz=(z-RACE_POOL.z)/RACE_POOL.rz;
+   if(dx*dx+dz*dz<1)return true;}
   if(x<GEO.bayX)return true;
   if(z>GEO.yodo.min&&z<GEO.yodo.max)return true;
   if(z>GEO.yamato.min&&z<GEO.yamato.max)return true;
@@ -446,12 +464,21 @@ function isWaterAt(x,z){
 // causeway), so boats used to sail across it.
 function boatWaterAt(x,z){
   if(!isWaterAt(x,z))return false;
+  // v92 enclosed race pool / expo pond: no boats inside
+  {const dx=(x-RACE_POOL.x)/RACE_POOL.rx,dz=(z-RACE_POOL.z)/RACE_POOL.rz;
+   if(dx*dx+dz*dz<1)return false;}
+  if(Math.hypot(x-EXPO.pondX,z-EXPO.pondZ)<EXPO.pondR)return false;
+  // v92 bridge decks: a boat may only pass where the arch is high
+  // (centre channel). Near the banks the deck is too low and the hull
+  // bumps/slides instead of sailing over the bridge (「橋の上ボート
+  // 通過しとるー」).
+  {const bh=bridgeHeightAt(x,z);if(bh>.02&&bh<2.6)return false;}
   // v90 piers and quay decks are land: boats used to sail across/under
   // them, so only the avatar showed above the deck (「陸でボートが走ってる」)
   if(isPierAt(x,z))return false;
   if(x>GEO.bayX-52&&x<GEO.bayX+16&&[-270,-90,90,270].some(pz=>Math.abs(z-pz)<30))return false; // quay decks
   if(x<GEO.bayX){
-    if(Math.abs(z+18)<15)return false; // port causeway
+    if(x>-470&&Math.abs(z+18)<15)return false; // port causeway (west of its end is open bay)
     for(const l of LANDMARKS)if(Math.hypot(x-l.x,z-l.z)<l.r*.82)return false;
     if(x>-402&&x<-210&&z>252&&z<340)return false; // airport land
     if(x>-392&&x<-330&&z>150&&z<300)return false; // aquarium/ferris quay land
@@ -469,10 +496,58 @@ function isBridgeAt(x,z){
   if(ROADS.some(r=>Math.abs(z-r)<12.5)&&x>GEO.canal.min-4&&x<GEO.canal.max+4)return true;
   if(ROADS.some(r=>Math.abs(x-r)<12.5)&&x>GEO.doton.minX-4&&x<GEO.doton.maxX+4&&z>GEO.doton.minZ-4&&z<GEO.doton.maxZ+4)return true;
   if(x<GEO.bayX&&Math.abs(z+18)<13)return true; // port causeway
+  if(x>=-436&&x<=-356&&z>=132&&z<=148)return true; // v92 expo causeway
   for(const road of RADIAL_ROADS)if(nearestOnPolyline(road,x,z).dist<11)return true;
   const exp=expresswayInfo(x,z);
   if(exp.deckDist<11||exp.ramp.dist<11)return true;
   return false;
+}
+// v92 arched road bridges. The old decks sat at y=.18 (parapet 1.35) so
+// ships sailed straight through/over them. Now every road crossing of a
+// river/canal rises to a 4.2m deck (2.8m over the entertainment canal)
+// with approach ramps, and boats pass underneath in the centre channel.
+// profile: plateau half-length + asymmetric approach supports.
+const BRIDGE_CROSSINGS=[];
+for(const r of ROADS){
+  BRIDGE_CROSSINGS.push({kind:'ns',at:r,center:GEO.yodo.center,plateau:18,supNeg:52,supPos:52,h:4.2,width:23});
+  BRIDGE_CROSSINGS.push({kind:'ns',at:r,center:GEO.yamato.center,plateau:14,supNeg:26,supPos:38,h:4.2,width:23});
+  if(r!==-360)BRIDGE_CROSSINGS.push({kind:'ew',at:r,center:GEO.canal.center,plateau:7,supNeg:18,supPos:26,h:4.2,width:23});
+}
+for(const bx of[-180,-90,0,90,180])
+  BRIDGE_CROSSINGS.push({kind:'ns',at:bx,center:GEO.doton.center,plateau:7,supNeg:16,supPos:16,h:2.8,width:23});
+// radial avenues crossing water (their flat strips used to pave rivers)
+for(const [a,b,wx,wz] of [
+  [[18,-82],[54,-392],52.8,GEO.yodo.center],        // north avenue / Yodo
+  [[-8,82],[-126,392],-128.3,GEO.yamato.center],    // south avenue / Yamato
+  [[82,-24],[402,-84],GEO.canal.center,-63.4],      // east avenue / canal
+  [[66,54],[362,302],GEO.canal.center,243.4],       // south-east avenue / canal
+  [[54,-54],[332,-302],GEO.canal.center,-266.3],    // north-east avenue / canal
+  [[-436,140],[-356,140],-408,140],                 // v92 expo causeway arch
+]){
+  const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
+  const s0=((wx-a[0])*dx+(wz-a[1])*dz)/len;
+  BRIDGE_CROSSINGS.push({kind:'seg',a,b,dx:dx/len,dz:dz/len,s0,plateau:14,supNeg:34,supPos:38,h:4.2,width:17});
+}
+function bridgeProfile(c,along){ // along: signed distance from water centre
+  const d=Math.abs(along);
+  if(d<=c.plateau)return c.h;
+  const sup=along<0?c.supNeg:c.supPos;
+  if(d>=sup)return 0;
+  const t=(sup-d)/(sup-c.plateau);
+  return c.h*t*t*(3-2*t); // smoothstep approach
+}
+function bridgeHeightAt(x,z){
+  let best=0;
+  for(const c of BRIDGE_CROSSINGS){
+    let along,lat;
+    if(c.kind==='ns'){lat=Math.abs(x-c.at);along=z-c.center;}
+    else if(c.kind==='ew'){lat=Math.abs(z-c.at);along=x-c.center;}
+    else{const rx=x-c.a[0],rz=z-c.a[1];along=rx*c.dx+rz*c.dz-c.s0;lat=Math.abs(rx*c.dz-rz*c.dx);}
+    if(lat>c.width/2)continue;
+    const h=bridgeProfile(c,along);
+    if(h>best)best=h;
+  }
+  return best;
 }
 
 // v84: rail alignments are Catmull-Rom curves through the control
@@ -517,8 +592,8 @@ const RAIL_LINES=[
     points:[[24,-420],[24,-300],[24,-180],[24,-60],[24,60],[24,180],[24,300],[24,420]],
     stations:[[24,-420,'きたのはし'],[24,-300,'きたまち北'],[24,-180,'かぜまち'],[24,-60,'まんなか北'],[24,60,'まんなか南'],[24,180,'みなみ通り'],[24,300,'かわみなみ'],[24,420,'みなみのはし']]},
   {id:'subwayEW',name:'東西地下鉄線',color:0x7b4bb7,css:'#9a6bd6',type:'subway',y:-8.4,
-    points:[[-360,96],[-300,96],[-180,96],[-60,96],[60,96],[180,96],[300,96],[420,96]], /* v88 west terminus on land */
-    stations:[[-360,96,'うみにし'],[-300,96,'にし通り'],[-180,96,'にしまち南'],[-60,96,'まんなか西'],[60,96,'まんなか東'],[180,96,'ひがし通り'],[300,96,'かわひがし南'],[420,96,'ひがしのはし']]},
+    points:[[-424,124],[-392,112],[-360,96],[-300,96],[-180,96],[-60,96],[60,96],[180,96],[300,96],[420,96]], // v92 extended under the bay to Yumeshima (expo east gate)
+    stations:[[-424,124,'ゆめしま'],[-360,96,'うみにし'],[-300,96,'にし通り'],[-180,96,'にしまち南'],[-60,96,'まんなか西'],[60,96,'まんなか東'],[180,96,'ひがし通り'],[300,96,'かわひがし南'],[420,96,'ひがしのはし']]},
   {id:'south',name:'南港線',color:0xd9a514,css:'#e0aa16',type:'elevated',y:6.8,
     points:[[-54,90],[-90,162],[-126,234],[-162,306],[-198,378],[-222,438]],
     stations:[[-54,90,'みなみ口'],[-90,162,'しおかぜ'],[-126,234,'はまかぜ'],[-162,306,'みなと南'],[-198,378,'かわみなみ西'],[-222,438,'そらみなと']]}
@@ -598,6 +673,7 @@ function footprintClear(x,z,w,d,pad=0){
   if(maxX>-348&&minX<-282&&maxZ>12&&minZ<78)return false; // v69 movie park plot
   if(maxX>309&&minX<349&&maxZ>-262&&minZ<-188)return false; // v88 mall east of the canal
   if(maxX>186&&minX<264&&maxZ>-172&&minZ<-98)return false; // v88 castle + moat ring (buildings stood in the moat)
+  if(maxX>-170&&minX<-102&&maxZ>280&&minZ<344)return false; // v92 boat-race venue plot
   return true;
 }
 // v64 prop guard: street props (poles, trees, vending machines, benches,
@@ -618,6 +694,8 @@ function propClear(x,z,r=0){
     for(let i=0;i<route.pts.length-1;i++)
       if(distToSegment(x,z,route.pts[i][0],route.pts[i][1],route.pts[i+1][0],route.pts[i+1][1]).dist<10.5+r)return false;
   if(isWaterAt(x,z))return false;
+  if(x>-170&&x<-102&&z>280&&z<344)return false; // v92 race venue plot
+  if(x>=-436&&x<=-356&&z>=132&&z<=148)return false; // v92 expo causeway road
   if(alleyAt(x,z,r))return false; // v91 keep alleys clear to drive/walk through
   const exp=expresswayInfo(x,z);
   if(exp.ramp.dist<8.5+r&&exp.ramp.height<4.5)return false; // low ramp = road surface
@@ -841,35 +919,82 @@ function segmentRail(a,b,offset,y,mat=steelMat,parent=scene){
   segmentStrip([450,-450],[450,450],23,.06,segmentRoadMat,scene,.07);
   segmentStrip([-360,-450],[450,-450],23,.065,segmentRoadMat,scene,.07);
   segmentStrip([-360,450],[450,450],23,.065,segmentRoadMat,scene,.07);
-  // Bridge decks, parapets and piers
+  // v92 arched bridge decks (instanced segments following
+  // bridgeProfile): deck top 4.2m over rivers/canal, 2.8m over the
+  // entertainment canal, so boats pass underneath in the centre
+  // channel instead of over the deck. One instanced draw each for
+  // decks, parapets, glow rails and piers.
   const bridgeGlow=nightGlowMat(0x38c8ff,.08,2.1),bridgeGlow2=nightGlowMat(0xff5aa8,.06,1.8);
-  const bridge=(x,z,w,d)=>{
-    box(w,.65,d,concreteMat,x,.18,z,scene,false);
-    if(w<d){box(.65,1.0,d,steelMat,x-w/2+.35,.85,z,scene,false);box(.65,1.0,d,steelMat,x+w/2-.35,.85,z,scene,false);
-      box(.16,.16,d,bridgeGlow,x-w/2+.35,1.42,z,scene,false);box(.16,.16,d,bridgeGlow2,x+w/2-.35,1.42,z,scene,false);}
-    else{box(w,1.0,.65,steelMat,x,.85,z-d/2+.35,scene,false);box(w,1.0,.65,steelMat,x,.85,z+d/2-.35,scene,false);
-      box(w,.16,.16,bridgeGlow,x,1.42,z-d/2+.35,scene,false);box(w,.16,.16,bridgeGlow2,x,1.42,z+d/2-.35,scene,false);}
-  };
-  for(const r of ROADS){
-    bridge(r,GEO.yodo.center,25,78);bridge(r,GEO.yamato.center,25,68);
-    bridge(GEO.canal.center,r,42,25);
-    for(const pz of[GEO.yodo.center-18,GEO.yodo.center+18,GEO.yamato.center-15,GEO.yamato.center+15])
-      cyl(1.4,1.8,2.4,concreteMat,r,-.7,pz,scene,10);
+  {
+    const deckT=[],parT=[],glowT=[],pierT=[];
+    const segLen=5.5;
+    for(const c of BRIDGE_CROSSINGS){
+      const dir=c.kind==='ns'?[0,1]:c.kind==='ew'?[1,0]:[c.dx,c.dz];
+      const yaw=Math.atan2(dir[0],dir[1]);
+      const lat=[dir[1],-dir[0]];
+      const origin=c.kind==='ns'?[c.at,c.center]:c.kind==='ew'?[c.center,c.at]
+        :[c.a[0]+c.dx*c.s0,c.a[1]+c.dz*c.s0];
+      for(let along=-c.supNeg+segLen/2;along<c.supPos;along+=segLen){
+        const h=bridgeProfile(c,along);
+        if(h<.04)continue;
+        const slope=(bridgeProfile(c,along+1.5)-bridgeProfile(c,along-1.5))/3;
+        const cx=origin[0]+dir[0]*along,cz=origin[1]+dir[1]*along;
+        deckT.push([cx,h-.30,cz,yaw,slope,c.width,.60,segLen+.35]);
+        for(const side of[-1,1]){
+          const px=cx+lat[0]*side*(c.width/2-.35),pz=cz+lat[1]*side*(c.width/2-.35);
+          parT.push([px,h+.50,pz,yaw,slope,.55,1.0,segLen+.3]);
+          (side<0?glowT:glowT).push([px,h+1.06,pz,yaw,slope,.16,.16,segLen+.3,side]);
+        }
+      }
+      // piers at the plateau edges, clear of the centre channel
+      for(const along of[-c.plateau-2,c.plateau+2]){
+        const h=bridgeProfile(c,along);
+        for(const side of[-1,1]){
+          const px=origin[0]+dir[0]*along+lat[0]*side*(c.width/2-2.2);
+          const pz=origin[1]+dir[1]*along+lat[1]*side*(c.width/2-2.2);
+          pierT.push([px,(h-.6-1.2)/2,pz,Math.max(.5,h+.6)]);
+        }
+      }
+    }
+    const m4=new THREE.Matrix4(),v=new THREE.Vector3(),sc=new THREE.Vector3();
+    const fill=(list,mat,geo)=>{
+      const im=new THREE.InstancedMesh(geo,mat,list.length);
+      list.forEach((t,i)=>{
+        const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.atan(t[4]),t[3],0,'YXZ'));
+        m4.compose(v.set(t[0],t[1],t[2]),q,sc.set(t[5],t[6],t[7]));
+        im.setMatrixAt(i,m4);
+      });
+      im.receiveShadow=true;scene.add(im);return im;
+    };
+    fill(deckT,concreteMat,new THREE.BoxGeometry(1,1,1));
+    fill(parT,steelMat,new THREE.BoxGeometry(1,1,1));
+    // glow rails: two colours by side, split the list
+    const glowL=glowT.filter(t=>t[8]<0),glowR=glowT.filter(t=>t[8]>0);
+    fill(glowL,bridgeGlow,new THREE.BoxGeometry(1,1,1));
+    fill(glowR,bridgeGlow2,new THREE.BoxGeometry(1,1,1));
+    const piers=new THREE.InstancedMesh(new THREE.CylinderGeometry(1.15,1.45,1,10),concreteMat,pierT.length);
+    {const q=new THREE.Quaternion();
+     pierT.forEach((t,i)=>{m4.compose(v.set(t[0],t[1],t[2]),q,sc.set(1,t[3],1));piers.setMatrixAt(i,m4);});}
+    scene.add(piers);
   }
-  // Port causeway across the bay edge
-  bridge(GEO.bayX-28,-18,92,25);
+  // Port causeway across the bay edge (low deck; boats bump it, the
+  // cargo route runs west of its end)
+  box(92,.65,25,concreteMat,GEO.bayX-28,.18,-18,scene,false);
+  box(92,1.0,.65,steelMat,GEO.bayX-28,.85,-18-12.15,scene,false);
+  box(92,1.0,.65,steelMat,GEO.bayX-28,.85,-18+12.15,scene,false);
+  box(92,.16,.16,bridgeGlow,GEO.bayX-28,1.42,-18-12.15,scene,false);
+  box(92,.16,.16,bridgeGlow2,GEO.bayX-28,1.42,-18+12.15,scene,false);
   // Central entertainment canal: stone banks, promenades, arched road bridges.
   for(const bz of[GEO.doton.minZ-2.2,GEO.doton.maxZ+2.2]){
     box(GEO.doton.maxX-GEO.doton.minX+16,1.25,3.4,concreteMat,0,.28,bz,scene,false);
     box(GEO.doton.maxX-GEO.doton.minX+16,.16,5.6,stdMat(0xb9ac93,.95),0,.10,bz+(bz<GEO.doton.center?-4.4:4.4),scene,false);
   }
   for(const bx of[-180,-90,0,90,180]){
-    bridge(bx,GEO.doton.center,25,24);
-    for(const side of[-1,1]){ // gentle arch + lantern posts on each bridge
-      const arch=box(.5,.5,23,steelMat,bx+side*11.8,1.75,GEO.doton.center,scene,false);arch.rotation.x=.0;
-      for(const lz of[-8,0,8]){cyl(.07,.09,3.4,steelMat,bx+side*11.6,2.4,GEO.doton.center+lz,scene,7);
+    for(const side of[-1,1]){ // lantern posts on the arched deck (top 2.8m)
+      for(const lz of[-8,0,8]){const lh=bridgeProfile({plateau:7,supNeg:16,supPos:16,h:2.8},lz);
+        cyl(.07,.09,3.4,steelMat,bx+side*10.9,lh+1.7,GEO.doton.center+lz,scene,7);
         const lamp=new THREE.Mesh(cachedGeo('canalLamp',()=>new THREE.SphereGeometry(.30,10,8)),nightGlowMat(0xffc98a,.25,2.4));
-        lamp.position.set(bx+side*11.6,4.25,GEO.doton.center+lz);scene.add(lamp);}
+        lamp.position.set(bx+side*10.9,lh+3.55,GEO.doton.center+lz);scene.add(lamp);}
     }
   }
 }
@@ -1287,6 +1412,7 @@ let ferris;
 // dome to the east, aquarium / ferris / airport to the south). Fictional
 // name, no real logos or characters.
 const PARK={x:-315,z:45,gate:new THREE.Vector3(-286,0,45),points:[],floats:[],flags:[],staff:[],soundT:2,bgmStep:0};
+const VENUE_ANIM={raceBoats:[],fountain:null,flagsGroup:null,flags:[],raceMsgCd:0}; // v92 animated venue objects (dynamic roots)
 let parkRide=null;
 {
   const L=id=>LANDMARKS.find(l=>l.id===id);
@@ -1815,6 +1941,326 @@ let parkRide=null;
       signMatFor(['新作映画','パレード','グッズ','レストラン','コースター','観覧車'][i],'#315a8c','double'));
       post.position.set(-303+i*3.6,2.6,27.2);scene.add(post);}
   }
+  // --- v92: boat-race venue (Suminoe side) + expo island (Yumeshima
+  // side). Fictional names. Real proportions compressed: race pool with
+  // stands/floodlights/fountain and 6 racing boats; expo island with a
+  // big roof ring, pavilions inside, central forest, south water
+  // feature, west arena + transport terminal, east/west gates.
+  try{
+    const seatMat=stdMat(0x2e6da4,.85),seatMat2=stdMat(0xc62828,.85);
+    const waterMat2=new THREE.MeshPhysicalMaterial({color:0x2e86b8,roughness:.12,metalness:.02,clearcoat:.7,envMapIntensity:.7,emissive:0x07304a,emissiveIntensity:.4});
+    // ===== boat-race venue =====
+    box(62,.18,60,concreteMat,-135,.09,312,scene,false); // venue slab inside the block
+    {const rim=cyl(1,1,.38,concreteMat,RACE_POOL.x,.19,RACE_POOL.z,scene,36);rim.scale.set(RACE_POOL.rx+1.1,1,RACE_POOL.rz+1.1);}
+    {const pool=cyl(1,1,.14,waterMat2,RACE_POOL.x,.16,RACE_POOL.z,scene,36);pool.scale.set(RACE_POOL.rx,1,RACE_POOL.rz);pool.castShadow=false;}
+    {const isle=cyl(1,1,.30,parkMat,RACE_POOL.x,.24,RACE_POOL.z,scene,28);isle.scale.set(6.6,1,10.6);} // centre island
+    // fountain on the centre island (animated jets)
+    {const fg=new THREE.Group();fg.position.set(RACE_POOL.x,.4,RACE_POOL.z);scene.add(fg);VENUE_ANIM.fountain=fg;
+     cyl(1.5,1.8,.5,concreteMat,0,.25,0,fg,16);
+     const jetMat=new THREE.MeshBasicMaterial({color:0xdff4ff,transparent:true,opacity:.55,depthWrite:false});
+     for(let i=0;i<7;i++){const a=i/7*Math.PI*2;
+       const jet=new THREE.Mesh(new THREE.ConeGeometry(i?0.34:0.5,i?2.6:3.8,8),jetMat);
+       jet.position.set(Math.cos(a)*(i?1.1:0),(i?1.3:1.9)+.4,Math.sin(a)*(i?1.1:0));
+       jet.rotation.z=Math.cos(a)*.35;jet.rotation.x=-Math.sin(a)*.35;fg.add(jet);}}
+    // course buoys + fence
+    {const buoys=new THREE.InstancedMesh(new THREE.SphereGeometry(.34,9,7),stdMat(0xffffff,.6),28);
+     const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),v=new THREE.Vector3(),sc=new THREE.Vector3(1,1,1),col=new THREE.Color();
+     for(let i=0;i<28;i++){const a=i/28*Math.PI*2;
+       m4.compose(v.set(RACE_POOL.x+Math.cos(a)*14.6,.30,RACE_POOL.z+Math.sin(a)*19.6),q,sc);
+       buoys.setMatrixAt(i,m4);buoys.setColorAt(i,col.setHex(i%4?0xffffff:0xef6c00));}
+     scene.add(buoys);
+     const fence=new THREE.Mesh(new THREE.TorusGeometry(1,.045,6,64),steelMat);
+     fence.rotation.x=Math.PI/2;fence.scale.set(RACE_POOL.rx+1.6,RACE_POOL.rz+1.6,1);
+     fence.position.set(RACE_POOL.x,.95,RACE_POOL.z);scene.add(fence);}
+    // east grandstand: stepped tiers, roof, sign (faces the pool)
+    for(let i=0;i<4;i++)box(3.2,1.7+i*1.6,34,i%2?seatMat2:seatMat,-116.6+i*3.1,(1.7+i*1.6)/2,307,scene,false);
+    box(1.2,9.4,34,stdMat(0xd8d2c2,.85),-106.2,4.7,307,scene,false);
+    box(14.5,.55,36.5,steelMat,-111.8,10.1,307,scene,false);
+    for(const cz of[291,307,323])cyl(.22,.28,10,steelMat,-117.6,5,cz,scene,8);
+    collide(-111.5,307,6.5,17.5);
+    sign('なにわボートレース','#0d4d66',14,2.6,-106.9,8.2,307,-Math.PI/2);
+    // north stand + big screen south + clock tower
+    box(24,3.2,3.4,seatMat,-138,1.6,286.4,scene,false);
+    box(25,.5,5,steelMat,-138,5.6,286.4,scene,false);
+    collide(-138,286.4,12.5,2.2);
+    box(12,6.5,.8,darkMat,-138,5.2,337.5,scene,false);
+    sign('レース中継','#123a5c',11,2.2,-138,5.6,337.0,Math.PI);
+    collide(-138,337.5,6.5,1.2);
+    box(3.4,11,3.4,stdMat(0xe8e2d4,.8),-108,5.5,330,scene,false);
+    {const clock=cyl(1.5,1.5,.3,whiteMat,-109.8,9.6,330,scene,20);clock.rotation.z=Math.PI/2;}
+    sign('スタート','#c62828',6,1.3,-109.9,7.6,330,-Math.PI/2);
+    collide(-108,330,2,2);
+    // floodlights (night racing)
+    for(const [fx,fz] of [[-160,288],[-160,336],[-120,288],[-120,336]]){
+      cyl(.16,.24,14,steelMat,fx,7,fz,scene,8);
+      box(2.6,1.1,.4,darkMat,fx,14.2,fz,scene,false);
+      for(let i=-1;i<=1;i++){const lamp=new THREE.Mesh(cachedGeo('floodLamp',()=>new THREE.SphereGeometry(.30,9,7)),
+        nightGlowMat(0xfff2c8,.30,2.8));lamp.position.set(fx+i*.85,14.2,fz+(fz<312?.35:-.35));scene.add(lamp);}
+    }
+    // entrance gate east + ticket booths + parking stripes south-east
+    for(const gz of[302,312]){box(1.8,7.5,1.8,stdMat(0xf2e3c2,.8),-102.5,3.75,gz,scene,false);collide(-102.5,gz,1.1,1.1);}
+    box(1.2,1.5,12,seatMat,-102.5,7.6,307,scene,false);
+    sign('なにわボートレース場','#0d4d66',14,2.4,-101.8,7.6,307,Math.PI/2);
+    for(const bz of[297,317]){box(3,2.8,3,stdMat(0x315a8c,.7),-104,1.4,bz,scene,false);collide(-104,bz,1.7,1.7);
+      sign('チケット','#0d4d66',4.5,1.1,-102.4,3.4,bz,Math.PI/2);}
+    for(let i=0;i<7;i++)box(.28,.06,6,whiteMat,-122+i*3.4,.22,339,scene,false);
+    // 6 racing boats (animated in updateVenue)
+    {const cols=[0xf5f5f5,0x212121,0xc62828,0x1565c0,0xfdd835,0x2e7d32];
+     cols.forEach((c,i)=>{
+       const g=new THREE.Group();scene.add(g);
+       const hm=new THREE.MeshStandardMaterial({color:c,roughness:.4,metalness:.1});
+       box(1.15,.5,3.6,hm,0,.28,0,g,false);
+       const bow=new THREE.Mesh(new THREE.ConeGeometry(.58,1.3,4),hm);
+       bow.rotation.x=Math.PI/2;bow.rotation.y=Math.PI/4;bow.position.set(0,.28,2.4);bow.scale.set(1,1,.6);g.add(bow);
+       box(.8,.34,1.5,whiteMat,0,.62,-.5,g,false);
+       const drv=new THREE.Mesh(cachedGeo('raceDriver',()=>new THREE.CapsuleGeometry(.24,.5,3,8)),
+         new THREE.MeshStandardMaterial({color:c,roughness:.7}));
+       drv.position.set(0,.95,-.55);g.add(drv);
+       const wake=new THREE.Mesh(planeGeo(1.7,5.5),
+         new THREE.MeshBasicMaterial({color:0xeaf6ff,transparent:true,opacity:.35,depthWrite:false}));
+       wake.rotation.x=-Math.PI/2;wake.position.set(0,.06,-4.4);g.add(wake);
+       VENUE_ANIM.raceBoats.push({g,phase:i*(Math.PI*2/6),speed:.62+i*.035,seed:i*1.7});
+     });}
+    // ===== expo island =====
+    {const isl=cyl(EXPO.r,EXPO.r+1.2,.8,concreteMat,EXPO.x,-.28,EXPO.z,scene,44);isl.castShadow=false;}
+    {const grass=cyl(46.5,46.5,.16,parkMat,EXPO.x,.10,EXPO.z,scene,44);grass.castShadow=false;}
+    {const wall=new THREE.Mesh(new THREE.TorusGeometry(EXPO.r,.55,8,56),concreteMat);
+     wall.rotation.x=Math.PI/2;wall.position.set(EXPO.x,.02,EXPO.z);scene.add(wall);
+     const foam=new THREE.Mesh(new THREE.TorusGeometry(EXPO.r+1.1,.34,6,56),
+       new THREE.MeshBasicMaterial({color:0xdff2fb,transparent:true,opacity:.5,depthWrite:false}));
+     foam.rotation.x=Math.PI/2;foam.position.set(EXPO.x,.07,EXPO.z);scene.add(foam);}
+    // causeway to the shore (arched bridge deck built with BRIDGE_CROSSINGS)
+    box(82,.5,16,concreteMat,-396,-.02,140,scene,false);
+    segmentStrip([-434,140],[-358,140],13,.30,segmentRoadMat,scene,.07);
+    for(let i=0;i<5;i++){const lx=-428+i*16;
+      for(const side of[-1,1]){cyl(.07,.09,4.2,steelMat,lx,2.1,140+side*7.4,scene,7);
+        const lamp=new THREE.Mesh(cachedGeo('canalLamp',()=>new THREE.SphereGeometry(.30,10,8)),
+          nightGlowMat(0xffc98a,.25,2.4));lamp.position.set(lx,4.35,140+side*7.4);scene.add(lamp);}}
+    // grand roof ring: wooden columns + deck + roof (instanced)
+    {const woodMat=stdMat(0xa97c50,.9),woodMat2=stdMat(0xc49a68,.9);
+     const cols=new THREE.InstancedMesh(new THREE.CylinderGeometry(.5,.6,1,8),woodMat,88);
+     const deck=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),woodMat2,56);
+     const roof=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),woodMat,56);
+     const m4=new THREE.Matrix4(),v=new THREE.Vector3(),sc=new THREE.Vector3();
+     let ci=0;
+     for(let i=0;i<44;i++){const a=i/44*Math.PI*2;
+       for(const rr of[31.5,39.5]){
+         const q=new THREE.Quaternion();
+         m4.compose(v.set(EXPO.ringX+Math.cos(a)*rr,3.5,EXPO.ringZ+Math.sin(a)*rr),q,sc.set(1,7,1));
+         cols.setMatrixAt(ci++,m4);}}
+     for(let i=0;i<56;i++){const a=i/56*Math.PI*2;
+       const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,Math.atan2(Math.cos(a),Math.sin(a)),0));
+       m4.compose(v.set(EXPO.ringX+Math.cos(a)*EXPO.ringR,7.0,EXPO.ringZ+Math.sin(a)*EXPO.ringR),q,sc.set(4.2,.7,9.6));
+       deck.setMatrixAt(i,m4);
+       m4.compose(v.set(EXPO.ringX+Math.cos(a)*EXPO.ringR,8.7,EXPO.ringZ+Math.sin(a)*EXPO.ringR),q,sc.set(4.2,.35,10.6));
+       roof.setMatrixAt(i,m4);}
+     cols.castShadow=deck.castShadow=roof.castShadow=true;
+     scene.add(cols,deck,roof);
+     const glowIn=new THREE.Mesh(new THREE.TorusGeometry(31.2,.15,6,64),nightGlowMat(0x38c8ff,.10,2.4));
+     glowIn.rotation.x=Math.PI/2;glowIn.position.set(EXPO.ringX,6.5,EXPO.ringZ);scene.add(glowIn);
+     const glowOut=new THREE.Mesh(new THREE.TorusGeometry(39.9,.13,6,64),nightGlowMat(0xffb36b,.10,2.4));
+     glowOut.rotation.x=Math.PI/2;glowOut.position.set(EXPO.ringX,7.9,EXPO.ringZ);scene.add(glowOut);}
+    // ring stair towers + sign
+    for(let i=0;i<4;i++){const a=i*Math.PI/2;
+      const tx=EXPO.ringX+Math.cos(a)*EXPO.ringR,tz=EXPO.ringZ+Math.sin(a)*EXPO.ringR;
+      box(5,8.6,5,glassTowerMat,tx,4.3,tz,scene,false);collide(tx,tz,2.8,2.8);}
+    sign('大屋根リング','#7a4a21',12,2.2,EXPO.ringX+EXPO.ringR+2.8,6.4,EXPO.ringZ,Math.PI/2);
+    // pavilions inside the ring: ALL of them, enterable. 32 pavilions
+    // (signature-like / theme / commons / fictional-country) in two
+    // rings around the forest, each hollow with a door facing the
+    // centre, an exhibit inside and its own shape/colour. Names are
+    // fictional; layout echoes the real expo (pavilions inside the
+    // ring, commons and country pavilions around).
+    {const names=[
+       'いのちのあかり館','いのちのうみ館','いのちのそら館','いのちのもり館',
+       'いのちのゆめ館','いのちのひかり館','いのちのわ館','いのちのたね館',
+       'うみかぜ館','そらいろ館','みらい都市館','ロボット館',
+       '宇宙館','食の館','健康館','エネルギー館',
+       'コモンズA','コモンズB','コモンズC','コモンズD','コモンズE',
+       'ほしくに館','つきくに館','かぜくに館','うみくに館','もりくに館',
+       'ゆきくに館','さばくくに館','しまくに館','やまくに館','かわくに館','はなくに館'];
+     const cols=[0xe53935,0x1e88e5,0xfdd835,0x43a047,0xfb8c00,0x8e24aa,0x00acc1,0xec407a,0x5e35b1,0x00897b];
+     const wallCollider=(gx,gz,yaw,lx,lz,hx,hz)=>{
+       const cos=Math.cos(yaw),sin=Math.sin(yaw);
+       const cx=gx+cos*lx+sin*lz,cz=gz-sin*lx+cos*lz;
+       const ex=Math.abs(cos)*hx+Math.abs(sin)*hz,ez=Math.abs(sin)*hx+Math.abs(cos)*hz;
+       colliders.push({rot:true,cx,cz,hx,hz,cos,sin,minX:cx-ex,maxX:cx+ex,minZ:cz-ez,maxZ:cz+ez});
+     };
+     VENUE_ANIM.pavilions=[];
+     names.forEach((name,i)=>{
+       const inner=i<12;
+       const a=inner?(i/12)*Math.PI*2+.12:((i-12)/20)*Math.PI*2+.35;
+       let rr=inner?18:26.5;
+       if(!inner&&Math.hypot(EXPO.ringX+Math.cos(a)*rr-EXPO.pondX,EXPO.ringZ+Math.sin(a)*rr-EXPO.pondZ)<14)rr=21.5; // keep clear of the water feature
+       const px=EXPO.ringX+Math.cos(a)*rr,pz=EXPO.ringZ+Math.sin(a)*rr;
+       const yaw=Math.atan2(-Math.cos(a),-Math.sin(a)); // local +z faces the centre (door side)
+       const w=inner?5.6:6.6,d=inner?5.0:5.6,h=4.0+(i%5)*.85;
+       const mat=new THREE.MeshStandardMaterial({color:cols[i%cols.length],roughness:.55,metalness:.08});
+       const g=new THREE.Group();g.position.set(px,0,pz);g.rotation.y=yaw;scene.add(g);
+       const T=.35; // wall thickness
+       const wall=(lx,ly,lz,sx,sy,sz,m=mat)=>{const b=box(sx,sy,sz,m,lx,ly,lz,g);markShootable(b,'building');return b;};
+       wall(0,h/2+.15,-d/2,w,h,T);                       // back wall
+       wall(-w/2,h/2+.15,0,T,h,d);wall(w/2,h/2+.15,0,T,h,d); // side walls
+       const doorW=2.3,segW=(w-doorW)/2;
+       wall(-(doorW/2+segW/2),h/2+.15,d/2,segW,h,T);     // front wall L
+       wall(doorW/2+segW/2,h/2+.15,d/2,segW,h,T);        // front wall R
+       wall(0,h-.55,d/2,doorW,1.1,T);                    // lintel over the door
+       box(w,.22,d,concreteMat,0,.11,0,g,false);         // floor
+       box(w+.7,.4,d+.7,whiteMat,0,h+.35,0,g,false);     // roof slab
+       if(i%4===0){const dome=new THREE.Mesh(new THREE.SphereGeometry(w*.52,16,10,0,Math.PI*2,0,Math.PI/2),mat);
+         dome.position.set(0,h+.5,0);dome.scale.y=.62;dome.castShadow=true;g.add(dome);}
+       else if(i%4===1){const cone=new THREE.Mesh(new THREE.ConeGeometry(w*.64,3.0,6),mat);
+         cone.position.set(0,h+2.0,0);cone.castShadow=true;g.add(cone);}
+       else if(i%4===2){cyl(w*.30,w*.36,2.6,mat,0,h+1.8,0,g,14);
+         const orb=new THREE.Mesh(cachedGeo('pavOrb',()=>new THREE.SphereGeometry(.8,12,9)),nightGlowMat(cols[(i+3)%cols.length],.15,1.8));
+         orb.position.set(0,h+3.6,0);g.add(orb);}
+       else box(w*.66,1.5,d*.66,mat,0,h+1.25,0,g,false);
+       // interior exhibit: pedestal + glowing piece + screen + light strip
+       box(1.5,1.05,1.5,whiteMat,0,.65,-.9,g,false);
+       const piece=new THREE.Mesh(cachedGeo('pavPiece',()=>new THREE.IcosahedronGeometry(.72,1)),
+         nightGlowMat(cols[(i+5)%cols.length],.22,1.9));
+       piece.position.set(0,1.95,-.9);g.add(piece);
+       box(w*.72,1.9,.14,darkMat,0,h*.58,-d/2+T+.10,g,false);
+       box(w*.66,1.65,.06,nightGlowMat(0xbfe3ff,.14,1.7),0,h*.58,-d/2+T+.19,g,false);
+       box(w*.8,.14,.3,nightGlowMat(0xfff2c8,.2,2.0),0,h-.25,0,g,false);
+       for(const sx of[-1,1])box(.9,.75,.9,whiteMat,sx*(w/2-1.0),.5,.9,g,false); // side plinths
+       // door sign + queue rails outside
+       const sgn=new THREE.Mesh(planeGeo(Math.min(6.2,w),1.35),signMatFor(name,'#37474f','double raw'));
+       sgn.position.set(0,h-.02,d/2+T+.06);g.add(sgn);
+       for(const sx of[-1,1]){box(.07,.85,3.4,steelMat,sx*1.7,.55,d/2+1.9,g,false);
+         cyl(.05,.05,.85,steelMat,sx*1.7,.55,d/2+.4,g,6);cyl(.05,.05,.85,steelMat,sx*1.7,.55,d/2+3.4,g,6);}
+       // colliders: back / sides / front segments (door gap stays open)
+       wallCollider(px,pz,yaw,0,-d/2,w/2,T/2);
+       wallCollider(px,pz,yaw,-w/2,0,T/2,d/2);
+       wallCollider(px,pz,yaw,w/2,0,T/2,d/2);
+       wallCollider(px,pz,yaw,-(doorW/2+segW/2),d/2,segW/2,T/2);
+       wallCollider(px,pz,yaw,doorW/2+segW/2,d/2,segW/2,T/2);
+       const doorX=px+Math.sin(yaw)*(d/2+1.2),doorZ=pz+Math.cos(yaw)*(d/2+1.2);
+       VENUE_ANIM.pavilions.push({name,x:px,z:pz,doorX,doorZ,angle:a});
+     });}
+    // forest of tranquility (centre, instanced trees)
+    {const N=64,trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.18,.3,3,7),trunkMat,N);
+     const leaf=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.0,1),leafMat,N);
+     const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),v=new THREE.Vector3(),sc=new THREE.Vector3();
+     for(let i=0;i<N;i++){const a=srand(Math.PI*2),rr=Math.sqrt(srand(1))*11.5;
+       const tx=EXPO.ringX+Math.cos(a)*rr,tz=EXPO.ringZ+Math.sin(a)*rr,s2=srand(.8,1.35);
+       m4.compose(v.set(tx,1.5*s2,tz),q,sc.set(s2,s2,s2));trunk.setMatrixAt(i,m4);
+       m4.compose(v.set(tx,4.1*s2,tz),q,sc.set(s2,s2*.95,s2));leaf.setMatrixAt(i,m4);}
+     trunk.castShadow=leaf.castShadow=true;scene.add(trunk,leaf);
+     box(26,.10,3.4,concreteMat,EXPO.ringX,.20,EXPO.ringZ,scene,false);
+     box(3.4,.10,26,concreteMat,EXPO.ringX,.20,EXPO.ringZ,scene,false);
+     sign('静けさの森','#2e5b3a',9,1.8,EXPO.ringX+13.5,2.4,EXPO.ringZ,Math.PI/2);}
+    // south water feature
+    {const pond=cyl(EXPO.pondR,EXPO.pondR,.16,waterMat2,EXPO.pondX,.14,EXPO.pondZ,scene,28);pond.castShadow=false;
+     const rim=new THREE.Mesh(new THREE.TorusGeometry(EXPO.pondR,.28,7,36),concreteMat);
+     rim.rotation.x=Math.PI/2;rim.position.set(EXPO.pondX,.22,EXPO.pondZ);scene.add(rim);
+     const jet=new THREE.Mesh(new THREE.ConeGeometry(1.1,3.4,10),
+       new THREE.MeshBasicMaterial({color:0xdff4ff,transparent:true,opacity:.5,depthWrite:false}));
+     jet.position.set(EXPO.pondX,1.9,EXPO.pondZ);scene.add(jet);
+     sign('水景','#0d4d66',6,1.4,EXPO.pondX+8.6,1.8,EXPO.pondZ,Math.PI/2);}
+    // west arena + transport terminal
+    {const wall=cyl(1,1,5.2,stdMat(0xd8d2c2,.8),-516,2.6,158,scene,26);wall.scale.set(6.6,1,10.6);
+     markShootable(wall,'building');
+     const rim=new THREE.Mesh(new THREE.TorusGeometry(1,.5,7,36),seatMat);
+     rim.rotation.x=Math.PI/2;rim.scale.set(6.6,10.6,1);rim.position.set(-516,5.4,158);scene.add(rim);
+     collide(-516,158,7,11);
+     sign('なにわアリーナ','#315a8c',11,2.0,-509.2,4.2,158,Math.PI/2);
+     box(11,5,16,stdMat(0xb8c4cc,.85),-516,2.5,122,scene,false);
+     box(12,.6,17,steelMat,-516,5.3,122,scene,false);
+     collide(-516,122,6,8.5);
+     sign('交通ターミナル','#37474f',11,2.0,-510.2,4.0,122,Math.PI/2);
+     for(let i=0;i<4;i++)box(4,.06,2.6,whiteMat,-507,.20,116+i*4,scene,false);}
+    // east gate + station, west gate + pier
+    for(const gz of[132,148]){box(2,8.5,2,stdMat(0xf2e3c2,.8),-431,4.25,gz,scene,false);collide(-431,gz,1.3,1.3);}
+    box(1.4,1.7,18,seatMat2,-431,8.4,140,scene,false);
+    sign('東ゲート','#8a1f2d',10,2.2,-430.2,8.4,140,Math.PI/2);
+    sign('ゆめしま・なにわ万博','#8a1f2d',14,2.6,-430.2,5.6,140,Math.PI/2);
+    // east gate plaza: canopy, entry lanes with turnstiles, queue rails
+    box(10,.5,20,whiteMat,-434,6.4,140,scene,false);
+    for(const [cx2,cz2] of [[-438,132],[-438,148],[-430,132],[-430,148]])
+      cyl(.18,.24,6.4,steelMat,cx2,3.2,cz2,scene,8);
+    for(let i=0;i<6;i++){const lz=133.5+i*2.6;
+      box(2.6,1.05,.7,steelMat,-434,.55,lz,scene,false); // turnstile
+      box(.5,.5,.5,nightGlowMat(0x2eff7a,.25,2.0),-432.6,1.25,lz,scene,false);
+      box(5.5,.07,.07,steelMat,-437.5,.95,lz-1.3,scene,false);} // queue rail
+    box(16,.18,20,concreteMat,-434,.12,140,scene,false); // gate plaza slab
+    // covered walkway station -> east gate
+    {const wk=box(3.2,.3,17,whiteMat,-426,4.6,132,scene,false);wk.rotation.y=.5;
+     for(let i=0;i<4;i++)cyl(.12,.16,4.6,steelMat,-421-i*3.4,2.3,127+i*3.4,scene,7);}
+    box(17,1.2,13,concreteMat,-420,-.2,124,scene,false); // station deck on piles
+    box(15,5.5,9,glassTowerMat,-420,3.4,124,scene,false);
+    box(16,.6,10,steelMat,-420,6.5,124,scene,false);
+    collide(-420,124,8,5);
+    sign('ゆめしま駅','#1565c0',10,2.0,-420,4.6,128.8,0);
+    for(const gz of[134,146]){box(1.8,7,1.8,stdMat(0xf2e3c2,.8),-524,3.5,gz,scene,false);collide(-524,gz,1.2,1.2);}
+    box(1.2,1.5,14,seatMat,-524,7.2,140,scene,false);
+    sign('西ゲート','#315a8c',9,2.0,-524.8,7.2,140,-Math.PI/2);
+    sign('ゆめしま・なにわ万博','#315a8c',12,2.2,-524.8,5.2,140,-Math.PI/2);
+    // west gate plaza: canopy, lanes, path to the transport terminal
+    box(8,.5,16,whiteMat,-521,5.8,140,scene,false);
+    for(const [cx2,cz2] of [[-524,134],[-524,146],[-518,134],[-518,146]])
+      cyl(.16,.22,5.8,steelMat,cx2,2.9,cz2,scene,8);
+    for(let i=0;i<5;i++){const lz=135+i*2.6;
+      box(2.4,1.05,.7,steelMat,-521,.55,lz,scene,false);
+      box(.5,.5,.5,nightGlowMat(0x2eff7a,.25,2.0),-522.4,1.25,lz,scene,false);}
+    box(12,.18,16,concreteMat,-520,.12,140,scene,false);
+    box(3,.14,18,concreteMat,-512,.14,131,scene,false); // path toward terminal/arena
+    box(14,.5,8,concreteMat,-532,.05,140,scene,false); // west pier
+    // flags at the east gate (animated)
+    {const fg=new THREE.Group();scene.add(fg);VENUE_ANIM.flagsGroup=fg;
+     const cols=[0xe53935,0xfdd835,0x1e88e5,0x43a047,0xfb8c00,0x8e24aa];
+     for(let i=0;i<6;i++){const fz=133.5+i*2.6;
+       cyl(.05,.07,6.5,steelMat,-428,3.25,fz,fg,6);
+       const flag=box(.06,1.0,1.7,new THREE.MeshStandardMaterial({color:cols[i],roughness:.85,side:THREE.DoubleSide}),
+         -428,5.9,fz+.85,fg,false);
+       VENUE_ANIM.flags.push({obj:flag,seed:i*1.3});}}
+    // ===== expo shuttle bus (rideable) + car barrier =====
+    // Real access: private cars cannot enter Yumeshima; park-and-ride
+    // EV shuttle buses and the train (east gate) are the way in.
+    // Walking/cycling over the causeway is allowed in-game but far.
+    {const pts=[[-352,126],[-380,132],[-408,138],[-434,132],[-452,116],[-472,98],[-496,104],[-503,122]];
+     const segs=[];let total=0;
+     for(let i=0;i<pts.length-1;i++){const len=Math.hypot(pts[i+1][0]-pts[i][0],pts[i+1][1]-pts[i][1]);
+       segs.push({a:pts[i],b:pts[i+1],len,start:total});total+=len;}
+     const g=new THREE.Group();scene.add(g);
+     const bodyMat=new THREE.MeshStandardMaterial({color:0x2e9e6b,roughness:.38,metalness:.15});
+     const body=box(2.6,2.5,9.6,bodyMat,0,1.75,0,g);markShootable(body,'vehicle');
+     box(2.66,.95,9.0,glassMat,0,2.45,0,g,false); // window band
+     box(2.5,.7,.3,whiteMat,0,.85,4.85,g,false);
+     box(2.2,.62,.12,darkMat,0,2.95,4.86,g,false);
+     const dest=new THREE.Mesh(planeGeo(2.0,.5),signMatFor('万博シャトル','#123a2c','raw'));
+     dest.position.set(0,2.95,4.94);g.add(dest);
+     for(const side of[-1,1]){
+       const sideSign=new THREE.Mesh(planeGeo(5.6,1.0),signMatFor('ゆめしま万博シャトルバス','#123a2c','double raw'));
+       sideSign.position.set(side*1.34,1.55,0);sideSign.rotation.y=side*Math.PI/2;g.add(sideSign);
+       for(const wz of[-3.2,3.2]){const wheel=cyl(.52,.52,.36,darkMat,side*1.25,.52,wz,g,14);
+         wheel.rotation.z=Math.PI/2;}
+     }
+     const shuttle={g,pts,segs,total,s:0,dir:1,speed:0,dwell:6,angle:Math.PI/2,
+       stops:[{s:0,name:'ゆめしま駅前シャトル乗り場'},{s:segs[3].start,name:'東ゲート'},{s:total,name:'西ゲート・交通ターミナル'}],
+       nextStop:1,announced:-1};
+     VENUE_ANIM.shuttle=shuttle;
+     // stop shelters + signs
+     for(const [sx,sz,label] of [[-352,120,'シャトル乗り場'],[-438,124,'東ゲート シャトル'],[-503,114,'西ゲート シャトル']]){
+       box(5,.3,2.4,steelMat,sx,3.1,sz,scene,false);
+       for(const dx of[-2.2,2.2])cyl(.08,.1,3.1,steelMat,sx+dx,1.55,sz,scene,7);
+       box(3.6,.14,.6,trunkMat,sx,.6,sz,scene,false);
+       sign(label,'#123a2c',7,1.5,sx,3.9,sz,0);
+     }
+     // car barrier at the causeway east end (shuttle/train/walk/bike only)
+     for(const bz of[133,147]){box(.7,1.3,.7,stdMat(0xf2e3c2,.8),-356,.65,bz,scene,false);collide(-356,bz,.5,.5);}
+     {const arm=box(.22,.22,13.6,new THREE.MeshStandardMaterial({color:0xe53935,roughness:.6}),-356,1.25,140,scene,false);
+      for(let i=0;i<5;i++)box(.26,.26,1.4,whiteMat,-356,1.25,134.6+i*2.7,scene,false);}
+     sign('一般車両通行止め','#8a1f2d',9,1.8,-355.4,3.4,140,Math.PI/2);
+     sign('万博へは電車・シャトルバスで','#37474f',11,1.8,-355.4,2.1,140,Math.PI/2);
+     for(let i=0;i<4;i++){const cone=new THREE.Mesh(new THREE.ConeGeometry(.34,.82,10),stdMat(0xef6c00,.7));
+       cone.position.set(-354.6,.41,134.5+i*3.6);scene.add(cone);}
+     // park-and-ride lot on the shore side
+     box(26,.14,20,concreteMat,-340,.07,118,scene,false);
+     for(let i=0;i<6;i++)box(.24,.05,5.5,whiteMat,-350+i*4,.16,114,scene,false);
+     sign('パークアンドライド駐車場','#37474f',11,1.9,-340,3.6,107,0);
+    }
+  }catch(e){console.warn('[venue-build]',e);}
   // Exterior observation decks (walkable, railed).
   {
     const s=L('supertall'),t=L('tower');
@@ -3922,7 +4368,7 @@ function spawnTraffic(){
   makeCar(100.1,-58,0,{ai:false,color:0x7b1fa2,type:'muscle'});makeCar(-100.1,132,Math.PI,{ai:false,color:0x37474f,type:'pickup'});
   makeCar(190.1,132,0,{ai:false,color:0xd81b60,type:'convertible'});makeCar(-190.1,68,Math.PI,{ai:false,color:0x111111,type:'limousine'});
   makeCar(-190.1,-58,Math.PI,{ai:false,color:0x2e9e5b,type:'bus'});
-  for(const [x,z,a,t] of [[-164,-169.9,Math.PI/2,'kei'],[-150,-169.9,Math.PI/2,'suv'],[10.1,58,0,'van'],[-10.1,72,Math.PI,'taxi'],[100.1,-72,0,'sedan'],[-100.1,64,Math.PI,'hatch'],[190.1,58,0,'sports'],[-190.1,-64,Math.PI,'van'],
+  for(const [x,z,a,t] of [[-164,-169.9,Math.PI/2,'kei'],[-150,-169.9,Math.PI/2,'suv'],[10.1,74,0,'van'],[-10.1,72,Math.PI,'taxi'],[100.1,-72,0,'sedan'],[-100.1,64,Math.PI,'hatch'],[190.1,74,0,'sports'],[-190.1,-64,Math.PI,'van'],
     [10.1,-58,0,'taxi'],[-10.1,132,Math.PI,'sedan'],[100.1,222,0,'kei'],[-100.1,-222,Math.PI,'van'],[190.1,222,0,'suv'],[-190.1,222,Math.PI,'sedan'],
     [259.9,42,0,'truck'],[-280.1,132,Math.PI,'hatch'],[42,280.1,Math.PI/2,'sedan'],[-42,259.9,-Math.PI/2,'taxi'],[132,-259.9,Math.PI/2,'van'],
     [-132,-280.1,-Math.PI/2,'suv'],[222,100.1,Math.PI/2,'sports'],[-222,-10.1,-Math.PI/2,'sedan']]) // v62: more parked cars
@@ -8022,7 +8468,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:91,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:92,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,deck:player.deck?player.deck.id:null,deckShop:player.deckShop,
@@ -9055,6 +9501,7 @@ function stationLocal(st,pos){
   return {along:dx*st.tx+dz*st.tz,across:dx*st.nx+dz*st.nz};
 }
 function groundHeight(pos,currentY,elevated){
+  if(typeof player!=='undefined'&&player.ringDeck&&pos===player.pos)return 7.35; // v92 grand roof ring deck
   if(typeof player!=='undefined'&&player.deck&&pos===player.pos)return player.deck.y;
   if(typeof player!=='undefined'&&player.station&&pos===player.pos){
     const st=player.station,{along,across}=stationLocal(st,pos),aa=Math.abs(across),al=Math.abs(along);
@@ -9066,6 +9513,8 @@ function groundHeight(pos,currentY,elevated){
   }
   const deck=railDeckHeight(pos,currentY);
   if(deck!==null)return deck;
+  const bh=bridgeHeightAt(pos.x,pos.z); // v92 arched road bridges
+  const bridgeY=(bh>0&&(currentY>bh-2.4||bh<1.0))?bh:0;
   const exp=expresswayInfo(pos.x,pos.z);
   // v56: take the higher surface at ramp/deck junctions so a full loop
   // never dips where a ramp peels off; widths match the visual deck (17m).
@@ -9076,13 +9525,19 @@ function groundHeight(pos,currentY,elevated){
     // so neither driving the loop past a junction nor peeling off down a
     // ramp has a height step.
     const w=clamp((exp.deckDist-exp.ramp.dist+2)/4,0,1);
-    return lerp(EXP_H,exp.ramp.height,w);
+    return Math.max(lerp(EXP_H,exp.ramp.height,w),bridgeY);
   }
-  if(onRampSurface)return exp.ramp.height;
-  if(onDeckSurface)return EXP_H;
-  return 0;
+  if(onRampSurface)return Math.max(exp.ramp.height,bridgeY);
+  if(onDeckSurface)return Math.max(EXP_H,bridgeY);
+  return bridgeY;
 }
 function resolveCollisions(pos,radius,elevated,allowWater=false){
+  if(typeof player!=='undefined'&&player.ringDeck&&pos===player.pos){ // v92 railing clamp on the ring
+    const dx=pos.x-EXPO.ringX,dz=pos.z-EXPO.ringZ,d=Math.hypot(dx,dz)||1;
+    const rr=clamp(d,32.2,39.2);
+    pos.x=EXPO.ringX+dx/d*rr;pos.z=EXPO.ringZ+dz/d*rr;
+    return;
+  }
   if(typeof player!=='undefined'&&player.deck&&pos===player.pos){
     const d=player.deck;
     if(d.r){const dx=pos.x-d.x,dz=pos.z-d.z,dist=Math.hypot(dx,dz);
@@ -9110,6 +9565,22 @@ function resolveCollisions(pos,radius,elevated,allowWater=false){
   // anything clearly above street level (jump / platform / low flight)
   // is not blocked by ground-level walls. Two passes prevent corner traps.
   if(!onPlatform&&(pos.y??0)<3.2)for(let pass=0;pass<2;pass++)for(const c of colliders){
+    if(c.rot){ // v92 rotated wall (expo pavilions): push out in local space
+      if(pos.x<c.minX-radius||pos.x>c.maxX+radius||pos.z<c.minZ-radius||pos.z>c.maxZ+radius)continue;
+      const dxw=pos.x-c.cx,dzw=pos.z-c.cz;
+      let lx=c.cos*dxw-c.sin*dzw,lz=c.sin*dxw+c.cos*dzw;
+      const qx=clamp(lx,-c.hx,c.hx),qz=clamp(lz,-c.hz,c.hz);
+      const ddx=lx-qx,ddz=lz-qz,d2=ddx*ddx+ddz*ddz;
+      if(d2<radius*radius){
+        if(d2>0.0001){const d=Math.sqrt(d2);lx=qx+ddx/d*radius;lz=qz+ddz/d*radius;}
+        else{const left=Math.abs(lx+c.hx),right=Math.abs(c.hx-lx),top=Math.abs(lz+c.hz),bot=Math.abs(c.hz-lz);
+          const m=Math.min(left,right,top,bot);
+          if(m===left)lx=-c.hx-radius;else if(m===right)lx=c.hx+radius;
+          else if(m===top)lz=-c.hz-radius;else lz=c.hz+radius;}
+        pos.x=c.cx+c.cos*lx+c.sin*lz;pos.z=c.cz-c.sin*lx+c.cos*lz;
+      }
+      continue;
+    }
     const inset=Math.min(.38,(c.maxX-c.minX)*.18,(c.maxZ-c.minZ)*.18);
     const minX=c.minX+inset,maxX=c.maxX-inset,minZ=c.minZ+inset,maxZ=c.maxZ-inset;
     if(pos.x<minX-radius||pos.x>maxX+radius||pos.z<minZ-radius||pos.z>maxZ+radius)continue;
@@ -9469,7 +9940,7 @@ function updateFun(dt,now){
   if(player.wanted===0)fun.posterSeen=false;
   // taxi job
   if(player.mode==='drive'&&player.car&&player.car.type==='taxi'&&!fun.taxi&&Math.abs(player.car.speed)<2){
-    const lm=choice(LANDMARKS);fun.taxi={x:lm.x,z:lm.z,name:lm.name};
+    const lm=choice(LANDMARKS.filter(l=>l.id!=='expo'));fun.taxi={x:lm.x,z:lm.z,name:lm.name}; // v92 no cars to the expo
     message('タクシー客「'+lm.name+'までお願いします」',3.4);showSubtitle('客「急いでください」',1.8);}
   if(fun.taxi&&player.mode==='drive'&&player.car&&player.car.type==='taxi'){
     const d=Math.hypot(player.pos.x-fun.taxi.x,player.pos.z-fun.taxi.z);
@@ -9486,7 +9957,7 @@ function updateFun(dt,now){
     else if(fun.delivery.t<=0){message('配達は時間切れ…',2.6);fun.delivery=null;}}
   // checkpoint race in a fast car
   if(!fun.race&&player.mode==='drive'&&player.car&&Math.abs(player.car.speed)>27){
-    fun.race={pts:[0,1,2].map(()=>{const lm=choice(LANDMARKS);return{x:lm.x,z:lm.z,name:lm.name}}),i:0,t:0};
+    fun.race={pts:[0,1,2].map(()=>{const lm=choice(LANDMARKS.filter(l=>l.id!=='expo'));return{x:lm.x,z:lm.z,name:lm.name}}),i:0,t:0}; // v92
     message('レース開始！チェックポイント '+fun.race.pts[0].name,3.2);newsFlash('街中でレース目撃情報');liveStream('公道レース生配信');}
   if(fun.race){fun.race.t+=dt;const pt=fun.race.pts[fun.race.i];
     if(Math.hypot(player.pos.x-pt.x,player.pos.z-pt.z)<18){fun.race.i++;
@@ -10100,6 +10571,7 @@ function updateRouteBuses(dt,now){
       car.routeS=(car.routeS+car.speed*dt)%car.route.total;
       const pt=routePoint(car.route,car.routeS);
       car.group.position.set(pt.x+pt.fz*(car.kerbPull||0),0,pt.z-pt.fx*(car.kerbPull||0));
+      car.group.position.y=bridgeHeightAt(car.group.position.x,car.group.position.z); // v92
       car.angle+=angleDiff(pt.angle,car.angle)*Math.min(1,dt*3.2);car.group.rotation.y=car.angle;
       for(const w of car.wheels)w.rotation.x+=car.speed*dt/.44;
       car.brakeLight=true;if(car.tailMat)car.tailMat.color.setHex(0xffffff);
@@ -10119,7 +10591,8 @@ function updateRouteBuses(dt,now){
       car.dwell-=dt;car.speed=0;
       if(car.dwellStop){const dp=routePoint(car.route,car.routeS);
         car.kerbPull=lerp(car.kerbPull||0,3.4,1-Math.exp(-2.2*dt));
-        car.group.position.set(dp.x+dp.fz*(car.kerbPull||0),0,dp.z-dp.fx*(car.kerbPull||0));}
+        car.group.position.set(dp.x+dp.fz*(car.kerbPull||0),0,dp.z-dp.fx*(car.kerbPull||0));
+        car.group.position.y=bridgeHeightAt(car.group.position.x,car.group.position.z);} // v92
       const openTarget=car.dwell>.7?1:0;
       setBusDoors(car,clamp(car.doorOpen+(openTarget?dt*1.6:-dt*1.6),0,1));
       car.bodyGroup.position.y=lerp(car.bodyGroup.position.y,-.075,dt*3);
@@ -10173,6 +10646,7 @@ function updateRouteBuses(dt,now){
     const pullTarget=distToStop<34?3.4:0;
     car.kerbPull=lerp(car.kerbPull||0,pullTarget,1-Math.exp(-1.6*dt));
     car.group.position.set(pt.x+pt.fz*(car.kerbPull||0),0,pt.z-pt.fx*(car.kerbPull||0));
+    car.group.position.y=bridgeHeightAt(car.group.position.x,car.group.position.z); // v92
     car.angle+=angleDiff(pt.angle,car.angle)*Math.min(1,dt*3.2);
     car.group.rotation.y=car.angle;
     car.steerVisual=clamp(angleDiff(pt.angle,car.angle)*1.6,-.5,.5);
@@ -10547,6 +11021,7 @@ function alightTrain(){
 }
 function toggleEnter(){
   if(player.dead)return;
+  if(player.shuttle){alightShuttle();return;} // v92
   if(player.mode==='drive'){toggleCar();return;}
   if(player.mode==='boat'){toggleBoat();return;}
   if(player.mode==='fly'){toggleAircraft();return;}
@@ -11546,6 +12021,22 @@ function interact(){
     message('城・ツインタワー・ドーム・水族館・観覧車・ムービーパーク・運河の繁華街まで見渡せる。エレベーターで下りられる',3.4);
     return;
   }
+  if(player.shuttle){alightShuttle();return;} // v92
+  if(player.ringDeck){ // v92 down from the grand roof ring
+    const a=Math.atan2(player.pos.z-EXPO.ringZ,player.pos.x-EXPO.ringX);
+    player.ringDeck=false;
+    player.pos.set(EXPO.ringX+Math.cos(a)*29,0,EXPO.ringZ+Math.sin(a)*29);
+    player.vel.set(0,0,0);message('大屋根リングから下りた',2.2);beep(520,.08,'sine',.04);return;
+  }
+  if(player.mode==='walk'&&!player.station&&player.insideShop<0&&!player.insideHome){
+    const ra=ringTowerNear();
+    if(ra!==null){player.ringDeck=true;
+      player.pos.set(EXPO.ringX+Math.cos(ra)*EXPO.ringR,7.35,EXPO.ringZ+Math.sin(ra)*EXPO.ringR);
+      player.vel.set(0,0,0);
+      message('大屋根リングの上に上がった。ぐるっと歩いて万博会場を見渡せる。「調べる」で下りる',3.4);
+      beep(784,.12,'sine',.045);return;}
+    if(shuttleNear()){boardShuttle();return;}
+  }
   if(player.mode==='walk'&&player.insideShop<0&&!player.insideHome&&!player.station){
     const gi=nearestShopEntrance(); // v83 landmark gate wins over bus stops/cars at the door
     if(gi>=0&&shops[gi].landmark){enterShopByIndex(gi);return;}
@@ -11828,6 +12319,12 @@ function interactLabel(){
     if(Math.hypot(player.pos.x-d.elevator[0],player.pos.z-d.elevator[1])<4.6)return 'エレベーターで下りる';
     if(Math.hypot(player.pos.x-d.cafe[0],player.pos.z-d.cafe[1])<5)return '展望カフェ ¥700';
     return d.name+'：望遠鏡で全部のスポットが見える';}
+  if(player.shuttle)return 'シャトルバスを降りる'; // v92
+  if(player.ringDeck)return '大屋根リングから下りる'; // v92
+  if(player.mode==='walk'&&!player.station&&player.insideShop<0&&!player.insideHome){
+    if(ringTowerNear()!==null)return '大屋根リングに上がる';
+    if(shuttleNear())return '万博シャトルバスに乗る';
+  }
   if(player.mode==='walk'&&player.insideShop<0&&!player.insideHome&&!player.station){
     const gi=nearestShopEntrance();
     if(gi>=0&&shops[gi].landmark)return shops[gi].name+'に入る'; // v83 gate label first
@@ -12196,6 +12693,7 @@ function callOwnCar(){
   if(player.mode==='drive'&&player.car===ownCar){message('自分のスポーツカーに乗ってるよ',1.4);return;}
   if(player.mode==='train'||player.station){message('電車を降りてから呼んで',1.8);return;}
   if(player.mode==='boat'){message('船を降りてから呼んで',1.8);return;}
+  if(player.pos.x<-356&&player.pos.z>90&&player.pos.z<190){message('万博会場へ車は入れない。電車かシャトルバスで戻ってから呼んで',2.8);return;} // v92
   callCarCd=now+6;
   const base=player.insideHome?home.entrance:player.insideShop>=0?shops[player.insideShop].returnPos:player.pos;
   // nearest road lane beside the player, facing along the road
@@ -12321,6 +12819,33 @@ function updatePlayer(dt,now){
   if(player.combo>0){player.comboTimer-=dt;if(player.comboTimer<=0){player.combo=0;const el=$('combo');if(el)el.style.opacity=0;}}
   if(player.carjack){updateCarjack(dt,now);return;}
   if(parkRide){updateParkRide(dt,now);return;} // v69 theme park ride
+  if(player.shuttle&&VENUE_ANIM.shuttle){ // v92 expo shuttle passenger
+    const sh=VENUE_ANIM.shuttle;
+    const fwd=new THREE.Vector3(Math.sin(sh.angle),0,Math.cos(sh.angle));
+    player.pos.copy(sh.g.position).addScaledVector(fwd,1.2);player.pos.y=sh.g.position.y+.75;
+    player.vel.copy(fwd).multiplyScalar(sh.speed);
+    player.faceAngle=sh.angle;player.moveAmount=0;player.runAmount=0;
+    playerAvatar.visible=player.view!=='first';gun.visible=false;fist.visible=false;cockpit.visible=false;
+    if(playerRig.handGun)playerRig.handGun.visible=false;
+    if(playerAvatar.visible){
+      playerAvatar.position.copy(player.pos).y-=.17;playerAvatar.rotation.set(0,sh.angle,0);
+      poseHuman(playerRig,{phase:0,speed:0,moving:0,run:0,dt,aim:0,idle:now,seated:1});
+    }
+    if(player.view==='first'){
+      camera.position.copy(player.pos).addScaledVector(fwd,.4);camera.position.y+=1.35;
+      cameraPos.copy(camera.position);camKey='shuttleFirst';camPrevTarget=null;
+      firstPersonLook(sh.angle+Math.PI,-.02,dt,now,.75);
+    }else{
+      const dist=player.view==='far'?15:9.5;
+      const target=sh.g.position.clone();target.y+=1.8;
+      const desired=target.clone().add(new THREE.Vector3(Math.sin(player.yaw)*Math.cos(player.pitch)*dist,2.6-Math.sin(player.pitch)*dist*.55,Math.cos(player.yaw)*Math.cos(player.pitch)*dist));
+      cameraCollide(desired,target);
+      chaseCam('shuttle'+player.view,desired,target,dt,10);
+    }
+    if(engineGain)engineGain.gain.value=0;
+    if(skidGain)skidGain.gain.value=0;
+    return;
+  }
   if(player.reloading>0){player.reloading-=dt;if(player.reloading<=0)finishReload();}
   if(firing)shoot(now);
   if(!lookPointer&&document.pointerLockElement!==renderer.domElement){
@@ -12518,7 +13043,8 @@ function updatePlayer(dt,now){
     const run=wantRun&&player.stamina>2;
     player.stamina=clamp(player.stamina+(run&&player.vel.length()>2.75?-8*dt:9*dt),0,100);
     if(wantRun&&!run&&Math.random()<dt*.8)message('疲れた。少し歩いて回復',1.2);
-    const swimming=player.insideShop<0&&!player.insideHome&&!player.station&&isWaterAt(player.pos.x,player.pos.z)&&!isBridgeAt(player.pos.x,player.pos.z)&&!isPierAt(player.pos.x,player.pos.z,.55); // v91 pier edge counts as land: no swim pose on the deck
+    const _bh=bridgeHeightAt(player.pos.x,player.pos.z); // v92 swim under bridges, walk on them
+    const swimming=player.insideShop<0&&!player.insideHome&&!player.station&&isWaterAt(player.pos.x,player.pos.z)&&!isPierAt(player.pos.x,player.pos.z,.55)&&(_bh<.4||player.pos.y<_bh-1.5)&&!(_bh<.4&&isBridgeAt(player.pos.x,player.pos.z)&&player.pos.y>1.0);
     player.swimming=swimming;
     const speed=swimming?(run?3.55:2.55):(run?5.45:2.2); // v76 real swimming pace
     const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
@@ -12967,7 +13493,7 @@ function updatePlayer(dt,now){
       boat.angle+=steer*dt*clamp(Math.abs(boat.speed)/6,.16,.78)*(boat.speed<-.2?-1:1);
     const forward=new THREE.Vector3(Math.sin(boat.angle),0,Math.cos(boat.angle));
     const beforeBoat=g.position.clone();
-    const nx=clamp(g.position.x+forward.x*boat.speed*dt,-452,452);
+    const nx=clamp(g.position.x+forward.x*boat.speed*dt,-545,452); // v92 around the expo island
     const nz=clamp(g.position.z+forward.z*boat.speed*dt,-452,452);
     const curClear=boatHullClear(g.position.x,g.position.z,boat.angle); // v90
     if(curClear?boatHullClear(nx,nz,boat.angle):boatWaterAt(nx,nz)){g.position.x=nx;g.position.z=nz;} // v90 never trapped by an overlapping start
@@ -12975,7 +13501,9 @@ function updatePlayer(dt,now){
       // slide along the bank instead of sticking; never onto land
       if(boatHullClear(nx,g.position.z,boat.angle))g.position.x=nx;
       else if(boatHullClear(g.position.x,nz,boat.angle))g.position.z=nz;
-      else if(Math.abs(boat.speed)>2&&now>(boat.bumpCd||0)){boat.bumpCd=now+2.5;message('岸に当たった。バックで離れて',1.8);noiseBurst(.18,.12,300);shake=Math.min(1,shake+.25);damageBoat(boat,Math.abs(boat.speed)*1.6,g.position.clone().add(new THREE.Vector3(0,.5,0)),'crash');} // v68
+      else if(Math.abs(boat.speed)>2&&now>(boat.bumpCd||0)){boat.bumpCd=now+2.5;
+        const _bbh=bridgeHeightAt(g.position.x+forward.x*5,g.position.z+forward.z*5);
+        message(_bbh>.02&&_bbh<2.6?'橋に当たった。真ん中の高い所を通って':'岸に当たった。バックで離れて',1.8);noiseBurst(.18,.12,300);shake=Math.min(1,shake+.25);damageBoat(boat,Math.abs(boat.speed)*1.6,g.position.clone().add(new THREE.Vector3(0,.5,0)),'crash');} // v68
       boat.speed*=.45;
     }
     const wave=Math.sin(now*1.15+boat.phase)*.055+Math.sin(now*1.9+boat.phase*2.1)*.03;
@@ -13066,12 +13594,20 @@ function updatePlayer(dt,now){
     const moveAngle=car.angle+(car.slip||0);
     const dir=new THREE.Vector3(Math.sin(moveAngle),0,Math.cos(moveAngle));
     const forward=new THREE.Vector3(Math.sin(car.angle),0,Math.cos(car.angle));
+    const prevCarX=car.group.position.x; // v92 expo barrier crossing check
     car.group.position.addScaledVector(dir,car.speed*dt);
     const gy=groundHeight(car.group.position,car.group.position.y,car.elevated);
     car.group.position.y=lerp(car.group.position.y,gy,1-Math.pow(.001,dt));
     car.elevated=gy>4;
     const before=car.group.position.clone();
     resolveCollisions(car.group.position,car.type==='bus'?1.38:car.type==='truck'?1.28:1.12,car.elevated&&(onExpressway(car.group.position.x,car.group.position.z)||onRamp(car.group.position.x,car.group.position.z)));
+    // v92 private cars cannot enter Yumeshima (park-and-ride + shuttle/train only)
+    if(car.group.position.x<-356.8&&car.group.position.z>124&&car.group.position.z<156&&prevCarX>=-356.8){
+      car.group.position.x=-356.8;car.speed*=.25;
+      if(now>(player.barrierMsgCd||0)){player.barrierMsgCd=now+6;
+        message('一般車両通行止め。万博へは電車（ゆめしま駅）かシャトルバスで。徒歩・自転車は橋を渡れるけど遠い',4);
+        beep(220,.12,'square',.05);}
+    }
     if(before.distanceTo(car.group.position)>.25&&Math.abs(car.speed)>7){
       const impact=car.group.position.clone();impact.y+=.8;
       damagePlayer(Math.abs(car.speed)*.12,'車が大破した。');
@@ -13212,6 +13748,7 @@ function updateTraffic(dt){
     if(farCar&&car.ai&&!car.police&&(trafficTick+carIndex)%4!==0){const fx0=car.group.position.x,fz0=car.group.position.z;car.group.position.x+=Math.sin(car.moveAngle??car.angle)*car.speed*dt*4;car.group.position.z+=Math.cos(car.moveAngle??car.angle)*car.speed*dt*4;
       if(isWaterAt(car.group.position.x,car.group.position.z)&&!isBridgeAt(car.group.position.x,car.group.position.z)){car.group.position.x=fx0;car.group.position.z=fz0;car.dir*=-1;car.angle+=Math.PI;car.moveAngle=car.angle;} // v90 far update must not drive into water either
       if(car.group.position.x<GEO.bayX+14){car.group.position.x=GEO.bayX+16;car.dir*=-1;car.angle+=Math.PI;car.moveAngle=car.angle;}
+      car.group.position.y=bridgeHeightAt(car.group.position.x,car.group.position.z); // v92
       continue;}
     if(car===player.car||car.police||car.routeBus)continue;
     if(!car.ai){car.speed=lerp(car.speed,0,dt*2);continue;}
@@ -13289,6 +13826,7 @@ let targetSpeed=(car.cruise||(car.cruise=(car.perf?.cruise||11)*rand(.88,1.08)))
     }
     if(Math.abs(p.x)>445||Math.abs(p.z)>445||p.x<GEO.bayX+14){car.dir*=-1;car.angle+=Math.PI;p.x=clamp(p.x,GEO.bayX+16,440);p.z=clamp(p.z,-440,440);} // v90 traffic turns back at the shore, never drives on the sea
     car.group.rotation.y=angleLerp(car.group.rotation.y,car.moveAngle,1-Math.exp(-7*dt));
+    car.group.position.y=bridgeHeightAt(p.x,p.z); // v92 ride up over arched bridges
     if(car.lightMat&&(car.damage?.head||0)<=26)car.lightMat.color.setHex(worldState.hour<6.2||worldState.hour>17.6?0xfff3bd:0xd8d8c8); // v68
     car.bounce=(car.bounce||0)+dt*(2+Math.abs(car.speed)*.5);
     if(car.bodyGroup){
@@ -13352,6 +13890,7 @@ function updatePolice(dt,now){
         ?new THREE.Vector3(rx+(idx%2?5:-5),0,player.pos.z)
         :new THREE.Vector3(player.pos.x,0,rz+(idx%2?5:-5));
     }
+    if(player.pos.x<-360&&p.x>=-360)target.x=Math.max(target.x,-352); // v92 patrol cars stop at the expo barrier
     const toT=target.clone().sub(p);toT.y=0;
     const ahead=p.clone().add(new THREE.Vector3(Math.sin(car.angle),0,Math.cos(car.angle)).multiplyScalar(9));
     let avoid=0;for(const c of colliders){if(ahead.x>c.minX-1&&ahead.x<c.maxX+1&&ahead.z>c.minZ-1&&ahead.z<c.maxZ+1){avoid=(p.x<(c.minX+c.maxX)/2?-1:1)*.85;break;}}
@@ -13373,6 +13912,7 @@ function updatePolice(dt,now){
     if(car.tailMat)car.tailMat.color.setHex(car.reverseT>0||dist<11?0xffffff:0x8a8a8a);
     p.x+=Math.sin(car.angle)*car.speed*dt;p.z+=Math.cos(car.angle)*car.speed*dt;
     resolveCollisions(p,1.5,false);
+    p.y=bridgeHeightAt(p.x,p.z); // v92
     car.group.rotation.y=angleLerp(car.group.rotation.y,car.angle,1-Math.exp(-8*dt));car.group.rotation.z=0;
     car.bounce=(car.bounce||0)+dt*(2+Math.abs(car.speed)*.55);
     if(car.bodyGroup){
@@ -14374,8 +14914,10 @@ function makeBoat(route){
     box(3.6,1.7,2.6,new THREE.MeshStandardMaterial({color:cols[2],roughness:.7}),0,4.0,3.0,g);
     cyl(.42,.5,2.6,darkMat,0,4.6,-3.6,g,10); // funnel
   }else{
-    cyl(.06,.08,5.6,steelMat,0,4.2,2.6,g,8); // mast
-    box(1.7,.09,.09,steelMat,0,5.6,2.6,g,false);
+    cyl(.06,.08,2.3,steelMat,0,2.55,2.6,g,8); // v92 low mast: clears arched bridges (top ~3.4m at scale)
+    box(1.7,.09,.09,steelMat,0,3.35,2.6,g,false);
+    {const ml=new THREE.Mesh(cachedGeo('mastLight',()=>new THREE.SphereGeometry(.11,8,6)),nightGlowMat(0xfff2c8,.3,2.6));
+     ml.position.set(0,3.62,2.6);g.add(ml);}
   }
   const wakeMat=new THREE.MeshBasicMaterial({color:0xeaf6ff,transparent:true,opacity:.15,depthWrite:false});
   const wake=new THREE.Mesh(planeGeo(6.5,20),wakeMat);
@@ -14389,10 +14931,91 @@ function makeBoat(route){
   boats.push(boat);return boat;
 }
 // v90 bay ship clear of quay decks (was sailing through them)
-makeBoat({axis:'z',fixed:-454,min:-420,max:420,start:-260,dir:1,speed:6.2,color:0x37474f,scale:1.65,cargo:true});
+makeBoat({axis:'z',fixed:-542,min:-420,max:420,start:-260,dir:1,speed:6.2,color:0x37474f,scale:1.65,cargo:true}); // v92 west of the expo island
 makeBoat({axis:'x',fixed:GEO.yodo.center,min:-430,max:430,start:180,dir:-1,speed:4.6,color:0x1565c0,scale:.92});
 makeBoat({axis:'x',fixed:GEO.yamato.center,min:-430,max:430,start:-140,dir:1,speed:4.2,color:0x2e7d6b,scale:.92});
 makeBoat({axis:'z',fixed:GEO.canal.center,min:-420,max:420,start:240,dir:-1,speed:3.8,color:0xb7791f,scale:.78});
+// v92 race boats circle the pool, fountain jets pulse, expo flags sway.
+function updateVenue(dt,now){
+  for(const b of VENUE_ANIM.raceBoats){
+    const a=b.phase+now*b.speed*(1+.06*Math.sin(now*.23+b.seed));
+    const x=RACE_POOL.x+Math.cos(a)*12.8,z=RACE_POOL.z+Math.sin(a)*17.8;
+    const dx=-Math.sin(a)*12.8,dz=Math.cos(a)*17.8;
+    b.g.position.set(x,.22+Math.sin(now*2.2+b.seed)*.05,z);
+    b.g.rotation.set(Math.sin(now*2.6+b.seed)*.03,Math.atan2(dx,dz),Math.sin(now*3.1+b.seed)*.05);
+  }
+  if(VENUE_ANIM.fountain){
+    const burst=.75+.45*Math.max(0,Math.sin(now*.45)); // periodic fountain show
+    VENUE_ANIM.fountain.scale.set(1,burst,1);
+    VENUE_ANIM.fountain.rotation.y=now*.35;
+    VENUE_ANIM.raceMsgCd-=dt;
+    if(burst>1.12&&VENUE_ANIM.raceMsgCd<=0&&started&&player.pos.distanceTo(VENUE_ANIM.fountain.position)<95){
+      VENUE_ANIM.raceMsgCd=26;
+      message('ボートレース開催中！噴水演出が始まった',2.6);
+      noiseAt(VENUE_ANIM.fountain.position,1.4,.05,700,60,0,'bandpass');
+    }
+  }
+  for(const f of VENUE_ANIM.flags)f.obj.rotation.x=Math.sin(now*2.4+f.seed)*.16;
+  // expo shuttle bus: shore park-and-ride <-> east gate <-> west terminal
+  const sh=VENUE_ANIM.shuttle;
+  if(sh){
+    if(sh.dwell>0){sh.dwell-=dt;sh.speed=0;
+      if(sh.dwell<=0&&player.shuttle){
+        const nx=sh.stops[sh.nextStop];
+        if(nx)message('シャトルバス発車。次は「'+nx.name+'」',2.6);
+      }
+    }else{
+      const stop=sh.stops[sh.nextStop];
+      const distToStop=stop?Math.abs(stop.s-sh.s):99;
+      let target=9.5;
+      if(distToStop<26)target=Math.max(1.1,distToStop*.34);
+      sh.speed=lerp(sh.speed,target,1-Math.exp(-dt*1.4));
+      sh.s+=sh.dir*sh.speed*dt;
+      if(stop&&((sh.dir>0&&sh.s>=stop.s)||(sh.dir<0&&sh.s<=stop.s))){
+        sh.s=stop.s;sh.speed=0;sh.dwell=7;
+        if(player.shuttle)message('「'+stop.name+'」に到着。降りる時は「調べる」',3);
+        else if(player.pos.distanceTo(sh.g.position)<30)message('万博シャトルバスが「'+stop.name+'」に到着。近づいて「調べる」で乗れる',2.8);
+        beep(880,.1,'sine',.04);
+        if(sh.nextStop>=sh.stops.length-1){sh.dir=-1;sh.nextStop=sh.stops.length-2;}
+        else if(sh.nextStop<=0){sh.dir=1;sh.nextStop=1;}
+        else sh.nextStop+=sh.dir;
+      }
+      sh.s=clamp(sh.s,0,sh.total);
+    }
+    let seg=sh.segs[sh.segs.length-1];
+    for(const sg of sh.segs){if(sh.s<=sg.start+sg.len){seg=sg;break;}}
+    const t=seg.len?clamp((sh.s-seg.start)/seg.len,0,1):0;
+    const x=lerp(seg.a[0],seg.b[0],t),z=lerp(seg.a[1],seg.b[1],t);
+    const targetAngle=Math.atan2((seg.b[0]-seg.a[0])*sh.dir,(seg.b[1]-seg.a[1])*sh.dir);
+    sh.angle=angleLerp(sh.angle,targetAngle,1-Math.exp(-dt*2.2));
+    sh.g.position.set(x,bridgeHeightAt(x,z),z);
+    sh.g.rotation.set(0,sh.angle,0);
+  }
+}
+function shuttleNear(maxDist=7){
+  const sh=VENUE_ANIM.shuttle;
+  if(!sh||sh.dwell<=0)return null;
+  return player.pos.distanceTo(sh.g.position)<maxDist?sh:null;
+}
+function boardShuttle(){
+  const sh=VENUE_ANIM.shuttle;if(!sh)return;
+  player.shuttle=true;player.vel.set(0,0,0);
+  message('万博シャトルバスに乗った。東ゲート／西ゲート・交通ターミナルへ。降りる時は「調べる」',3.4);
+  beep(784,.12,'sine',.045);
+}
+function alightShuttle(){
+  const sh=VENUE_ANIM.shuttle;player.shuttle=false;
+  if(sh){const side=new THREE.Vector3(Math.cos(sh.angle),0,-Math.sin(sh.angle));
+    player.pos.copy(sh.g.position).addScaledVector(side,3.4);player.pos.y=0;}
+  player.vel.set(0,0,0);message('シャトルバスを降りた',2);beep(520,.08,'sine',.04);
+}
+// v92 grand roof ring elevator points (stair towers at the cardinal points)
+function ringTowerNear(maxDist=6){
+  for(let i=0;i<4;i++){const a=i*Math.PI/2;
+    const tx=EXPO.ringX+Math.cos(a)*(EXPO.ringR-5.5),tz=EXPO.ringZ+Math.sin(a)*(EXPO.ringR-5.5);
+    if(Math.hypot(player.pos.x-tx,player.pos.z-tz)<maxDist)return a;}
+  return null;
+}
 function updateBoats(dt,now){
   for(const b of boats){
     if(b.wrecked){ // v84 wrecked ship: no way on, lists, wake gone; removed later
@@ -14478,10 +15101,10 @@ const rideableBoats=[];
   const hullCols=[0x1565c0,0xc62828,0x2e7d6b,0xef6c00,0x6a1b9a];let boatShieldRef=null;
   const spots=[
     {name:'うみべボート',x:-402,z:198,angle:-Math.PI/2},
-    {name:'淀川ボート',x:-79,z:-382,angle:Math.PI/2}, // v90 stern clear of pier
-    {name:'大和川ボート',x:79,z:398,angle:-Math.PI/2}, // v90 stern clear of pier
+    {name:'淀川ボート',x:-84,z:-360,angle:Math.PI/2}, // v92 by the bank pier, clear of the ship lane
+    {name:'大和川ボート',x:84,z:384,angle:-Math.PI/2}, // v92 by the bank pier
     {name:'どうとん川ボート',x:7,z:45,angle:Math.PI/2},
-    {name:'東部運河ボート',x:292,z:83,angle:0},
+    {name:'東部運河ボート',x:288,z:84,angle:0}, // v92 clear of the canal ship lane
   ];
   spots.forEach((spot,i)=>{
     const g=new THREE.Group();g.position.set(spot.x,-.16,spot.z);g.rotation.y=spot.angle;scene.add(g);
@@ -14867,6 +15490,9 @@ function placeName(){
   if(player.mode==='boat'&&player.boat)return `${ward}・${player.boat.name}で航行中`;
   if(player.deck)return player.deck.name;
   if(player.mode==='fly'&&player.aircraft)return `${ward}・${player.aircraft.name}・高度${Math.max(0,Math.round(player.aircraft.group.position.y))}m`;
+  if(player.shuttle)return '万博シャトルバス'; // v92
+  if(player.ringDeck)return '此花区・ゆめしま・なにわ万博・大屋根リング'; // v92
+  for(const lm of LANDMARKS)if((lm.id==='boatraces'||lm.id==='expo')&&Math.hypot(player.pos.x-lm.x,player.pos.z-lm.z)<lm.r)return `${ward}・${lm.name}`; // v92
   if(Math.hypot(player.pos.x-AIRPORT.x,player.pos.z-AIRPORT.z)<100)return `${ward}・うみべ空港`;
   if(player.pos.distanceTo(home.entrance)<42)return `此花区・川沿い住宅街・${home.name}付近`;
   if(alleyAt(player.pos.x,player.pos.z))return `${ward}・住宅街・路地`; // v91
@@ -15109,6 +15735,14 @@ function drawMinimap(){
   x.fillRect(0,pz(GEO.yamato.min),S,(GEO.yamato.max-GEO.yamato.min)*scale);
   x.fillRect(px(GEO.canal.min),0,(GEO.canal.max-GEO.canal.min)*scale,S);
   x.fillRect(px(GEO.doton.minX),pz(GEO.doton.minZ),(GEO.doton.maxX-GEO.doton.minX)*scale,(GEO.doton.maxZ-GEO.doton.minZ)*scale);
+  // v92 expo island + causeway (land in the bay), ring, race pool
+  x.fillStyle='rgba(120,160,105,.95)';
+  x.beginPath();x.arc(px(EXPO.x),pz(EXPO.z),EXPO.r*scale,0,7);x.fill();
+  x.fillRect(px(-436),pz(132),80*scale,16*scale);
+  x.strokeStyle='rgba(230,200,150,.95)';x.lineWidth=2.4;
+  x.beginPath();x.arc(px(EXPO.ringX),pz(EXPO.ringZ),EXPO.ringR*scale,0,7);x.stroke();
+  x.fillStyle='rgba(62,145,205,.95)';
+  x.beginPath();x.ellipse(px(RACE_POOL.x),pz(RACE_POOL.z),RACE_POOL.rx*scale,RACE_POOL.rz*scale,0,0,7);x.fill();
   x.fillStyle='rgba(255,255,255,.82)';x.font='700 9px sans-serif';x.textAlign='left';
   if(px(GEO.bayX)>18)x.fillText('大阪湾',5,S-8);
   if(pz(GEO.yodo.center)>8&&pz(GEO.yodo.center)<S-4)x.fillText('淀川',S-34,pz(GEO.yodo.center)+3);
@@ -15224,6 +15858,14 @@ function drawFullMap(){
   x.fillRect(0,pz(GEO.yamato.min),S,(GEO.yamato.max-GEO.yamato.min)*scale);
   x.fillRect(px(GEO.canal.min),0,(GEO.canal.max-GEO.canal.min)*scale,S);
   x.fillRect(px(GEO.doton.minX),pz(GEO.doton.minZ),(GEO.doton.maxX-GEO.doton.minX)*scale,(GEO.doton.maxZ-GEO.doton.minZ)*scale);
+  // v92 expo island + causeway + ring, race pool
+  x.fillStyle='rgba(120,160,105,.95)';
+  x.beginPath();x.arc(px(EXPO.x),pz(EXPO.z),EXPO.r*scale,0,7);x.fill();
+  x.fillRect(px(-436),pz(132),80*scale,16*scale);
+  x.strokeStyle='rgba(230,200,150,.95)';x.lineWidth=5;
+  x.beginPath();x.arc(px(EXPO.ringX),pz(EXPO.ringZ),EXPO.ringR*scale,0,7);x.stroke();
+  x.fillStyle='rgba(62,145,205,.95)';
+  x.beginPath();x.ellipse(px(RACE_POOL.x),pz(RACE_POOL.z),RACE_POOL.rx*scale,RACE_POOL.rz*scale,0,0,7);x.fill();
   x.fillStyle='#fff';x.font='900 24px sans-serif';x.textAlign='left';
   x.fillText('大阪湾',18,S-24);x.fillText('淀川',S-92,pz(GEO.yodo.center)+8);x.fillText('大和川',S-112,pz(GEO.yamato.center)+8);
   // roads / expressways / rail
@@ -15403,6 +16045,7 @@ try{const addRoot=o=>{if(o&&o.isObject3D)_dynamicRoots.add(o);};
   // them, while player.pos/avatar (dynamic) sailed/flew on alone.
   // Harness position checks passed because group.position did move.
   try{scan(rideableBoats);}catch(e){}
+  try{scan(VENUE_ANIM.raceBoats);addRoot(VENUE_ANIM.fountain);addRoot(VENUE_ANIM.flagsGroup);addRoot(VENUE_ANIM.shuttle&&VENUE_ANIM.shuttle.g);}catch(e){} // v92 animated, never frozen/culled
   try{scan(aircraft);}catch(e){}
   try{scan(officers);scan(officerPool);}catch(e){}
   try{addRoot(heli.g);addRoot(heli.cone);}catch(e){}
@@ -15549,7 +16192,7 @@ function animateFrame(){
     if(started)message('家の前に戻った',2.2);
   }
   if(started&&!player.dead){
-    safe('trains',()=>updateTrains(dt,now));safe('player',()=>updatePlayer(dt,now));safe('landmarks',()=>updateLandmarks(dt,now));safe('park',()=>updatePark(dt,now));
+    safe('trains',()=>updateTrains(dt,now));safe('player',()=>updatePlayer(dt,now));safe('landmarks',()=>updateLandmarks(dt,now));safe('park',()=>updatePark(dt,now));safe('venue',()=>updateVenue(dt,now));
     if(player.mode==='walk'&&player.station&&Math.abs(stationLocal(player.station,player.pos).across)<4.2){
       const nearTrain=trains.find(t=>t.line===player.station.line&&Math.abs(t.speed)>3&&t.cars?.[0]&&t.cars[0].group.position.distanceTo(player.pos)<55);
       if(nearTrain&&now>(player.trackWarnCd||0)){player.trackWarnCd=now+3.5;message('電車が来る！線路からホームへ戻って（「調べる」で戻れる）',2.8);beep(988,.16,'square',.06);setTimeout(()=>beep(988,.16,'square',.055),210);}
@@ -15568,7 +16211,7 @@ function animateFrame(){
     safe('peds',()=>updatePeds(dt));safe('cats',()=>updateCats(dt,now));safe('dogs',()=>updateDogs(dt,now));
     safe('pigeons',()=>updatePigeons(dt,now));safe('boats',()=>updateBoats(dt,now));
     safe('fishermen',()=>updateFishermen(dt,now));safe('cyclists',()=>updateCyclists(dt,now));
-    safe('stalls',()=>updateFoodStalls(dt,now));safe('victims',()=>updateVictims(dt,now));safe('animals',()=>updateAnimals(dt));safe('breakables',()=>updateBreakables(dt));safe('park',()=>updatePark(dt,now));
+    safe('stalls',()=>updateFoodStalls(dt,now));safe('victims',()=>updateVictims(dt,now));safe('animals',()=>updateAnimals(dt));safe('breakables',()=>updateBreakables(dt));safe('park',()=>updatePark(dt,now));safe('venue',()=>updateVenue(dt,now));
   }
   if(messageTimer>0){messageTimer-=dt;if(messageTimer<=0)$('message').style.opacity=0;}
   for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.life-=dt;
