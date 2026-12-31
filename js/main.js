@@ -8536,7 +8536,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:96,cityWinStreak:player.cityWinStreak||0,boatWinStreak:player.boatWinStreak||0,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:97,cityWinStreak:player.cityWinStreak||0,boatWinStreak:player.boatWinStreak||0,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,deck:player.deck?player.deck.id:null,deckShop:player.deckShop,
@@ -15096,7 +15096,7 @@ function startBoatRace(){
   document.body.classList.add('boating','racing');document.body.classList.remove('driving','flying');
   $('btnEnter').textContent='降りる';$('btnGas').textContent='アクセル';$('btnBrake').innerHTML='ブレーキ<small>ドリフト</small>';
   $('btnHorn').textContent='汽笛';$('btnExitVehicle').textContent='レースをやめる';$('btnBoost').textContent='ニトロ';$('btnHand').textContent='ドリフト';
-  message('ボートレース参加！参加費¥1,000、1位賞金¥20,000（2位¥10,000・3位¥6,000）。連勝・無接触・逆転優勝でボーナス。3周勝負、黄色い矢印の向きへ時計回り',4.6); // v96
+  message('ボートレース参加！参加費¥1,000、1位賞金¥20,000（2位¥10,000・3位¥6,000）。連勝・無接触・逆転優勝でボーナス。3周勝負、大きく光る黄色い矢印の向きへ時計回り。右上のマップはレース用マップに切り替わる',4.6); // v97
   beep(660,.12,'sine',.06);saveProgress();
 }
 function endBoatRace(rank,finished){
@@ -15151,8 +15151,8 @@ function updateBoatRace(dt,now){
     if(eOut>1){const k=1/Math.sqrt(eOut);nx=RACE_POOL.x+(nx-RACE_POOL.x)*k;nz=RACE_POOL.z+(nz-RACE_POOL.z)*k;}
     else if(eIn<1){const k=1/Math.sqrt(Math.max(eIn,.01));nx=RACE_POOL.x+(nx-RACE_POOL.x)*k;nz=RACE_POOL.z+(nz-RACE_POOL.z)*k;}
     if(eOut>1.04||eIn<.92){r.speed*=.82;r.bumps=(r.bumps||0)+1; // v96
-      if(now>(r.bumpCd||0)){r.bumpCd=now+1.6;message('コースの縁に当たった！',1.2);noiseBurst(.14,.1,340);shake=Math.min(1,shake+.2);}}
-    r.x=nx;r.z=nz;
+      r.off=true;if(now>(r.bumpCd||0)){r.bumpCd=now+1.6;message('コースアウト！縁に当たった。黄色い矢印の向きへ戻って',1.6);noiseBurst(.14,.1,340);shake=Math.min(1,shake+.2);}}
+    r.x=nx;r.z=nz;if(r.off&&eOut<=1&&eIn>=1){r.off=false;message('コースに戻った！',1.4);beep(880,.1,'sine',.05);}
     const a=Math.atan2((r.z-RACE_POOL.z)/17.8,(r.x-RACE_POOL.x)/12.8);
     let da=a-r.lastA;while(da>Math.PI)da-=Math.PI*2;while(da<-Math.PI)da+=Math.PI*2;
     if(da>0)r.prog+=da/(Math.PI*2);
@@ -15178,7 +15178,7 @@ function updateBoatRace(dt,now){
   {const a0=Math.atan2((r.z-RACE_POOL.z)/17.8,(r.x-RACE_POOL.x)/12.8),pts=[]; // v96
    for(let k=0;k<=18;k++){const a=a0+k*.22;
      pts.push({x:RACE_POOL.x+Math.cos(a)*12.8,z:RACE_POOL.z+Math.sin(a)*17.8});}
-   placeRaceGuide(pts,.5,7);animateRaceGuide(now);}
+   placeRaceGuide(pts,.65,6.5,5);animateRaceGuide(now);}
   g.position.set(r.x,.22+Math.sin(now*2.4)*.04+clamp(r.speed/27,0,1)*.08,r.z);
   g.rotation.set(-clamp(r.speed/27,0,1)*.06,r.angle,-r.steer*clamp(r.speed/20,0,1)*.22);
   if(r.speed>6&&Math.random()<dt*14)puff(new THREE.Vector3(r.x-Math.sin(r.angle)*2.2,.25,r.z-Math.cos(r.angle)*2.2),r.nitroOn?0x9fdcff:0xeaf6ff,r.nitroOn?4:2,1.3);
@@ -15235,39 +15235,47 @@ function raceArrowChar(dx,dz,heading){
   while(rel>Math.PI)rel-=Math.PI*2;while(rel<-Math.PI)rel+=Math.PI*2;
   return ['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(-rel/(Math.PI/4))+8)%8];
 }
-function ensureRaceGuide(){
+function ensureRaceGuide(){ // v97 「矢印が見にくい」: bigger, black-outlined,
+  // neon-yellow, pulsing, and depthTest off so they read through buildings
   if(raceGuideGroup)return;
-  raceGuideGroup=new THREE.Group();raceGuideGroup.visible=false;scene.add(raceGuideGroup);
-  const geo=new THREE.ConeGeometry(1.7,3.6,4);geo.rotateX(Math.PI/2); // tip toward +z
-  const mat=new THREE.MeshBasicMaterial({color:0xffd23f,transparent:true,opacity:.92,depthWrite:false});
-  for(let i=0;i<18;i++){
-    const m=new THREE.Mesh(geo,mat);m.scale.set(1,.32,1);m.visible=false;
-    raceGuideGroup.add(m);raceGuideArrows.push(m);
+  raceGuideGroup=new THREE.Group();raceGuideGroup.visible=false;raceGuideGroup.renderOrder=998;scene.add(raceGuideGroup);
+  const geo=new THREE.ConeGeometry(2.7,5.6,4);geo.rotateX(Math.PI/2); // tip toward +z
+  const edgeMat=new THREE.MeshBasicMaterial({color:0x111111,transparent:true,opacity:.96,depthWrite:false,depthTest:false});
+  const mat=new THREE.MeshBasicMaterial({color:0xffe600,transparent:true,opacity:1,depthWrite:false,depthTest:false});
+  const coreMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.95,depthWrite:false,depthTest:false});
+  for(let i=0;i<24;i++){
+    const g=new THREE.Group();
+    const edge=new THREE.Mesh(geo,edgeMat);edge.scale.set(1.28,.40,1.16);edge.position.y=-.06;edge.renderOrder=998;
+    const m=new THREE.Mesh(geo,mat);m.scale.set(1,.46,1);m.renderOrder=999;
+    const core=new THREE.Mesh(geo,coreMat);core.scale.set(.42,.52,.62);core.position.set(0,.05,.7);core.renderOrder=1000;
+    g.add(edge,m,core);g.visible=false;
+    raceGuideGroup.add(g);raceGuideArrows.push(g);
   }
 }
-function placeRaceGuide(pts,y=.55,spacing=14){
+function placeRaceGuide(pts,y=.85,spacing=11,startAlong=8){
   ensureRaceGuide();raceGuideGroup.visible=true;
-  let placed=0,carry=10; // first chevron a little ahead of the vehicle
-  for(let i=1;i<pts.length&&placed<raceGuideArrows.length;i++){
-    const a=pts[i-1],b=pts[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
-    if(len<.01)continue;
-    let d=carry;
-    while(d<len&&placed<raceGuideArrows.length){
-      const m=raceGuideArrows[placed];
-      m.position.set(a.x+dx*d/len,y,a.z+dz*d/len);
-      m.rotation.set(0,Math.atan2(dx,dz),0);m.visible=true;
-      m.userData.baseY=y;m.userData.phase=placed*.55;
-      placed++;d+=spacing;
-    }
-    carry=d-len;
+  const segs=[];let total=0;
+  for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],len=Math.hypot(b.x-a.x,b.z-a.z);
+    if(len>.01){segs.push({a,b,len,start:total});total+=len;}}
+  let placed=0;
+  for(let d=startAlong;d<total&&placed<raceGuideArrows.length;d+=spacing){
+    const seg=segs.find(sg=>d>=sg.start&&d<=sg.start+sg.len);if(!seg)continue;
+    const t=(d-seg.start)/seg.len,m=raceGuideArrows[placed];
+    m.position.set(seg.a.x+(seg.b.x-seg.a.x)*t,y,seg.a.z+(seg.b.z-seg.a.z)*t);
+    m.rotation.set(0,Math.atan2(seg.b.x-seg.a.x,seg.b.z-seg.a.z),0);m.visible=true;
+    m.userData.baseY=y;m.userData.phase=placed*.5;
+    placed++;
   }
   for(let i=placed;i<raceGuideArrows.length;i++)raceGuideArrows[i].visible=false;
   return placed;
 }
 function animateRaceGuide(now){
   if(!raceGuideGroup||!raceGuideGroup.visible)return;
-  for(const m of raceGuideArrows)if(m.visible)
-    m.position.y=(m.userData.baseY??.55)+Math.sin(now*4-(m.userData.phase||0))*.16;
+  for(const m of raceGuideArrows)if(m.visible){
+    const pulse=1+.16*Math.sin(now*6-(m.userData.phase||0));
+    m.scale.set(pulse,1,pulse);
+    m.position.y=(m.userData.baseY??.85)+Math.sin(now*5-(m.userData.phase||0))*.24;
+  }
 }
 function hideRaceGuide(){
   if(raceGuideGroup)raceGuideGroup.visible=false;
@@ -15281,14 +15289,14 @@ function raceHudText(){ // v96 HUD objective box follows the race, not the missi
     const arrow=raceArrowChar(pt.x-player.pos.x,pt.z-player.pos.z,heading);
     const nx=r.pts[r.i+1];
     return {title:'大阪市一周・観光スポット全通過レース',
-      dist:r.wrong?'⚠ 逆走してるかも！黄色い矢印の向きへ戻って':
+      dist:r.off?`⚠ コースアウト！${arrow} 黄色い矢印の道へ戻って（コースまで約${Math.round(r.routeDist||0)}m）／次CP${r.i+1}「${pt.name}」まで${d}m`:r.wrong?'⚠ 逆走してるかも！黄色い矢印の向きへ戻って':
         `${arrow} 次のCP${r.i+1}/${r.pts.length}「${pt.name}」まで${d}m${nx?'／その次「'+nx.name+'」':'／次がゴール'}（黄色い矢印と地図の黄色いラインを追って）`,
       ammo:`${arrow} CP${r.i+1}「${pt.name}」まで${d}m`};
   }
   if(player.race){
     const r=player.race;
     return {title:'ボートレース（コース案内中）',
-      dist:r.count>0?'スタートしたら黄色い矢印の向きへ（時計回りで3周）':
+      dist:r.off?'⚠ コースアウト！黄色い矢印の向きへ戻って':r.count>0?'スタートしたら黄色い矢印の向きへ（時計回りで3周）':
         `黄色い矢印の向きへ時計回り・ラップ${Math.min(3,r.lap+1)}/3`,
       ammo:r.count>0?'スタートまで'+Math.ceil(r.count):'黄色い矢印の向きへ（時計回り）'};
   }
@@ -15337,14 +15345,15 @@ function startCityRace(){
   }
   cityRaceNextMarker.visible=!!pts[1];
   if(pts[1])cityRaceNextMarker.position.set(pts[1].x,0,pts[1].z);
-  player.cityRace.guideCd=0;player.cityRace.wrongT=0;player.cityRace.wrong=false;
+  player.cityRace.guideCd=0;player.cityRace.wrongT=0;player.cityRace.wrong=false;player.cityRace.off=false;player.cityRace.offT=0;player.cityRace.routeDist=0;player.cityRace.segI=-1;player.cityRace.segRoute=null; // v97
+  document.body.classList.add('racing'); // v97 race map
   placeRaceGuide(buildNaviRoute(player.pos,pts[0])); // v96 chevrons from the start
-  message('大阪市一周・観光スポット全通過レース！空港→観覧車→水族館→ドーム→万博→ムービーパーク→ツインタワー→城→そらまち→展望塔→どうとん川→ゴール。路面の黄色い矢印と地図の黄色いラインを追って。黄色い輪が次のスポット、水色の輪がその次。1位賞金¥50,000（2位¥25,000・3位¥15,000）。連勝・ノーダメージ・ニアミス・逆転優勝でボーナス',5.6); // v96
+  message('大阪市一周・観光スポット全通過レース！空港→観覧車→水族館→ドーム→万博→ムービーパーク→ツインタワー→城→そらまち→展望塔→どうとん川→ゴール。大きく光る黄色い矢印を追って（右上のマップはコース全体のレース用マップ）。コースから離れたら「コースアウト」と知らせる。黄色い輪が次のスポット、水色の輪がその次。1位賞金¥50,000（2位¥25,000・3位¥15,000）。連勝・ノーダメージ・ニアミス・逆転優勝でボーナス',5.6); // v96
   newsFlash('大阪市一周レースがスタート');beep(660,.12,'sine',.06);saveProgress();
 }
 function endCityRace(rank,finished){
   const r=player.cityRace;if(!r)return;
-  player.cityRace=null;if(cityRaceMarker)cityRaceMarker.visible=false;hideRaceGuide(); // v96
+  player.cityRace=null;document.body.classList.remove('racing');if(cityRaceMarker)cityRaceMarker.visible=false;hideRaceGuide(); // v97
   if(finished){const prize=CITY_PRIZES[rank-1]||3000; // v96 prize + bonuses
     let bonus=0;const parts=[`賞金¥${prize.toLocaleString('ja-JP')}`];
     if(rank===1){player.cityWinStreak=(player.cityWinStreak||0)+1;
@@ -15416,8 +15425,22 @@ function updateCityRace(dt,now){
   {const nx=r.pts[r.i+1]; // v96 checkpoint after next, so corners are readable
    if(cityRaceNextMarker){cityRaceNextMarker.visible=!!nx;
      if(nx){cityRaceNextMarker.position.set(nx.x,0,nx.z);cityRaceNextMarker.rotation.y=-now*1.2;}}}
-  r.guideCd=(r.guideCd||0)-dt; // v96 chevrons along the road route to the next CP
-  if(r.guideCd<=0){r.guideCd=.6;placeRaceGuide(buildNaviRoute(player.pos,pt));}
+  // v97 「コースアウトしたら教えて」: judge against the fixed road route
+  // for this checkpoint segment (prev CP -> next CP), not a route rebuilt
+  // from the player (that would always read as on-course).
+  if(r.segI!==r.i){r.segI=r.i;const prev=r.i===0?{x:-90,z:320}:r.pts[r.i-1];
+    r.segRoute=buildNaviRoute(prev,pt);r.off=false;r.offT=0;}
+  const prog=naviProgress(r.segRoute,player.pos);
+  r.routeDist=prog.dist;r.routeAlong=prog.along;
+  if(prog.dist>34){r.offT=(r.offT||0)+dt;
+    if(!r.off&&r.offT>.7){r.off=true;
+      message(`コースアウト！コースから約${Math.round(prog.dist)}m離れてる。黄色い矢印の道へ戻って`,3);
+      beep(196,.22,'square',.07);setTimeout(()=>beep(196,.22,'square',.07),260);shake=Math.min(1,shake+.25);}}
+  else r.offT=0;
+  if(r.off&&prog.dist<20){r.off=false;r.offT=0;
+    message('コースに戻った！そのまま黄色い矢印を追って',2.2);beep(880,.12,'sine',.06);}
+  r.guideCd=(r.guideCd||0)-dt; // v97 chevrons on the course itself
+  if(r.guideCd<=0){r.guideCd=.6;placeRaceGuide(r.segRoute,.85,11,prog.along+9);}
   animateRaceGuide(now);
   {const fx=Math.sin(player.car.angle),fz=Math.cos(player.car.angle); // v96 wrong-way
    const dot=d>1?(fx*(pt.x-player.pos.x)+fz*(pt.z-player.pos.z))/d:1;
@@ -15426,7 +15449,7 @@ function updateCityRace(dt,now){
    const wasWrong=r.wrong;r.wrong=r.wrongT>1.2;
    if(r.wrong&&!wasWrong){message('逆走してるかも！路面の黄色い矢印の向きへ戻って',2.6);beep(220,.16,'square',.06);}}
   if(d<17){
-    r.i++;player.boost=Math.min(100,player.boost+30);r.guideCd=0;r.wrongT=0;r.wrong=false;
+    r.i++;player.boost=Math.min(100,player.boost+30);r.guideCd=0;r.wrongT=0;r.wrong=false;r.off=false;r.offT=0;r.segI=-1; // v97
     if(r.i>=r.pts.length){const rank=1+r.rivals.filter(rv=>rv.finished).length;endCityRace(rank,true);return;}
     const np=r.pts[r.i],nd=Math.round(Math.hypot(player.pos.x-np.x,player.pos.z-np.z));
     const arrow=raceArrowChar(np.x-player.pos.x,np.z-player.pos.z,player.car.angle);
@@ -16120,7 +16143,7 @@ function naviProgress(route,pos){
     const a=route[i-1],b=route[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);total+=len;
     const t=len?clamp(((pos.x-a.x)*dx+(pos.z-a.z)*dz)/(len*len),0,1):0;
     const px=a.x+dx*t,pz=a.z+dz*t,d=Math.hypot(pos.x-px,pos.z-pz);
-    if(d<best.dist)best={dist:d,along:along+len*t};
+    if(d<best.dist)best={dist:d,along:along+len*t,x:px,z:pz}; // v97
     along+=len;
   }
   return{...best,total,remaining:Math.max(0,total-best.along)};
@@ -16158,7 +16181,7 @@ function updateNavi(dt){
   navi.timer-=dt;navi.rerouteCd-=dt;
   if(!started||player.dead){setNaviBanner('','');return;}
   {const rh=raceHudText(); // v96 race guidance replaces mission navi
-   if(rh){setNaviBanner(player.cityRace&&player.cityRace.wrong?'⚠':
+   if(rh){setNaviBanner(player.cityRace&&(player.cityRace.wrong||player.cityRace.off)||player.race&&player.race.off?'⚠':
      rh.ammo&&rh.ammo[0]&&'↑↗→↘↓↙←↖'.includes(rh.ammo[0])?rh.ammo[0]:'↻',rh.dist.replace(/^[↑↗→↘↓↙←↖] /,''));return;}}
   if(currentMission().kind==='escape'){setNaviBanner('','');return;}
   const key=naviTargetKey(),origin=naviOrigin(),target=missionTarget();
@@ -16231,7 +16254,119 @@ function drawNaviRoute(x,px,pz,width){
     x.strokeStyle='#0b5fa5';x.lineWidth=1.4;x.stroke();}
 }
 
+
+// v97 「マップをレース用のマップにかえて」: while racing, both the
+// minimap and the full map become a dedicated race map -- dark ground,
+// the whole course as a thick track with direction chevrons, numbered
+// checkpoints (passed grey / next pulsing yellow / later cyan), rivals,
+// the player arrow, rank/CP header, and a red course-out banner. No
+// shops/stations/police clutter.
+function cityCoursePointAt(dist){
+  let acc=0;
+  for(let i=1;i<CITY_COURSE.length;i++){
+    const a=CITY_COURSE[i-1],b=CITY_COURSE[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    if(dist<=acc+len||i===CITY_COURSE.length-1){const t=len?clamp((dist-acc)/len,0,1):0;
+      return{x:a[0]+(b[0]-a[0])*t,z:a[1]+(b[1]-a[1])*t};}
+    acc+=len;
+  }
+  const last=CITY_COURSE[CITY_COURSE.length-1];return{x:last[0],z:last[1]};
+}
+function drawRaceMap(x,S,full){
+  const now=performance.now();
+  x.clearRect(0,0,S,S);
+  x.fillStyle='#101820';x.fillRect(0,0,S,S);
+  x.strokeStyle='rgba(255,255,255,.06)';x.lineWidth=1;
+  const grid=full?90:34;
+  for(let v=grid;v<S;v+=grid){x.beginPath();x.moveTo(v,0);x.lineTo(v,S);x.stroke();
+    x.beginPath();x.moveTo(0,v);x.lineTo(S,v);x.stroke();}
+  const header=(text,off)=>{
+    x.fillStyle=off?'rgba(200,30,30,.95)':'rgba(0,0,0,.72)';
+    const h=full?54:30;x.fillRect(0,0,S,h);
+    x.fillStyle='#fff';x.font=`900 ${full?30:17}px sans-serif`;x.textAlign='center';
+    x.fillText(text,S/2,full?37:21);};
+  const playerArrow=(X,Y,heading,r)=>{
+    x.save();x.translate(X,Y);x.rotate(Math.atan2(Math.sin(heading),-Math.cos(heading)));
+    x.fillStyle='#fff';x.strokeStyle='#111';x.lineWidth=full?4:2.4;
+    x.beginPath();x.moveTo(0,-r);x.lineTo(r*.68,r*.8);x.lineTo(0,r*.36);x.lineTo(-r*.68,r*.8);
+    x.closePath();x.fill();x.stroke();x.restore();};
+  if(player.cityRace){
+    const r=player.cityRace;
+    const xs=CITY_COURSE.map(p=>p[0]),zs=CITY_COURSE.map(p=>p[1]);
+    const minX=Math.min(...xs)-55,maxX=Math.max(...xs)+55,minZ=Math.min(...zs)-55,maxZ=Math.max(...zs)+55;
+    const top=full?64:40,scale=Math.min((S-16)/(maxX-minX),(S-top-10)/(maxZ-minZ));
+    const ox=(S-(maxX-minX)*scale)/2,oz=top+(S-top-(maxZ-minZ)*scale)/2;
+    const px=v=>ox+(v-minX)*scale,pz=v=>oz+(v-minZ)*scale;
+    const trace=()=>{x.beginPath();CITY_COURSE.forEach(([cx,cz],k)=>k?x.lineTo(px(cx),pz(cz)):x.moveTo(px(cx),pz(cz)));};
+    x.lineCap='round';x.lineJoin='round';
+    x.strokeStyle='#fff';x.lineWidth=full?30:17;trace();x.stroke();
+    x.strokeStyle='#263238';x.lineWidth=full?23:13;trace();x.stroke();
+    x.strokeStyle='#ffe600';x.lineWidth=full?5:3;x.setLineDash(full?[18,14]:[9,7]);trace();x.stroke();x.setLineDash([]);
+    // direction chevrons along the course
+    x.fillStyle='#ffe600';
+    for(let d=140;d<r.total;d+=full?170:230){
+      const a=cityCoursePointAt(d),b=cityCoursePointAt(d+24);
+      const ang=Math.atan2(px(b.x)-px(a.x),-(pz(b.z)-pz(a.z)));
+      x.save();x.translate(px(a.x),pz(a.z));x.rotate(ang);
+      const cr=full?15:9;x.beginPath();x.moveTo(0,-cr);x.lineTo(cr*.75,cr*.7);x.lineTo(-cr*.75,cr*.7);
+      x.closePath();x.fill();x.restore();}
+    // checkpoints
+    r.pts.forEach((cp,k)=>{
+      const X=px(cp.x),Y=pz(cp.z),next=k===r.i,passed=k<r.i;
+      const rad=(next?(full?24:15)+(Math.sin(now/180)*.5+.5)*(full?5:3):full?17:10);
+      x.fillStyle=passed?'#78909c':next?'#ffe600':'#35d3f4';
+      x.strokeStyle='#111';x.lineWidth=full?4:2.4;
+      x.beginPath();x.arc(X,Y,rad,0,7);x.fill();x.stroke();
+      x.fillStyle='#111';x.font=`900 ${full?22:13}px sans-serif`;x.textAlign='center';
+      x.fillText(String(k+1),X,Y+(full?8:4.5));
+      if(full&&(next||k===r.pts.length-1)){
+        x.font='900 24px sans-serif';const label=(next?'次 ':'')+cp.name;
+        const w=x.measureText(label).width+16;
+        x.fillStyle='rgba(0,0,0,.72)';x.fillRect(clamp(X-w/2,4,S-w-4),Y-rad-40,w,32);
+        x.fillStyle='#fff';x.fillText(label,clamp(X,w/2+4,S-w/2-4),Y-rad-17);}
+    });
+    // rivals + player
+    const rivalColors=['#ff5252','#40c4ff','#69f0ae','#ff80ab','#b388ff'];
+    r.rivals.forEach((rv,k)=>{const pt=cityCoursePointAt(Math.max(0,rv.dist));
+      x.fillStyle=rivalColors[k%rivalColors.length];x.strokeStyle='#111';x.lineWidth=2;
+      x.beginPath();x.arc(px(pt.x),pz(pt.z),full?11:7,0,7);x.fill();x.stroke();});
+    if(r.off){x.strokeStyle='#ff3333';x.lineWidth=full?6:4;
+      x.beginPath();x.arc(px(player.pos.x),pz(player.pos.z),(full?30:19)+Math.sin(now/140)*3,0,7);x.stroke();}
+    playerArrow(px(player.pos.x),pz(player.pos.z),player.car?player.car.angle:player.faceAngle,full?26:16);
+    header(r.off?'⚠ コースアウト！矢印の道へ戻って':`レースマップ ${r.rank}位／6台 CP${Math.min(r.i+1,r.pts.length)}/${r.pts.length}`,r.off);
+    return true;
+  }
+  if(player.race){
+    const r=player.race,cx=S/2,cy=S/2+(full?30:16);
+    const rx=S*(full?.36:.38),rz=S*(full?.40:.40);
+    const px=v=>cx+(v-RACE_POOL.x)/12.8*rx,pz=v=>cy+(v-RACE_POOL.z)/17.8*rz;
+    x.lineCap='round';
+    x.strokeStyle='#fff';x.lineWidth=full?34:19;
+    x.beginPath();x.ellipse(cx,cy,rx,rz,0,0,7);x.stroke();
+    x.strokeStyle='#1565c0';x.lineWidth=full?26:14;
+    x.beginPath();x.ellipse(cx,cy,rx,rz,0,0,7);x.stroke();
+    x.strokeStyle='#ffe600';x.lineWidth=full?5:3;x.setLineDash(full?[18,14]:[9,7]);
+    x.beginPath();x.ellipse(cx,cy,rx,rz,0,0,7);x.stroke();x.setLineDash([]);
+    x.fillStyle='#ffe600';
+    for(let k=0;k<8;k++){const a=k/8*Math.PI*2;
+      const X=cx+Math.cos(a)*rx,Y=cy+Math.sin(a)*rz;
+      const ang=Math.atan2(-Math.sin(a)*rx,-(Math.cos(a)*rz));
+      x.save();x.translate(X,Y);x.rotate(ang);
+      const cr=full?16:10;x.beginPath();x.moveTo(0,-cr);x.lineTo(cr*.75,cr*.7);x.lineTo(-cr*.75,cr*.7);
+      x.closePath();x.fill();x.restore();}
+    const rivalColors=['#ff5252','#40c4ff','#69f0ae','#ff80ab','#b388ff'];
+    r.rivals.forEach((rv,k)=>{x.fillStyle=rivalColors[k%rivalColors.length];
+      x.strokeStyle='#111';x.lineWidth=2;x.beginPath();
+      x.arc(px(rv.b.g.position.x),pz(rv.b.g.position.z),full?12:7.5,0,7);x.fill();x.stroke();});
+    if(r.off){x.strokeStyle='#ff3333';x.lineWidth=full?6:4;
+      x.beginPath();x.arc(px(r.x),pz(r.z),(full?32:20)+Math.sin(now/140)*3,0,7);x.stroke();}
+    playerArrow(px(r.x),pz(r.z),r.angle,full?27:17);
+    header(r.off?'⚠ コースアウト！矢印の向きへ':`レースマップ ${r.rank}位／6艇 ラップ${Math.min(3,r.lap+1)}/3`,r.off);
+    return true;
+  }
+  return false;
+}
 function drawMinimap(){
+  if(player.cityRace||player.race){const c=$('minimap');drawRaceMap(c.getContext('2d'),c.width,false);return;} // v97
   const c=$('minimap'),x=c.getContext('2d'),S=c.width,range=640,scale=S/range;
   x.clearRect(0,0,S,S);
   const grad=x.createRadialGradient(S/2,S/2,10,S/2,S/2,S/2);grad.addColorStop(0,'rgba(54,82,62,.96)');grad.addColorStop(1,'rgba(22,38,34,.96)');
@@ -16373,7 +16508,9 @@ function drawMinimap(){
 const fullMapView={zoom:1,cx:0,cz:0};
 function clampFullMapView(){fullMapView.zoom=clamp(fullMapView.zoom,1,5);const lim=580*(1-1/fullMapView.zoom);fullMapView.cx=clamp(fullMapView.cx,-lim,lim);fullMapView.cz=clamp(fullMapView.cz,-lim,lim);}
 function drawFullMap(){
-  const c=$('fullMap');if(!c)return;const x=c.getContext('2d'),S=c.width;clampFullMapView();
+  const c=$('fullMap');if(!c)return;const x=c.getContext('2d'),S=c.width;
+  if(player.cityRace||player.race){drawRaceMap(x,S,true);return;} // v97 race map
+  clampFullMapView();
   const min=-580,max=580,scale=S/(max-min)*fullMapView.zoom,px=v=>S/2+(v-fullMapView.cx)*scale,pz=v=>S/2+(v-fullMapView.cz)*scale;
   x.fillStyle='#2c4636';x.fillRect(0,0,S,S);
   // districts
