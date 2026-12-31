@@ -1636,13 +1636,79 @@ let parkRide=null;
   // --- Bay SW: aquarium + ferris wheel + harbour promenade ---
   {const a=L('aquarium'),f=L('ferris');
    box(84,.4,84,concreteMat,-332,.2,222,scene,false); // harbour plaza (v68: off the roads)
-   const body=box(44,24,52,new THREE.MeshPhysicalMaterial({color:0x1d5f7a,roughness:.22,metalness:.2,clearcoat:.55,envMapIntensity:1.0}),a.x,12,a.z);
+   // v100 「海遊館の外装リアルに」: was a plain blue box + half-cylinder.
+   // Procedural facade (gradient sea, wave arcs, panel seams, window
+   // grid, fish silhouettes) + glass curtain wall with mullions,
+   // entrance doors, portholes, species banners, queue rails, planters
+   // and a 満腹シャチ logo. Everything sits on the harbour plaza, clear
+   // of the entry ring (-312,212), ticket booths, ferris wheel and roads.
+   const facadeTex=canvasTex(512,256,(x,w,h)=>{
+     const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#3d9dbd');g.addColorStop(.45,'#1d6f92');g.addColorStop(1,'#0d4258');
+     x.fillStyle=g;x.fillRect(0,0,w,h);
+     for(let i=0;i<7;i++){x.strokeStyle=`rgba(190,235,250,${.20-i*.02})`;x.lineWidth=5-i*.5;x.beginPath();
+       for(let px=0;px<=w;px+=8)x.lineTo(px,h*.30+i*22+Math.sin(px*.045+i*1.7)*9);x.stroke();} // wave arcs
+     x.strokeStyle='rgba(8,40,58,.55)';x.lineWidth=2;
+     for(let i=0;i<=8;i++){x.beginPath();x.moveTo(i*w/8,0);x.lineTo(i*w/8,h);x.stroke();}
+     for(let i=0;i<=4;i++){x.beginPath();x.moveTo(0,i*h/4);x.lineTo(w,i*h/4);x.stroke();} // panel seams
+     for(let rI=0;rI<3;rI++)for(let cI=0;cI<10;cI++){ // window grid, some lit
+       x.fillStyle=(rI*10+cI)%4===0?'rgba(255,240,190,.85)':'rgba(16,52,74,.75)';
+       x.fillRect(14+cI*50,18+rI*30,34,20);}
+     x.fillStyle='rgba(6,34,50,.55)';
+     for(let i=0;i<9;i++){const fx=30+srand(w-60),fy=h*.58+srand(h*.34),fs=srand(9,20); // fish silhouettes
+       x.beginPath();x.ellipse(fx,fy,fs,fs*.38,0,0,7);x.fill();
+       x.beginPath();x.moveTo(fx-fs,fy);x.lineTo(fx-fs*1.7,fy-fs*.45);x.lineTo(fx-fs*1.7,fy+fs*.45);x.closePath();x.fill();}
+     for(let i=0;i<2600;i++){x.fillStyle=`rgba(255,255,255,${srand(.04,.14)})`;x.fillRect(srand(w),srand(h),1.6,1.6);} // salt spray grain
+   },2,1);
+   const body=box(44,24,52,new THREE.MeshPhysicalMaterial({map:facadeTex,bumpMap:facadeTex,bumpScale:.35,roughness:.34,metalness:.18,clearcoat:.5,envMapIntensity:.9}),a.x,12,a.z);
    markShootable(body,'building');collide(a.x,a.z,22.5,26.5);
-   const wave=new THREE.Mesh(new THREE.CylinderGeometry(23,23,46,20,1,false,0,Math.PI),
-     new THREE.MeshPhysicalMaterial({color:0x2e86a8,roughness:.18,metalness:.2,clearcoat:.6,envMapIntensity:1.1}));
+   const roofTex=clonedTex(waterTex,6,2);
+   const wave=new THREE.Mesh(new THREE.CylinderGeometry(23,23,46,24,1,false,0,Math.PI),
+     new THREE.MeshPhysicalMaterial({map:roofTex,bumpMap:roofTex,bumpScale:.5,color:0x9fd4e8,roughness:.20,metalness:.2,clearcoat:.65,envMapIntensity:1.1}));
    wave.rotation.z=Math.PI/2;wave.rotation.y=Math.PI/2;wave.position.set(a.x,24,a.z);wave.castShadow=true;scene.add(wave);
    for(let i=0;i<5;i++)box(.5,18,44,nightGlowMat(0x7fd0ff,.07,1.4),a.x-18+i*9,12,a.z,scene,false);
-   sign('うみべ水族館','#0d4d66',30,6.5,a.x+23.5,13,a.z,Math.PI/2);
+   // east glass curtain wall (the harbour/promenade face) + mullions/rails
+   const curtain=new THREE.Mesh(planeGeo(46,16),new THREE.MeshPhysicalMaterial({color:0x7fc4de,roughness:.08,metalness:.25,transparent:true,opacity:.55,clearcoat:.8,envMapIntensity:1.3}));
+   curtain.position.set(a.x+22.15,10,a.z);curtain.rotation.y=Math.PI/2;scene.add(curtain);markShootable(curtain,'glass');
+   {const mull=new THREE.InstancedMesh(new THREE.BoxGeometry(.18,16,.18),steelMat,13);const m4=new THREE.Matrix4();
+    for(let i=0;i<13;i++){m4.makeTranslation(a.x+22.3,10,a.z-23+i*(46/12));mull.setMatrixAt(i,m4);}
+    mull.instanceMatrix.needsUpdate=true;scene.add(mull);}
+   for(const ry of[2.2,6.2,10.2,14.2,17.8])box(.18,.18,46,steelMat,a.x+22.3,ry,a.z,scene,false);
+   // entrance doors + sign (entry ring at -312,212 stays clear)
+   for(const dz of[-3.6,0,3.6]){const door=box(.3,4.6,2.9,glassTowerMat,a.x+22.35,2.3,a.z+dz,scene,false);door.castShadow=false;}
+   box(.5,.4,12,steelMat,a.x+22.5,4.9,a.z,scene,false);
+   sign('入口 ENTRANCE','#0d4d66',11,1.6,a.x+22.7,5.9,a.z,Math.PI/2);
+   sign('うみべ水族館','#0d4d66',14,2.6,a.x+22.7,20.9,a.z,Math.PI/2);
+   // porthole windows on the east face
+   {const port=new THREE.InstancedMesh(new THREE.CylinderGeometry(.95,.95,.28,18),nightGlowMat(0xbfeaff,.30,1.7),6);
+    const m4=new THREE.Matrix4(),q=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,Math.PI/2)),one=new THREE.Vector3(1,1,1);
+    [-20,-16,-8,8,16,20].forEach((dz,i)=>{m4.compose(new THREE.Vector3(a.x+22.25,17.6,a.z+dz),q,one);port.setMatrixAt(i,m4);});
+    port.instanceMatrix.needsUpdate=true;scene.add(port);}
+   // 満腹シャチ logo disc (sitting plush silhouette, drawn procedurally)
+   {const disc=cyl(3.1,3.1,.3,stdMat(0xf4f8fa,.5),a.x+22.4,16.8,a.z+19,scene,24);disc.rotation.z=Math.PI/2;
+    const logoTex=canvasTex(256,256,(x,w,h)=>{x.clearRect(0,0,w,h);
+      x.fillStyle='#14181f';x.beginPath();x.ellipse(128,150,74,82,0,0,7);x.fill();          // round body
+      x.beginPath();x.ellipse(128,84,58,54,0,0,7);x.fill();                                 // head
+      x.fillStyle='#f7f3ea';x.beginPath();x.ellipse(140,168,52,58,0,0,7);x.fill();          // big white belly
+      x.beginPath();x.ellipse(132,118,40,30,0,0,7);x.fill();                                // white chin
+      x.beginPath();x.ellipse(88,78,17,24,-.3,0,7);x.fill();                                // eye patch
+      x.fillStyle='#14181f';x.beginPath();x.ellipse(52,168,34,15,.7,0,7);x.fill();          // flipper out
+      x.beginPath();x.ellipse(96,228,30,14,-.25,0,7);x.fill();                              // tail fluke
+      x.beginPath();x.ellipse(162,228,30,14,.25,0,7);x.fill();
+      x.fillStyle='#000';x.beginPath();x.arc(112,92,5,0,7);x.fill();});                     // eye
+    const logo=new THREE.Mesh(planeGeo(5.4,5.4),new THREE.MeshBasicMaterial({map:logoTex,transparent:true,toneMapped:false}));
+    logo.position.set(a.x+22.62,16.8,a.z+19);logo.rotation.y=Math.PI/2;scene.add(logo);}
+   // species banners on the glass face
+   for(const [dz,word,col] of [[-19,'ジンベエザメ','#0d4d66'],[-13,'クラゲ','#8a2d5b'],[13,'ペンギン','#176b87']]){
+     const ban=new THREE.Mesh(planeGeo(2.1,5.4),signMatFor(word,col,'double'));
+     ban.position.set(a.x+22.55,9.5,a.z+dz);ban.rotation.y=Math.PI/2;scene.add(ban);}
+   sign('満腹シャチ','#14181f',7,1.5,a.x+22.7,12.6,a.z+19,Math.PI/2);
+   // queue rails either side of the entrance path + planters
+   for(const qz of[a.z-6,a.z+6]){
+     for(let i=0;i<4;i++)cyl(.055,.055,1.0,steelMat,-316+i*2.7,.5,qz,scene,6);
+     box(8.4,.08,.08,steelMat,-312,.98,qz,scene,false);}
+   for(const pz of[203,220]){box(2.6,.7,1.3,stdMat(0x8a5a34,.85),-314,.55,pz,scene,false);
+     const leaf=new THREE.Mesh(cachedGeo('aqLeaf',()=>new THREE.IcosahedronGeometry(1.15,1)),stdMat(0x3f7d3a,1,0,'flat'));
+     leaf.position.set(-314,1.35,pz);leaf.scale.set(1.15,.6,.55);scene.add(leaf);}
    // ferris wheel facing the bay/city
    ferris=new THREE.Group();ferris.position.set(f.x,38,f.z);ferris.rotation.y=Math.PI/2;scene.add(ferris);
    const rim=new THREE.Mesh(new THREE.TorusGeometry(34,1.1,8,48),nightGlowMat(0xff5aa8,.08,2.2));rim.castShadow=true;ferris.add(rim);
@@ -5737,7 +5803,7 @@ const player={
   pos:new THREE.Vector3(0,0,34),yaw:0,pitch:-.08,vy:0,onGround:true,elevated:false,
   health:100,armor:35,wanted:0,money:3000,mode:'walk',car:null,ammo:12,reloading:0,lastCrime:-99,busted:0,dead:false,
   view:'third',faceAngle:Math.PI,moveAmount:0,runAmount:0,stepSide:1,insideShop:-1,escapeTimer:0,seenByPolice:false,vel:new THREE.Vector3(),landDip:0,stamina:100,
-  train:null,station:null,aircraft:null,boat:null,trainOffset:0,trainLateral:0,trainSeated:false,trainSeatSide:1,trainCab:false,bus:null,busLocalX:0,busLocalZ:0,busSeated:false,queuedBusStop:null,turnLean:0,prevFaceAngle:Math.PI,bike:null,bikeSpeed:0,bikeAngle:0,bikePhase:0,bikeLean:0,punchT:0,punchSide:1,punchCd:0,punchAge:9,punchDur:.46,punchGuardFloor:0,punchStepX:0,punchStepZ:0,punchStepDist:0,combo:0,comboTimer:0,carjack:null,boost:100,weaponIndex:3,weaponAmmo:WEAPONS.map(w=>({mag:w.mag||0,reserve:w.reserve??0})),reloadingWeapon:-1,triggerLatched:false,swingT:0,policeStage:'none',policeWarned:false,policeWarnCd:0,resistCd:0,resistTimer:0,arrested:false,arrestFine:0,insideHome:false,shopFloor:0,outfitIndex:0,trainRating:100,trainComplaints:0,trainPraise:0
+  train:null,station:null,aircraft:null,boat:null,trainOffset:0,trainLateral:0,trainSeated:false,trainSeatSide:1,trainCab:false,bus:null,busLocalX:0,busLocalZ:0,busSeated:false,queuedBusStop:null,turnLean:0,prevFaceAngle:Math.PI,bike:null,bikeSpeed:0,bikeAngle:0,bikePhase:0,bikeLean:0,punchT:0,punchSide:1,punchCd:0,punchAge:9,punchDur:.46,punchGuardFloor:0,punchStepX:0,punchStepZ:0,punchStepDist:0,combo:0,comboTimer:0,carjack:null,boost:100,boosting:false,weaponIndex:3,weaponAmmo:WEAPONS.map(w=>({mag:w.mag||0,reserve:w.reserve??0})),reloadingWeapon:-1,triggerLatched:false,swingT:0,policeStage:'none',policeWarned:false,policeWarnCd:0,resistCd:0,resistTimer:0,arrested:false,arrestFine:0,insideHome:false,shopFloor:0,outfitIndex:0,trainRating:100,trainComplaints:0,trainPraise:0
 };
 let telescope=null; // v83 observation-deck telescope {deckId,pos,zoom,prevYaw,prevPitch,prevRatio}
 let started=false,lastShot=0,recoil=0,recoilPitch=0,recoilYaw=0,bob=0,shake=0,stepPhase=0,cameraPos=new THREE.Vector3(0,4,46),lookVel={x:0,y:0},firing=false;
@@ -6283,7 +6349,7 @@ function fastTravelDistrict(index){
   if(player.boat){player.boat.speed=0;player.boat=null;}
   player.train=null;player.trainSeated=false;player.bus=null;player.busSeated=false;player.queuedBusStop=null;player.station=null;player.aircraft=null;player.boat=null;player.carjack=null;
   player.mode='walk';player.insideShop=-1;player.insideHome=false;player.shopFloor=0;player.deck=null;
-  gas=brake=flyUp=flyDown=handbrake=boostHeld=false;wheelAngle=0;wheelSteer=0;firing=false;
+  gas=brake=flyUp=flyDown=handbrake=boostHeld=false;player.boosting=false;wheelAngle=0;wheelSteer=0;firing=false;
   document.body.classList.remove('driving','busdrive','cycling','train','bus','flying','boating');
   $('btnEnter').textContent='乗る';$('btnRun').textContent='走る';
   $('btnGas').textContent='アクセル';$('btnBrake').innerHTML='ブレーキ<small>バック</small>';$('btnHorn').textContent='クラクション';
@@ -6384,7 +6450,7 @@ const shops=[
   {name:'うみべ水族館',type:'landmark',landmark:'aquarium',x:-340,z:212,side:1,sign:'水族館',color:0x0d4d66,
    item:{label:'水族館グッズ＋ドリンク',price:850,kind:'stamina'},returnPos:new THREE.Vector3(-312,0,212),gateYaw:Math.PI/2,exitYaw:-Math.PI/2,entranceYaw:Math.PI,
    bounds:{hx:34,hz:24,height:17},interior:new THREE.Vector3(4550,0,700),wallColor:0x1d3d56,floorColor:0xbcd2d8,lightPower:200,
-   enterMsg:'うみべ水族館：大水槽・クラゲ・ペンギン、2F観覧デッキへ',exitMsg:'水族館を出た。湾岸の遊歩道'},
+   enterMsg:'うみべ水族館：大水槽・クラゲ・ペンギン、満腹シャチのフォトスポット、2F観覧デッキへ',exitMsg:'水族館を出た。湾岸の遊歩道'},
   {name:'うみべ大観覧車',type:'landmark',landmark:'ferris',x:-310,z:238,side:1,sign:'観覧車',color:0x8a2d5b,
    item:{label:'観覧車グッズ＋ジュース',price:650,kind:'stamina'},returnPos:new THREE.Vector3(-298,0,238),gateYaw:Math.PI/2,exitYaw:-Math.PI/2,entranceYaw:Math.PI,
    bounds:{hx:26,hz:20,height:26},interior:new THREE.Vector3(4800,0,700),wallColor:0xf2e2ec,
@@ -7484,73 +7550,287 @@ function buildLandmarkInterior(shop){
     point(0,7,hz-1.9,'スタンドから試合を見る',{r:5,msg:'スタンド：応援の声と太鼓が響いている',sub:'ファン「あと一人！あと一人！」'});
     point(-24,0,20,'グラウンド入口を見る',{msg:'グラウンド：芝の匂いと土の色がきれい',sub:'スタッフ「試合中は中に入れません」'});
   }else if(id==='aquarium'){
-    // tanks with animated fish, jellyfish, penguins, ramp to 2F
-    const tank=(x,z,w,ry,label,fishColor,n=7)=>{
+    // v100 interior rebuild. Principles borrowed from the aquarium game
+    // (workspace/aquarium-external): recessed tank volumes whose back,
+    // sides, floor and surface agree; creatures/decor placed by depth;
+    // caustics on the tank floor; light shafts inside the water; bubbles
+    // rising only through the water column; suspended particles; glass
+    // sheen, joints, sill and handrail; habitat layers; tail-beat tied
+    // to travel and turn foreshortening. Procedural, fictional names,
+    // shared geometry + instancing to bound draw calls.
+    const causticTex=canvasTex(256,256,(x,w,h)=>{x.clearRect(0,0,w,h);
+      for(let i=0;i<90;i++){x.strokeStyle='rgba(190,240,255,'+srand(.15,.5).toFixed(2)+')';x.lineWidth=srand(1,3);
+        x.beginPath();x.ellipse(srand(w),srand(h),srand(10,44),srand(4,14),srand(3),0,7);x.stroke();}},3,2);
+    const backTex=canvasTex(512,256,(x,w,h)=>{
+      const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#2e7ea6');g.addColorStop(.6,'#14506e');g.addColorStop(1,'#0a2e44');
+      x.fillStyle=g;x.fillRect(0,0,w,h);
+      for(let i=0;i<26;i++){x.fillStyle='rgba(10,40,58,'+srand(.25,.6).toFixed(2)+')';x.beginPath();
+        x.ellipse(srand(w),h-srand(6,52),srand(22,80),srand(12,42),0,0,7);x.fill();}
+      x.strokeStyle='rgba(24,90,66,.65)';x.lineWidth=5;
+      for(let i=0;i<22;i++){const px=srand(w);x.beginPath();x.moveTo(px,h);
+        x.quadraticCurveTo(px+srand(-26,26),h*.62,px+srand(-40,40),h*srand(.25,.5));x.stroke();}
+      for(let i=0;i<700;i++){x.fillStyle='rgba(220,245,255,'+srand(.08,.3).toFixed(2)+')';x.fillRect(srand(w),srand(h),1.6,1.6);}
+    },2,1);
+    const glassTankMat=new THREE.MeshPhysicalMaterial({color:0xbfe6f2,roughness:.05,metalness:.1,transparent:true,opacity:.16,clearcoat:.9,envMapIntensity:1.4,side:THREE.DoubleSide});
+    const sheenMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.07,depthWrite:false,side:THREE.DoubleSide});
+    const shaftMat=new THREE.MeshBasicMaterial({color:0xbfeaff,transparent:true,opacity:.10,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending});
+    const causticMat=new THREE.MeshBasicMaterial({map:causticTex,transparent:true,opacity:.5,depthWrite:false,blending:THREE.AdditiveBlending});
+    const bubbleGeo=cachedGeo('aqBubble',()=>new THREE.SphereGeometry(.055,7,6));
+    const bubbleMat=new THREE.MeshPhysicalMaterial({color:0xdff6ff,roughness:.05,transparent:true,opacity:.65,envMapIntensity:1.6});
+    const addBubbles=(parent,w,topY,halfDepth,count)=>{
+      const im=new THREE.InstancedMesh(bubbleGeo,bubbleMat,count||22);im.frustumCulled=false;
+      const pts=[];for(let i=0;i<(count||22);i++)pts.push({x:rand(-w/2+1,w/2-1),z:rand(-halfDepth,halfDepth),ph:rand(1),sp:rand(.14,.3),sc:rand(.6,1.7)});
+      parent.add(im);shop.anim.push({obj:im,kind:'bubbles',pts:pts,topY:topY,seed:rand(9)});return im;};
+    const makeFish=(color,sc)=>{
+      const fish=new THREE.Group();
+      const body=new THREE.Mesh(cachedGeo('lmFish',()=>new THREE.SphereGeometry(.30,12,9)),smat(color,.42));
+      body.scale.set(1.7,.78,.40);fish.add(body);
+      const belly=new THREE.Mesh(cachedGeo('lmFish',()=>new THREE.SphereGeometry(.30,12,9)),whiteMat);
+      belly.scale.set(1.45,.55,.34);belly.position.set(.02,-.10,0);fish.add(belly);
+      const band=new THREE.Mesh(cachedGeo('aqBand',()=>new THREE.TorusGeometry(.20,.045,6,14)),smat(0x263238,.5));
+      band.position.x=.14;band.scale.set(1,1.15,.55);band.rotation.y=Math.PI/2;fish.add(band);
+      const tailPivot=new THREE.Group();tailPivot.position.x=-.48;fish.add(tailPivot);
+      const tail=new THREE.Mesh(cachedGeo('lmTail',()=>new THREE.ConeGeometry(.26,.55,8)),smat(color,.5));
+      tail.position.x=-.24;tail.rotation.z=Math.PI/2;tail.scale.z=.28;tailPivot.add(tail);
+      const dorsal=new THREE.Mesh(cachedGeo('aqFin',()=>new THREE.ConeGeometry(.16,.34,7)),smat(color,.55));
+      dorsal.position.set(-.05,.30,0);dorsal.scale.z=.25;dorsal.rotation.z=.35;fish.add(dorsal);
+      for(const s of[-1,1]){
+        const pec=new THREE.Mesh(cachedGeo('aqFin',()=>new THREE.ConeGeometry(.16,.34,7)),smat(color,.55));
+        pec.position.set(.18,-.12,s*.14);pec.scale.set(1,1,.22);pec.rotation.set(s*1.1,0,1.9);fish.add(pec);
+        const eye=new THREE.Mesh(cachedGeo('aqEye',()=>new THREE.SphereGeometry(.045,7,6)),smat(0x101418,.35));
+        eye.position.set(.42,.07,s*.105);fish.add(eye);}
+      fish.scale.setScalar(sc||1);fish.userData.tail=tailPivot;return fish;};
+    const tank=(x,z,w,ry,label,palette,n,tint)=>{
       const g=new THREE.Group();g.position.set(c.x+x,0,c.z+z);g.rotation.y=ry;scene.add(g);
-      sbox(shop,w,4.6,1.6,smat(0x0d3d56,.35),0,2.3,-.4,g);
-      const waterM=new THREE.Mesh(planeGeo(w-.6,3.9),
-        new THREE.MeshPhysicalMaterial({color:0x1d7ea8,roughness:.12,transparent:true,opacity:.82,emissive:0x0d4d66,emissiveIntensity:.55}));
-      waterM.position.set(0,2.35,.45);g.add(waterM);markShootable(waterM,'glass',{shop,decalParent:g});
-      sbox(shop,w+.4,.5,2.0,smat(0x263238,.6),0,4.85,0,g);
-      sbox(shop,w+.4,.7,2.0,smat(0x263238,.6),0,.35,0,g);
+      const back=new THREE.Mesh(planeGeo(w,4.6),new THREE.MeshStandardMaterial({map:backTex,color:tint,roughness:.85,emissive:0x0d3d56,emissiveIntensity:.35}));
+      back.position.set(0,2.3,-1.65);g.add(back);markShootable(back,'shop',{shop:shop,decalParent:g});
+      for(const s of[-1,1])sbox(shop,.35,4.6,3.4,smat(0x0d3049,.7),s*(w/2-.1),2.3,-.05,g);
+      sbox(shop,w+.5,.55,3.8,smat(0x1c2b36,.55),0,4.88,-.05,g);
+      sbox(shop,w+.5,.75,3.8,smat(0x1c2b36,.55),0,.37,-.05,g);
+      const sand=new THREE.Mesh(planeGeo(w-.4,3.1),smat(0xc9b98f,.95));
+      sand.rotation.x=-Math.PI/2;sand.position.set(0,.76,-.05);g.add(sand);
+      const caustic=new THREE.Mesh(planeGeo(w-.6,2.9),causticMat);
+      caustic.rotation.x=-Math.PI/2;caustic.position.set(0,.80,-.05);g.add(caustic);
+      const surface=new THREE.Mesh(planeGeo(w-.4,3.1),new THREE.MeshPhysicalMaterial({color:0x9fd8ee,roughness:.08,transparent:true,opacity:.5,envMapIntensity:1.4,side:THREE.DoubleSide}));
+      surface.rotation.x=-Math.PI/2;surface.position.set(0,4.42,-.05);g.add(surface);
+      const tintPlane=new THREE.Mesh(planeGeo(w-.5,3.7),new THREE.MeshBasicMaterial({color:0x1d7ea8,transparent:true,opacity:.20,depthWrite:false}));
+      tintPlane.position.set(0,2.45,.78);g.add(tintPlane);
+      const glass=new THREE.Mesh(planeGeo(w-.3,3.9),glassTankMat);
+      glass.position.set(0,2.42,.98);g.add(glass);markShootable(glass,'glass',{shop:shop,decalParent:g});
+      const sheen=new THREE.Mesh(planeGeo(w*.42,3.7),sheenMat);
+      sheen.position.set(-w*.22,2.42,1.0);sheen.rotation.z=.32;g.add(sheen);
+      for(let i=0;i<=4;i++)sbox(shop,.09,3.9,.07,smat(0x37474f,.45,.6),-w/2+.3+i*(w-.6)/4,2.42,1.0,g);
+      sbox(shop,w-.2,.14,.3,smat(0x455a64,.5,.5),0,.52,1.05,g);
+      const rail=cyl(.045,.045,w-1,steelMat,0,1.02,1.62,g,8);rail.rotation.z=Math.PI/2;
+      for(let i=0;i<5;i++)cyl(.035,.035,1.0,steelMat,-w/2+1.2+i*(w-2.4)/4,.5,1.62,g,6);
+      for(let i=0;i<3;i++){const shaft=new THREE.Mesh(planeGeo(1.5,3.8),shaftMat);
+        shaft.position.set(-w/3+i*w/3,2.5,-.7);shaft.rotation.z=.28;g.add(shaft);}
+      for(let i=0;i<8;i++){const rock=new THREE.Mesh(cachedGeo('lmRock',()=>new THREE.IcosahedronGeometry(.5,0)),smat(i%2?0x6d7a72:0x59665e,.95));
+        rock.position.set(-w/2+1.6+i*(w-3.2)/7,.92,rand(-1.1,.5));rock.scale.set(rand(.9,1.8),rand(.55,1.05),rand(.8,1.3));rock.rotation.y=rand(3);g.add(rock);}
+      for(let i=0;i<7;i++){const kelp=cyl(.035,.06,rand(1.6,2.8),smat(0x2e7d52,.8),rand(-w/2+1.4,w/2-1.4),1.7,rand(-1.35,-.7),g,5);
+        kelp.rotation.z=rand(-.16,.16);}
+      for(let i=0;i<6;i++){const coral=new THREE.Mesh(cachedGeo('aqCoral',()=>new THREE.ConeGeometry(.20,.62,7)),smat([0xff8a65,0xf48fb1,0xffd54f][i%3],.75));
+        coral.position.set(rand(-w/2+1.6,w/2-1.6),1.05,rand(-.9,.45));coral.rotation.z=rand(-.4,.4);g.add(coral);}
+      const motes=new THREE.InstancedMesh(cachedGeo('aqMote',()=>new THREE.SphereGeometry(.022,5,4)),new THREE.MeshBasicMaterial({color:0xdff6ff,transparent:true,opacity:.55}),30);
+      {const m4=new THREE.Matrix4();for(let i=0;i<30;i++){m4.makeTranslation(rand(-w/2+1,w/2-1),rand(1.0,4.2),rand(-1.4,.7));motes.setMatrixAt(i,m4);}
+       motes.instanceMatrix.needsUpdate=true;g.add(motes);}
+      addBubbles(g,w-2,4.35,1.15,22);
       signPlane(label,'#0d4d66',Math.min(9,w*.7),.85,0,5.55,.2,0,g);
       for(let i=0;i<n;i++){
-        const fish=new THREE.Group();
-        const body=new THREE.Mesh(cachedGeo('lmFish',()=>new THREE.SphereGeometry(.30,10,8)),smat(fishColor,.5));
-        body.scale.set(1.7,.75,.38);fish.add(body);
-        const tail=new THREE.Mesh(cachedGeo('lmTail',()=>new THREE.ConeGeometry(.24,.5,8)),smat(fishColor,.5));
-        tail.position.x=-.62;tail.rotation.z=Math.PI/2;tail.scale.z=.3;fish.add(tail);
-        fish.position.set(rand(-w/2+1.4,w/2-1.4),rand(1.2,3.7),.1);g.add(fish);
-        shop.anim.push({obj:fish,kind:'fish',range:w/2-1.5,seed:rand(20),speed:rand(.25,.5),baseY:fish.position.y});
-      }
-      // coral / rocks
-      for(let i=0;i<5;i++){const rock=new THREE.Mesh(cachedGeo('lmRock',()=>new THREE.IcosahedronGeometry(.5,0)),smat(i%2?0x8a6a9a:0x5d7a72,.95));
-        rock.position.set(-w/2+1.5+i*(w-3)/4,.85,.15);rock.scale.y=.7;g.add(rock);}
-      return g;
-    };
-    tank(-16,-hz+2.6,26,0,'太平洋の大水槽',0x9fc6dc,9);
-    tank(15,-hz+2.6,22,0,'サンゴ礁の海',0xffb36b,8);
-    tank(-hx+2.6,-4,24,Math.PI/2,'日本の川',0x8bc34a,7);
-    tank(hx-2.6,-4,24,-Math.PI/2,'深海の生き物',0x7b4bb7,6);
+        const fish=makeFish(palette[i%palette.length],rand(.8,1.45));
+        const layerY=[1.45,2.35,3.35][i%3]+rand(-.28,.28);
+        fish.position.set(rand(-w/2+1.6,w/2-1.6),layerY,rand(-1.15,.55));g.add(fish);
+        shop.anim.push({obj:fish,kind:'fish',range:w/2-1.7,seed:rand(20),speed:rand(.22,.46),baseY:layerY,baseZ:fish.position.z,tail:fish.userData.tail,yaw:0});}
+      return g;};
+    tank(-16,-hz+2.6,26,0,'太平洋の大水槽',[0x9fc6dc,0x7fb6d8,0xc7d8e2,0x5d8aa8],9,0xffffff);
+    tank(15,-hz+2.6,22,0,'サンゴ礁の海',[0xffb36b,0xff8a65,0x4fc3f7,0xffd54f,0xf48fb1],8,0xffe0c2);
+    tank(-hx+2.6,-4,24,Math.PI/2,'日本の川',[0x8bc34a,0xa8c686,0x7a9a5b,0xc0ca8a],7,0xd8ecc8);
+    tank(hx-2.6,-4,24,-Math.PI/2,'深海の生き物',[0x7b4bb7,0x5e7fb8,0x9a7bc8,0x4a6a9a],6,0xb8c8ee);
     block(-29,-3,-hz+1,-hz+4.4,0,5);block(4,26,-hz+1,-hz+4.4,0,5);
     block(-hx+1,-hx+4.4,-16,8,0,5);block(hx-4.4,hx-1,-16,8,0,5);
-    // central whale-shark silhouette tank
-    L(20,5.2,7,smat(0x0d3d56,.35),0,2.6,-6);block(-10.4,10.4,-9.8,-2.2,0,5.4);
-    glassP(19,4.2,0,2.7,-2.35,0);
-    const shark=new THREE.Group();shark.position.set(c.x,3.1,c.z-6);scene.add(shark);
-    const sb=new THREE.Mesh(new THREE.SphereGeometry(1.15,14,10),smat(0x5d7a8a,.55));sb.scale.set(3.4,.95,1);shark.add(sb);
-    const st=new THREE.Mesh(new THREE.ConeGeometry(1.0,2.2,10),smat(0x5d7a8a,.55));
-    st.position.x=-4.6;st.rotation.z=Math.PI/2;st.scale.z=.28;shark.add(st);
-    for(let i=0;i<14;i++){const dot=new THREE.Mesh(cachedGeo('lmDot',()=>new THREE.SphereGeometry(.09,7,6)),whiteMat);
-      dot.position.set(rand(-3.4,3.4),rand(-.7,.9),rand(.7,1.05));shark.add(dot);}
-    shop.anim.push({obj:shark,kind:'shark',baseX:c.x,range:4.6,seed:0,speed:.16});
-    sign('ジンベエザメの海','#0d4d66',12,1.3,0,6.1,-2.2,0);
+    // dark polished visitor floor with reflection streaks + guide route
+    {const floorTex3=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#16242f';x.fillRect(0,0,w,h);
+       for(let i=0;i<=4;i++){x.strokeStyle='rgba(120,180,205,.35)';x.lineWidth=2;
+         x.beginPath();x.moveTo(i*64,0);x.lineTo(i*64,h);x.stroke();x.beginPath();x.moveTo(0,i*64);x.lineTo(w,i*64);x.stroke();}
+       for(let i=0;i<26;i++){const gx=srand(w);const gr=x.createLinearGradient(gx,0,gx+30,h);
+         gr.addColorStop(0,'rgba(140,210,240,0)');gr.addColorStop(.5,'rgba(140,210,240,.20)');gr.addColorStop(1,'rgba(140,210,240,0)');
+         x.fillStyle=gr;x.fillRect(gx,0,30,h);}},10,7);
+     const overlay=new THREE.Mesh(planeGeo(hx*2-1.5,hz*2-1.5),
+       new THREE.MeshStandardMaterial({map:floorTex3,roughness:.22,metalness:.12,envMapIntensity:.9}));
+     overlay.rotation.x=-Math.PI/2;overlay.position.set(c.x,.045,c.z);overlay.receiveShadow=true;scene.add(overlay);
+     const routeMat=nightGlowMat(0x38c8ff,.35,1.5);
+     L(.34,.03,15,routeMat,0,.07,11.5);L(19,.03,.34,routeMat,-9.5,.07,4);L(.34,.03,12,routeMat,-19,.07,-2);
+     L(15,.03,.34,routeMat,8.5,.07,4);L(.34,.03,9,routeMat,16,.07,0);}
+    // central whale-shark tank: recessed volume, glass, caustics, shafts
+    {const back=new THREE.Mesh(planeGeo(19.4,5.0),new THREE.MeshStandardMaterial({map:backTex,roughness:.85,emissive:0x0d3d56,emissiveIntensity:.4}));
+     back.position.set(c.x,2.7,c.z-9.55);scene.add(back);
+     L(20,5.2,.5,smat(0x0d3049,.7),0,2.6,-9.85);
+     for(const s of[-1,1]){L(.5,5.2,7,smat(0x0d3049,.7),s*9.85,2.6,-6);
+       const sideGlass=new THREE.Mesh(planeGeo(6.6,4.3),glassTankMat);
+       sideGlass.position.set(c.x+s*9.55,2.75,c.z-6);sideGlass.rotation.y=s*Math.PI/2;scene.add(sideGlass);}
+     L(20,.55,7.4,smat(0x1c2b36,.55),0,5.42,-6);
+     const sand=new THREE.Mesh(planeGeo(19.2,6.6),smat(0xc9b98f,.95));
+     sand.rotation.x=-Math.PI/2;sand.position.set(c.x,.30,c.z-6);scene.add(sand);
+     const caustic=new THREE.Mesh(planeGeo(18.8,6.2),causticMat);
+     caustic.rotation.x=-Math.PI/2;caustic.position.set(c.x,.35,c.z-6);scene.add(caustic);
+     const shimmer=new THREE.Mesh(planeGeo(18.8,6.2),causticMat);
+     shimmer.rotation.x=-Math.PI/2;shimmer.position.set(c.x,5.16,c.z-6);scene.add(shimmer);
+     for(let i=0;i<10;i++){const rock=new THREE.Mesh(cachedGeo('lmRock',()=>new THREE.IcosahedronGeometry(.5,0)),smat(0x59665e,.95));
+       rock.position.set(c.x-8.4+i*1.85,.62,c.z-8.6+rand(-.5,.9));rock.scale.set(rand(1.2,2.2),rand(.7,1.2),rand(1,1.6));scene.add(rock);}
+     for(let i=0;i<4;i++){const shaft=new THREE.Mesh(planeGeo(2.2,4.6),shaftMat);
+       shaft.position.set(c.x-6.8+i*4.5,2.8,c.z-7.6);shaft.rotation.z=.26;scene.add(shaft);}
+     const glass=new THREE.Mesh(planeGeo(19,4.4),glassTankMat);
+     glass.position.set(c.x,2.75,c.z-2.35);scene.add(glass);markShootable(glass,'glass',{shop:shop});
+     const sheen=new THREE.Mesh(planeGeo(7.5,4.2),sheenMat);
+     sheen.position.set(c.x-4.6,2.75,c.z-2.3);sheen.rotation.z=.3;scene.add(sheen);
+     for(let i=0;i<=6;i++)L(.1,4.4,.08,smat(0x37474f,.45,.6),-9.3+i*3.1,2.75,-2.3);
+     L(19.2,.16,.34,smat(0x455a64,.5,.5),0,.5,-2.25);
+     const rail=cyl(.05,.05,18,steelMat,c.x,1.05,c.z-1.55,scene,8);rail.rotation.z=Math.PI/2;
+     for(let i=0;i<7;i++)cyl(.04,.04,1.05,steelMat,c.x-8.4+i*2.8,.52,c.z-1.55,scene,6);
+     const bg=new THREE.Group();bg.position.set(c.x,0,c.z-6);scene.add(bg);addBubbles(bg,17,4.95,2.4,30);}
+    block(-10.4,10.4,-9.8,-2.2,0,5.4);
+    const shark=new THREE.Group();shark.position.set(c.x,3.0,c.z-6);scene.add(shark);
+    {const skin=smat(0x5d7a8a,.48),bellyM=smat(0xd8e2e6,.55);
+     const sb=new THREE.Mesh(new THREE.SphereGeometry(1.12,18,13),skin);sb.scale.set(3.35,.95,1.02);shark.add(sb);
+     const belly=new THREE.Mesh(new THREE.SphereGeometry(1.05,16,11),bellyM);
+     belly.scale.set(3.0,.72,.88);belly.position.set(.15,-.34,0);shark.add(belly);
+     const snout=new THREE.Mesh(new THREE.SphereGeometry(.92,16,11),skin);
+     snout.scale.set(1.05,.82,1.12);snout.position.set(3.35,-.05,0);shark.add(snout);
+     const mouth=new THREE.Mesh(cachedGeo('aqMouth',()=>new THREE.TorusGeometry(.62,.07,7,18,Math.PI)),smat(0x2b3a44,.6));
+     mouth.position.set(4.12,-.34,0);mouth.rotation.set(0,Math.PI/2,Math.PI);mouth.scale.set(1,.62,1.35);shark.add(mouth);
+     for(const s of[-1,1]){
+       const eye=new THREE.Mesh(cachedGeo('aqEye',()=>new THREE.SphereGeometry(.075,8,7)),smat(0x101418,.35));
+       eye.position.set(3.72,.18,s*.86);shark.add(eye);
+       for(let gi=0;gi<5;gi++)sbox(shop,.07,.78,.05,smat(0x42586a,.6),2.15-gi*.34,.02,s*1.06,shark);
+       const pec=new THREE.Mesh(cachedGeo('aqPec',()=>new THREE.ConeGeometry(.55,2.3,9)),skin);
+       pec.position.set(1.55,-.62,s*1.55);pec.scale.z=.20;pec.rotation.set(s*.55,0,2.25);shark.add(pec);}
+     const dorsal=new THREE.Mesh(cachedGeo('aqDorsal',()=>new THREE.ConeGeometry(.62,1.35,9)),skin);
+     dorsal.position.set(-.55,.98,0);dorsal.scale.z=.22;dorsal.rotation.z=.42;shark.add(dorsal);
+     const tailPivot=new THREE.Group();tailPivot.position.set(-3.55,0,0);shark.add(tailPivot);
+     const upper=new THREE.Mesh(cachedGeo('aqTailUp',()=>new THREE.ConeGeometry(.78,2.7,9)),skin);
+     upper.position.set(-1.25,.62,0);upper.scale.z=.20;upper.rotation.z=2.25;tailPivot.add(upper);
+     const lower=new THREE.Mesh(cachedGeo('aqTailLo',()=>new THREE.ConeGeometry(.52,1.6,9)),skin);
+     lower.position.set(-.95,-.55,0);lower.scale.z=.20;lower.rotation.z=-2.35;tailPivot.add(lower);
+     shark.userData.tail=tailPivot;
+     const spots=new THREE.InstancedMesh(cachedGeo('lmDot',()=>new THREE.SphereGeometry(.085,7,6)),whiteMat,44);
+     {const m4=new THREE.Matrix4();for(let i=0;i<44;i++){const sx=rand(-3.5,3.9),sy=rand(-.55,.95);
+        m4.makeTranslation(sx,sy,(i%2?1:-1)*rand(.72,1.02));spots.setMatrixAt(i,m4);}
+      spots.instanceMatrix.needsUpdate=true;shark.add(spots);}
+     for(let i=0;i<10;i++){const sf=makeFish(0xc7d8e2,.55);
+       sf.position.set(rand(-2.6,2.8),rand(-1.15,-.55),rand(-1.7,1.7));shark.add(sf);}}
+    shop.anim.push({obj:shark,kind:'shark',baseX:c.x,range:3.4,seed:0,speed:.15,tail:shark.userData.tail,yaw:0});
+    sign('ジンベエザメの海','#0d4d66',12,1.3,0,6.25,-2.2,0);
     point(0,0,.6,'大水槽を見る',{msg:'大水槽：ジンベエザメがゆっくり横切っていく',sub:'客「でっかい！写真撮って」'});
-    // jellyfish corner
+    // jellyfish corner behind glass
+    L(22,5.4,.5,smat(0x1a2b4a,.5),-15.5,2.7,13.6);
+    {const jglass=new THREE.Mesh(planeGeo(21.4,4.7),glassTankMat);
+     jglass.position.set(c.x-15.5,2.6,c.z+10.75);jglass.rotation.y=Math.PI;scene.add(jglass);
+     const jsheen=new THREE.Mesh(planeGeo(8,4.4),sheenMat);
+     jsheen.position.set(c.x-20,2.6,c.z+10.7);jsheen.rotation.y=Math.PI;jsheen.rotation.z=.3;scene.add(jsheen);
+     const jcaustic=new THREE.Mesh(planeGeo(21,2.6),causticMat);
+     jcaustic.rotation.x=-Math.PI/2;jcaustic.position.set(c.x-15.5,.12,c.z+12.1);scene.add(jcaustic);}
     for(let i=0;i<6;i++){
-      const jx=-24+i*3.4;
-      const jelly=new THREE.Group();jelly.position.set(c.x+jx,3.4,c.z+12);scene.add(jelly);
-      const bell=new THREE.Mesh(new THREE.SphereGeometry(.55,12,8,0,Math.PI*2,0,Math.PI/2),
-        new THREE.MeshPhysicalMaterial({color:0xffb7d5,transparent:true,opacity:.75,emissive:0x8a2d5b,emissiveIntensity:.5}));
+      const jx=-24+i*3.4,jcol=[0xffb7d5,0x9fd8ff,0xc8a8ff][i%3];
+      const jelly=new THREE.Group();jelly.position.set(c.x+jx,3.35,c.z+12.1);scene.add(jelly);
+      const bell=new THREE.Mesh(new THREE.SphereGeometry(.58,14,10,0,Math.PI*2,0,Math.PI/2),
+        new THREE.MeshPhysicalMaterial({color:jcol,transparent:true,opacity:.72,emissive:jcol,emissiveIntensity:.34,roughness:.25}));
       jelly.add(bell);
-      for(let tI=0;tI<5;tI++)cyl(.025,.015,1.1,smat(0xffb7d5,.7),Math.cos(tI*1.26)*.32,-.55,Math.sin(tI*1.26)*.32,jelly,5);
-      shop.anim.push({obj:jelly,kind:'jelly',seed:i*1.3,baseY:3.4});
-    }
-    L(22,5.4,.5,smat(0x1a2b4a,.5),-15.5,2.7,13.6);sign('クラゲの宇宙','#8a2d5b',9,1.1,-15.5,5.9,13.25,Math.PI);
+      const inner=new THREE.Mesh(new THREE.SphereGeometry(.36,11,8,0,Math.PI*2,0,Math.PI/2),
+        new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.5,emissive:jcol,emissiveIntensity:.5}));
+      inner.position.y=-.10;jelly.add(inner);
+      for(let tI=0;tI<9;tI++)cyl(.022,.012,1.25,smat(jcol,.7),Math.cos(tI*.7)*.36,-.62,Math.sin(tI*.7)*.36,jelly,5);
+      for(let tI=0;tI<3;tI++){const arm=box(.16,.95,.05,smat(jcol,.7),Math.cos(tI*2.1)*.16,-.5,Math.sin(tI*2.1)*.16,jelly,false);
+        arm.rotation.z=rand(-.18,.18);}
+      shop.anim.push({obj:jelly,kind:'jelly',seed:i*1.3,baseY:3.35});}
+    sign('クラゲの宇宙','#8a2d5b',9,1.1,-15.5,5.9,13.25,Math.PI);
     block(-26.5,-4.5,12.6,14.4,0,5.4);
-    // penguin pool
-    L(14,.5,8,smat(0xdff4ff,.4),18,.25,11);L(12,.35,6,smat(0x5db8d8,.2),18,.55,11);
+    // penguin pool: wave-textured water, ice shore, detailed penguins
+    L(14,.5,8,smat(0xdff4ff,.4),18,.25,11);
+    {const poolTex2=clonedTex(waterTex,3,2);
+     const pool=new THREE.Mesh(planeGeo(12.4,6.4),new THREE.MeshPhysicalMaterial({map:poolTex2,bumpMap:poolTex2,bumpScale:.4,color:0xa8dcf2,roughness:.1,clearcoat:.7,envMapIntensity:1.1}));
+     pool.rotation.x=-Math.PI/2;pool.position.set(c.x+18,.56,c.z+11);scene.add(pool);
+     for(let i=0;i<7;i++){const ice=new THREE.Mesh(cachedGeo('aqIce',()=>new THREE.IcosahedronGeometry(.62,0)),smat(0xeef8ff,.55));
+       ice.position.set(c.x+12.6+i*1.8,.72,c.z+7.9+rand(-.3,.5));ice.scale.set(rand(1,1.7),rand(.45,.8),rand(.8,1.2));scene.add(ice);}}
     block(10.6,25.4,6.6,15.4,0,1.4);
-    for(let i=0;i<6;i++){
-      const px=13.5+i*1.9,pz=9+(i%2)*3.6;
-      const body=LC(.30,.38,.95,smat(0x263238,.8),px,1.15,pz,10);
-      L(.42,.62,.16,whiteMat,px,1.05,pz+.30);
-      const beak=LC(.02,.09,.30,smat(0xef6c00,.6),px,1.62,pz+.42,7);beak.rotation.x=Math.PI/2;
-    }
+    const makePenguin=(x,y,z,ry)=>{
+      const g=new THREE.Group();g.position.set(c.x+x,y,c.z+z);g.rotation.y=ry;scene.add(g);
+      const body=new THREE.Mesh(cachedGeo('aqPeng',()=>new THREE.CapsuleGeometry(.30,.48,5,11)),smat(0x263238,.78));
+      body.position.y=.52;g.add(body);
+      const belly=new THREE.Mesh(cachedGeo('aqPeng',()=>new THREE.CapsuleGeometry(.30,.48,5,11)),whiteMat);
+      belly.scale.set(.78,.92,.55);belly.position.set(0,.48,.17);g.add(belly);
+      const head=new THREE.Mesh(cachedGeo('aqPengHead',()=>new THREE.SphereGeometry(.235,12,10)),smat(0x263238,.78));
+      head.position.y=1.08;g.add(head);
+      const face=new THREE.Mesh(cachedGeo('aqPengHead',()=>new THREE.SphereGeometry(.235,12,10)),whiteMat);
+      face.scale.set(.82,.78,.55);face.position.set(0,1.04,.13);g.add(face);
+      for(const s of[-1,1]){
+        const wing=box(.10,.62,.30,smat(0x263238,.8),s*.34,.58,0,g,false);wing.rotation.z=s*.28;
+        const foot=box(.17,.06,.30,smat(0xef6c00,.65),s*.14,.03,.10,g,false);
+        const eye=new THREE.Mesh(cachedGeo('aqEye',()=>new THREE.SphereGeometry(.035,7,6)),smat(0x101418,.35));
+        eye.position.set(s*.10,1.13,.235);g.add(eye);}
+      const beak=new THREE.Mesh(cachedGeo('aqBeak',()=>new THREE.ConeGeometry(.075,.30,8)),smat(0xef6c00,.6));
+      beak.position.set(0,1.04,.34);beak.rotation.x=Math.PI/2;g.add(beak);
+      return g;};
+    for(let i=0;i<6;i++)makePenguin(13.5+i*1.9,.55,8.6+(i%2)*1.1,rand(-.5,.5));
+    for(let i=0;i<2;i++){const swim=makePenguin(18,.42,11,0);
+      swim.rotation.x=Math.PI/2.25;shop.anim.push({obj:swim,kind:'penguinSwim',seed:i*3.1,cx:c.x+18,cz:c.z+11});}
     sign('ペンギンの浜辺','#176b87',9,1.1,18,3.4,15.2,Math.PI);
     point(18,0,4.8,'ペンギンを見る',{msg:'ペンギン：よちよち歩いて水に飛び込んだ',sub:'客「かわいい！こっち見てる」'});
     counterAt(14,19,Math.PI);
     shelfUnit(shop,c,-24,19,Math.PI,'水族館グッズ');
+    // 満腹シャチ: big sitting plush photo spot + mini plushes on the shelf.
+    // Pose from the user's photo: seated, round white belly out, white
+    // eye patch, one flipper stretched out, tail flukes at the front.
+    const fuzzTex=canvasTex(128,128,(x,w,h)=>{x.fillStyle='#8a8a8a';x.fillRect(0,0,w,h);
+      for(let i=0;i<5200;i++){const gv=90+srand(110)|0;x.strokeStyle='rgba('+gv+','+gv+','+gv+',.55)';
+        const px=srand(w),py=srand(h);x.beginPath();x.moveTo(px,py);x.lineTo(px+srand(-3,3),py+srand(2,6));x.stroke();}},3,3);
+    const makeManpuku=(sc)=>{
+      const g=new THREE.Group();
+      const black=new THREE.MeshStandardMaterial({color:0x1a1e26,roughness:1,bumpMap:fuzzTex,bumpScale:.6});
+      const white=new THREE.MeshStandardMaterial({color:0xf7f1e4,roughness:1,bumpMap:fuzzTex,bumpScale:.6});
+      const body=new THREE.Mesh(cachedGeo('mpBody',()=>new THREE.SphereGeometry(1,20,15)),black);
+      body.scale.set(1,.98,.92);body.position.y=.98;g.add(body);
+      const belly=new THREE.Mesh(cachedGeo('mpBody',()=>new THREE.SphereGeometry(1,20,15)),white);
+      belly.scale.set(.74,.86,.58);belly.position.set(.06,.82,.50);g.add(belly);
+      const head=new THREE.Mesh(cachedGeo('mpHead',()=>new THREE.SphereGeometry(.74,20,15)),black);
+      head.position.set(-.04,1.98,-.04);g.add(head);
+      const chin=new THREE.Mesh(cachedGeo('mpHead',()=>new THREE.SphereGeometry(.74,20,15)),white);
+      chin.scale.set(.78,.66,.55);chin.position.set(.02,1.66,.40);g.add(chin);
+      for(const s of[-1,1]){
+        const patch=new THREE.Mesh(cachedGeo('mpPatch',()=>new THREE.SphereGeometry(.30,12,9)),white);
+        patch.scale.set(.62,1,.30);patch.position.set(s*.50,2.12,.52);patch.rotation.z=s*-.25;g.add(patch);
+        const eye=new THREE.Mesh(cachedGeo('mpEye',()=>new THREE.SphereGeometry(.055,8,7)),smat(0x0a0c10,.3));
+        eye.position.set(s*.27,2.02,.70);g.add(eye);
+        const fluke=new THREE.Mesh(cachedGeo('mpFluke',()=>new THREE.SphereGeometry(.42,13,10)),black);
+        fluke.scale.set(1.05,.42,.72);fluke.position.set(s*.46,.20,.82);fluke.rotation.y=s*.35;g.add(fluke);}
+      const flipL=new THREE.Mesh(cachedGeo('mpFlip',()=>new THREE.CapsuleGeometry(.24,.78,5,11)),black);
+      flipL.position.set(-1.18,1.02,.28);flipL.rotation.z=1.18;flipL.rotation.y=.25;g.add(flipL);
+      const flipR=new THREE.Mesh(cachedGeo('mpFlip',()=>new THREE.CapsuleGeometry(.24,.78,5,11)),black);
+      flipR.position.set(1.02,.72,.42);flipR.rotation.z=-.72;g.add(flipR);
+      const saddle=new THREE.Mesh(cachedGeo('mpPatch',()=>new THREE.SphereGeometry(.30,12,9)),smat(0x8d99a6,1));
+      saddle.scale.set(1.15,.85,.35);saddle.position.set(0,1.72,-.66);g.add(saddle);
+      g.scale.setScalar(sc);g.userData.flip=flipL;return g;};
+    {const mat2=new THREE.Mesh(planeGeo(7.5,6),basicMat(0x0d4d66));
+     mat2.rotation.x=-Math.PI/2;mat2.position.set(c.x-24.5,.06,c.z+5.6);scene.add(mat2);
+     const big=makeManpuku(1.55);big.position.set(c.x-25.2,0,c.z+4.6);big.rotation.y=.62;scene.add(big);
+     shop.anim.push({obj:big,kind:'manpuku',seed:0,flip:big.userData.flip,baseScale:1.55});
+     sign('満腹シャチ','#14181f',7.5,1.5,-25.2,5.1,1.9,0);
+     sign('フォトスポット','#0d4d66',6,1.1,-25.2,4.15,1.95,0);
+     block(-28.4,-22,2.2,7.4,0,4.4);
+     point(-21.6,0,6.4,'満腹シャチと写真を撮る',{r:3.8,msg:'満腹シャチ：座って丸いお腹を見せている。ふわふわだよ',sub:'客「満腹シャチー！かわいい」'});
+     guest(-21.8,0,8.8,-2.4);guest(-27.5,0,8.6,2.6);
+     for(let i=0;i<5;i++){const mini=makeManpuku(.30);
+       mini.position.set(c.x-26.1+i*1.05,2.42,c.z+19);mini.rotation.y=Math.PI;scene.add(mini);}
+     sign('満腹シャチぬいぐるみ ¥1,980','#14181f',6.4,1.0,-24,3.65,18.35,Math.PI);}
+    // species info panels on stands + ceiling baffles and spot cones
+    for(const [px,pz,ry,word] of [[-16,-13.4,0,'ジンベエザメ 全長約12m'],[15,-13.4,0,'サンゴ礁の魚たち'],[-26.4,-8,Math.PI/2,'日本の川の生き物'],[26.4,2.5,-Math.PI/2,'深海の生き物']]){
+      LC(.05,.05,1.05,steelMat,px,.52,pz,7);
+      const panel=new THREE.Mesh(planeGeo(3.4,1.15),signMatFor(word,'#0d4d66','double'));
+      panel.position.set(c.x+px,1.35,c.z+pz);panel.rotation.y=ry;panel.rotation.x=-.18;scene.add(panel);}
+    for(let i=0;i<6;i++){const baffle=L(hx*1.5,.14,1.1,smat(0x1d4d66,.7),0,9.3,-hz+6+i*(hz*2-12)/5);
+      baffle.rotation.x=.30;}
+    for(const [px,pz] of [[-16,-17],[15,-17],[0,-6],[-15.5,12.1]]){
+      const cone=new THREE.Mesh(cachedGeo('aqSpot',()=>new THREE.ConeGeometry(3.4,7.6,18,1,true)),shaftMat);
+      cone.position.set(c.x+px,5.4,c.z+pz);scene.add(cone);}
     guest(-14,0,-14,Math.PI);guest(12,0,-14,Math.PI);guest(-20,0,4,rand(6));guest(20,0,1,rand(6));
     bench(-8,0,16);bench(6,0,16);
     // elevator to 2F viewing deck over the big tank (east strip + north deck)
@@ -7560,8 +7840,12 @@ function buildLandmarkInterior(shop){
     L(hx*2-.6,.4,11,smat(0x2b4d63,.8),0,5.4,-hz+5.9);
     L(10.5,.4,hz*2-.6,smat(0x2b4d63,.8),28.2,5.4,0);
     L(.12,.12,hz*2-8,steelMat,23.2,6.65,4);
-    block(22.6,23.4,-12,22.8,5.6,7.2); // deck railing (opening at north deck)
+    block(22.6,23.4,-12,22.8,5.6,7.2);
     L(hx*2-3,.12,.12,steelMat,0,6.65,-hz+11.2);
+    {const deckGlass=new THREE.Mesh(planeGeo(hx*2-4,1.05),glassTankMat);
+     deckGlass.position.set(c.x,6.12,c.z-hz+11.2);scene.add(deckGlass);
+     const deckGlass2=new THREE.Mesh(planeGeo(hz*2-10,1.05),glassTankMat);
+     deckGlass2.position.set(c.x+23.2,6.12,c.z+4);deckGlass2.rotation.y=Math.PI/2;scene.add(deckGlass2);}
     sign('2F 観覧デッキ','#0d4d66',11,1.4,0,9.2,-hz+.7,0);
     guest(-12,5.6,-hz+8.6,Math.PI);guest(10,5.6,-hz+8.6,Math.PI);
     point(0,5.6,-hz+8.8,'上から大水槽を見る',{msg:'2Fデッキ：水面の光と魚の群れがきれい',sub:'案内「餌やりの時間は案内板をご覧ください」'});
@@ -7638,23 +7922,55 @@ function buildLandmarkInterior(shop){
   }
   shop.entranceYaw=shop.entranceYaw??0;
 }
+const _bubbleM4=new THREE.Matrix4(),_bubbleQ=new THREE.Quaternion(),_bubbleV=new THREE.Vector3(),_bubbleS=new THREE.Vector3();
 function updateLandmarks(dt,now){
   if(player.insideShop<0)return;
   const shop=shops[player.insideShop];
   if(!shop.landmark)return;
   for(const a of shop.anim||[]){
     if(a.kind==='fish'){
-      const t=now*a.speed+a.seed,x=Math.sin(t)*a.range;
-      a.obj.position.x=x;a.obj.position.y=a.baseY+Math.sin(now*1.7+a.seed)*.22;
-      a.obj.rotation.y=Math.cos(t)>=0?0:Math.PI;
+      // v100 burst-and-glide with tail-beat, body roll and turn
+      // foreshortening instead of an instant flip (aquarium-game style)
+      const t=now*a.speed+a.seed;
+      a.obj.position.x=Math.sin(t)*a.range;
+      a.obj.position.y=a.baseY+Math.sin(now*1.7+a.seed)*.20;
+      if(a.baseZ!==undefined)a.obj.position.z=a.baseZ+Math.sin(now*.6+a.seed*2)*.28;
+      const targetYaw=Math.cos(t)>=0?0:Math.PI;
+      let dy=targetYaw-(a.yaw||0);while(dy>Math.PI)dy-=Math.PI*2;while(dy<-Math.PI)dy+=Math.PI*2;
+      a.yaw=(a.yaw||0)+dy*Math.min(1,dt*2.6);a.obj.rotation.y=a.yaw;
+      const turn=Math.abs(Math.sin(dy));
+      a.obj.scale.x=a.obj.scale.y*(1-turn*.38);
+      a.obj.rotation.z=Math.sin(now*2.1+a.seed)*.07+turn*.22*Math.sign(dy||1);
+      if(a.tail)a.tail.rotation.y=Math.sin(now*(6.5+a.speed*9)+a.seed*3)*(.38+turn*.3);
     }else if(a.kind==='shark'){
       const t=now*a.speed+a.seed;
       a.obj.position.x=a.baseX+Math.sin(t)*a.range;
-      a.obj.position.y=3.1+Math.sin(now*.7)*.25;
-      a.obj.rotation.y=Math.cos(t)>=0?0:Math.PI;
+      a.obj.position.y=3.0+Math.sin(now*.7)*.22;
+      const targetYaw=Math.cos(t)>=0?0:Math.PI;
+      let dy=targetYaw-(a.yaw||0);while(dy>Math.PI)dy-=Math.PI*2;while(dy<-Math.PI)dy+=Math.PI*2;
+      a.yaw=(a.yaw||0)+dy*Math.min(1,dt*1.5);a.obj.rotation.y=a.yaw;
+      a.obj.rotation.z=Math.sin(now*.55)*.045+Math.abs(Math.sin(dy))*.10*Math.sign(dy||1);
+      if(a.tail)a.tail.rotation.y=Math.sin(now*1.9)*.34;
     }else if(a.kind==='jelly'){
       a.obj.position.y=a.baseY+Math.sin(now*.9+a.seed)*.55;
-      const s=1+Math.sin(now*2.2+a.seed)*.10;a.obj.scale.set(s,2-s>0?1/Math.sqrt(s):1,s);
+      const pulse=Math.sin(now*2.4+a.seed);
+      const s=1+pulse*.13;a.obj.scale.set(s,1-pulse*.16,s);
+      a.obj.rotation.y=now*.12+a.seed;
+    }else if(a.kind==='bubbles'){
+      const m4=_bubbleM4,q=_bubbleQ;
+      for(let i=0;i<a.pts.length;i++){const p=a.pts[i];
+        const yy=.85+((p.ph+now*p.sp)%1)*(a.topY-.85);
+        m4.compose(_bubbleV.set(p.x+Math.sin(now*2.2+p.ph*9)*.07,yy,p.z),q,_bubbleS.setScalar(p.sc));
+        a.obj.setMatrixAt(i,m4);}
+      a.obj.instanceMatrix.needsUpdate=true;
+    }else if(a.kind==='penguinSwim'){
+      const t=now*.34+a.seed;
+      a.obj.position.set(a.cx+Math.cos(t)*3.6,.42+Math.sin(now*2.4+a.seed)*.06,a.cz+Math.sin(t)*1.9);
+      a.obj.rotation.y=-t+Math.PI;
+    }else if(a.kind==='manpuku'){
+      const br=1+Math.sin(now*1.15)*.016;
+      a.obj.scale.set(a.baseScale,a.baseScale*br,a.baseScale);
+      if(a.flip)a.flip.rotation.z=1.18+Math.sin(now*1.7)*.16;
     }else if(a.kind==='sway'){
       a.obj.rotation.z=Math.sin(now*1.6+a.seed)*.10;
     }else if(a.kind==='boat'){
@@ -8590,7 +8906,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:99,cityWinStreak:player.cityWinStreak||0,boatWinStreak:player.boatWinStreak||0,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:100,cityWinStreak:player.cityWinStreak||0,boatWinStreak:player.boatWinStreak||0,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,deck:player.deck?player.deck.id:null,deckShop:player.deckShop,
@@ -10542,7 +10858,7 @@ function enterBusCabin(car){ // v78 driver seat -> passenger cabin
   // which bounced straight back), clear driving inputs and the cockpit.
   car.speed=0;player.mode='bus';player.bus=car;player.car=null;player.busSeated=false;
   player.busLocalX=-.30;player.busLocalZ=1.85;player.queuedBusStop=null;
-  gas=brake=handbrake=boostHeld=false;wheelAngle=0;wheelSteer=0;cockpit.visible=false;
+  gas=brake=handbrake=boostHeld=false;player.boosting=false;wheelAngle=0;wheelSteer=0;cockpit.visible=false;
   if(car.bodyGroup)car.bodyGroup.visible=true;
   player.busMoveAt=performance.now()/1000;
   {const fx=Math.sin(car.angle),fz=Math.cos(car.angle),rx=Math.cos(car.angle),rz=-Math.sin(car.angle);
@@ -10565,7 +10881,7 @@ function returnBusDriver(car){ // v78 passenger cabin -> driver seat
     car.busDriver.group.position.set(-.38,.55,2.55);car.busDriver.group.rotation.y=.7;
   }
   car.driverDown=false;player.busMoveAt=performance.now()/1000;
-  gas=brake=handbrake=boostHeld=false;wheelAngle=0;wheelSteer=0;
+  gas=brake=handbrake=boostHeld=false;player.boosting=false;wheelAngle=0;wheelSteer=0;
   player.bus=null;player.busSeated=false;
   document.body.classList.remove('bus');
   setBusDoors(car,0);car.bodyGroup.position.y=0;
@@ -10967,7 +11283,7 @@ function toggleCar(targetCar=null){
     if(moving){player.vel.set(Math.sin(car.angle)*car.speed*.35,0,Math.cos(car.angle)*car.speed*.35);car.speed*=.72;
       if(Math.abs(car.speed)>18)damagePlayer(5,'走行中の車から飛び降りた。');}
     else{player.vel.set(0,0,0);car.speed=0;}
-    gas=brake=handbrake=boostHeld=false;wheelAngle=0;wheelSteer=0;
+    gas=brake=handbrake=boostHeld=false;player.boosting=false;wheelAngle=0;wheelSteer=0;
     $('btnEnter').textContent='乗る';message(moving?'車から飛び降りた':car.type==='bus'?'バスを降りた':'車から降りた');beep(220,.08,'square',.05);noiseBurst(.07,.07,460);
     saveProgress();return;
   }
@@ -11036,7 +11352,7 @@ function toggleBoat(targetBoat=null){
     const onPier=isPierAt(player.pos.x,player.pos.z);
     player.pos.y=onPier?0:(isWaterAt(player.pos.x,player.pos.z)?-.62:0);
     player.vel.set(Math.sin(boat.angle)*boat.speed*.3,0,Math.cos(boat.angle)*boat.speed*.3);
-    player.boat=null;player.swimBlend=0;player.climbingOut=false;gas=brake=handbrake=boostHeld=false;wheelAngle=0;wheelSteer=0; // v91 upright on the pier
+    player.boat=null;player.swimBlend=0;player.climbingOut=false;gas=brake=handbrake=boostHeld=false;player.boosting=false;wheelAngle=0;wheelSteer=0; // v91 upright on the pier
     $('btnEnter').textContent='乗る';$('btnGas').textContent='アクセル';$('btnBrake').innerHTML='ブレーキ<small>バック</small>';$('btnHorn').textContent='クラクション';
     message(onPier?'桟橋に降りた':'船から降りた（泳いで岸へ）',2.4);beep(300,.09,'sine',.05);noiseBurst(.12,.08,520);
     saveProgress();return;
@@ -12029,7 +12345,7 @@ function respawnAfterArrest(){
   player.dead=false;player.arrested=false;player.wanted=0;player.busted=0;player.escapeTimer=0;player.seenByPolice=false;
   player.health=Math.max(player.health,68);player.armor=Math.max(player.armor,22);player.stamina=100;
   player.mode='walk';player.car=null;player.bike=null;player.train=null;player.trainSeated=false;player.bus=null;player.busSeated=false;player.queuedBusStop=null;player.station=null;player.aircraft=null;player.insideShop=-1;player.insideHome=false;player.carjack=null;player.deck=null;
-  gas=brake=flyUp=flyDown=handbrake=boostHeld=false;wheelAngle=0;wheelSteer=0;pendingReports.length=0;
+  gas=brake=flyUp=flyDown=handbrake=boostHeld=false;player.boosting=false;wheelAngle=0;wheelSteer=0;pendingReports.length=0;
   player.pos.set(14.5,0,0);player.vel.set(0,0,0);player.vy=0;player.onGround=true;player.elevated=false;
   player.yaw=-Math.PI/2;player.pitch=-.06;player.faceAngle=Math.PI/2;player.moveAmount=0;player.runAmount=0;
   document.body.classList.remove('driving','busdrive','cycling','train','bus','flying','boating');
@@ -12708,7 +13024,11 @@ tapButton('mapClose',()=>toggleMapPanel(false));
 $('mapPanel')?.addEventListener('pointerdown',e=>{if(e.target===$('mapPanel'))toggleMapPanel(false);});$('mapPanel')?.addEventListener('touchstart',e=>{if(e.target===$('mapPanel')){e.preventDefault();toggleMapPanel(false);}},{passive:false});
 holdButton('btnLeft',()=>steerLeft=true,()=>steerLeft=false);
 holdButton('btnRight',()=>steerRight=true,()=>steerRight=false);
-holdButton('btnBoost',()=>boostHeld=true,()=>boostHeld=false);
+holdButton('btnBoost',()=>{boostHeld=true; // v100 empty meter explains itself instead of a silent dead button
+  if(player.race&&player.race.nitro<=1)message('ニトロが空っぽ。ドリフトで溜まるよ',2);
+  else if(player.mode==='drive'&&player.car&&player.car.type==='bus')message('バスにはブーストがないよ',2);
+  else if(player.mode==='drive'&&player.car&&player.boost<=1)message('ブーストが空っぽ。ドリフトやニアミスで溜まるよ',2);
+},()=>boostHeld=false);
 holdButton('btnEnter',()=>toggleEnter(),null,true);
 holdButton('btnExitVehicle',()=>{if(player.mode==='drive'||player.mode==='fly'||player.mode==='boat')toggleEnter();},null,true);
 holdButton('btnFlyUp',()=>flyUp=true,()=>flyUp=false);
@@ -13742,17 +14062,24 @@ function updatePlayer(dt,now){
     let boosting=false;
     if(!car.dead){
       const rainGrip=worldState.rainAmount>.35?.84:worldState.wetness>.55?.92:1;
-      boosting=car.type!=='bus'&&(boostHeld||keys.ShiftLeft||keys.ShiftRight)&&throttle>0&&player.boost>1;
-      player.boost=clamp(player.boost+(boosting?-34*dt:8*dt),0,100);
+      // v100 「ブーストボタン意味ないよ」: it needed the accelerator held
+      // at the same time and only raised top speed 1.09x / accel 1.3 vs
+      // 1.1, so it felt like nothing. Now boost propels the car BY ITSELF
+      // (no accelerator needed), top speed 1.20x, much stronger surge,
+      // and the button shows the meter. Brake/reverse cancels it.
+      boosting=car.type!=='bus'&&Boolean(boostHeld||keys.ShiftLeft||keys.ShiftRight)&&throttle>=0&&player.boost>1;
+      player.boosting=boosting;
+      player.boost=clamp(player.boost+(boosting?-26*dt:5*dt),0,100);
       const perf=car.perf||CAR_PERF.sedan;
       // v63: accel tapers toward the type's top speed but can actually reach
       // it (old drag capped every car near 70km/h). Brake/reverse/engine
       // braking also differ by type: sports stops hard, bus/truck lumber.
       const dmgF=carPerfFactor(car); // v68: damage slows the car
-      const topNow=(boosting?perf.top*1.09:perf.top)*dmgF.top;
-      if(throttle>0){
+      const topNow=(boosting?perf.top*1.20:perf.top)*dmgF.top; // v100 clearly faster, not 1.09x
+      if(throttle>0||boosting){
         const taper=1-.78*Math.pow(clamp(Math.max(0,car.speed)/topNow,0,1),2);
-        car.speed+=perf.accel*dmgF.accel*(boosting?1.3:1.1)*taper*rainGrip*dt; // v67 brisker launch, same top speed
+        car.speed+=perf.accel*dmgF.accel*(boosting?2.05:1.1)*taper*rainGrip*dt; // v100 boost surge
+        if(boosting)car.speed+=5.8*(1-clamp(Math.max(0,car.speed)/topNow,0,1)*.55)*dt; // v100 direct push, tapers near top speed
       }else if(throttle<0){
         car.speed-=(car.speed>.5?perf.brake:perf.accel*.55)*rainGrip*dt;
       }else if(Math.abs(car.speed)>.05){
@@ -13768,7 +14095,7 @@ function updatePlayer(dt,now){
       const targetSlip=hand?-Math.sign(steer)*clamp(Math.abs(steer)*1.35,0,1)*clamp(Math.abs(car.speed)/24,0,1)*.72*wetSlip:-steer*clamp(Math.abs(car.speed)/55,0,.14)*wetSlip; // v75 modest wheel input still breaks traction
       car.slip=lerp(car.slip||0,counterSteer&&!hand?targetSlip*.25:targetSlip,1-Math.exp(-dt*(hand?5.2:counterSteer?7.5:3.2)));
       if(counterSteer&&Math.abs(car.slip)>.22&&Math.abs(car.speed)>14)player.boost=clamp(player.boost+dt*7,0,100);
-    }else{car.speed=0;car.slip=0;}
+    }else{car.speed=0;car.slip=0;player.boosting=false;}
     const moveAngle=car.angle+(car.slip||0);
     const dir=new THREE.Vector3(Math.sin(moveAngle),0,Math.cos(moveAngle));
     const forward=new THREE.Vector3(Math.sin(car.angle),0,Math.cos(car.angle));
@@ -13801,7 +14128,7 @@ function updatePlayer(dt,now){
     if(car.bodyGroup){
       car.bodyGroup.position.y=car.suspension;
       car.bodyGroup.rotation.z=lerp(car.bodyGroup.rotation.z,-steer*clamp(Math.abs(car.speed)/42,0,1)*.055,dt*6);
-      car.bodyGroup.rotation.x=lerp(car.bodyGroup.rotation.x,clamp(-throttle*.020,-.034,.034)+Math.sin(car.bounce)*.004*clamp(Math.abs(car.speed)/20,0,1),dt*7);
+      car.bodyGroup.rotation.x=lerp(car.bodyGroup.rotation.x,clamp(-throttle*.020-(player.boosting?.022:0),-.05,.034)+Math.sin(car.bounce)*.004*clamp(Math.abs(car.speed)/20,0,1),dt*7);
     }
     car.steerVisual=lerp(car.steerVisual||0,steer*clamp(1.05-Math.abs(car.speed)/70,.28,1.05),1-Math.exp(-9*dt));
     for(const fg of car.frontWheelGroups||[])fg.rotation.y=car.steerVisual*.48;
@@ -13844,7 +14171,7 @@ function updatePlayer(dt,now){
       cameraCollide(desired,target);
       chaseCam('drive'+car.type+player.view,desired,target,dt,13); // v86 rides the car, centred, snap on switch
     }
-    if(engineOsc){const diesel=car.type==='bus'||car.type==='truck';engineOsc.frequency.value=(diesel?38:52)+Math.abs(car.speed)*(diesel?3.1:4.4)+Math.max(0,throttle)*(diesel?11:16);if(engineOsc2)engineOsc2.frequency.value=engineOsc.frequency.value*2.02;engineGain.gain.value=.016+Math.abs(car.speed)*.00095;if(engineFilter)engineFilter.frequency.value=(diesel?260:360)+Math.abs(car.speed)*22+Math.max(0,throttle)*180;}
+    if(engineOsc){const diesel=car.type==='bus'||car.type==='truck';engineOsc.frequency.value=(diesel?38:52)+Math.abs(car.speed)*(diesel?3.1:4.4)+Math.max(0,throttle)*(diesel?11:16)+(player.boosting?26:0);if(engineOsc2)engineOsc2.frequency.value=engineOsc.frequency.value*2.02;engineGain.gain.value=.016+Math.abs(car.speed)*.00095;if(engineFilter)engineFilter.frequency.value=(diesel?260:360)+Math.abs(car.speed)*22+Math.max(0,throttle)*180;}
     if(skidGain)skidGain.gain.value=(Math.abs(car.slip||0)>.16&&Math.abs(car.speed)>9)?.055:0;
     if(Math.abs(car.slip||0)>.2&&Math.abs(car.speed)>12&&Math.random()<dt*26){
       const wetRoad=worldState.rainAmount>.3||worldState.wetness>.5;
@@ -13854,11 +14181,11 @@ function updatePlayer(dt,now){
     if(Math.abs(car.slip||0)>.18&&Math.abs(car.speed)>10&&(hand||Math.abs(car.slip||0)>.30)){car.driftTime=(car.driftTime||0)+dt;player.boost=clamp(player.boost+dt*16,0,100);
       if(car.driftTime>.55){car.driftTime=0;addCombo('ドリフト！',350);noteMissionEvent('drift');}}
     else car.driftTime=Math.max(0,(car.driftTime||0)-dt*2); // brief straightening does not wipe progress
-    if(boosting&&Math.random()<dt*30){const back=car.group.position.clone().addScaledVector(forward,-2.45);back.y+=.42;puff(back,Math.random()<.5?0xff7a18:0x38c8ff,2,1.6);}
+    if(boosting&&Math.random()<dt*55){const back=car.group.position.clone().addScaledVector(forward,-2.45);back.y+=.42;puff(back,Math.random()<.5?0xff7a18:0x38c8ff,2,2.2);} // v100 visible exhaust flames
     if((worldState.rainAmount>.3||worldState.wetness>.5)&&Math.abs(car.speed)>11&&Math.random()<dt*16){const back=car.group.position.clone().addScaledVector(forward,-2.1);back.y+=.22;back.x+=rand(-.75,.75);back.z+=rand(-.75,.75);puff(back,0xd7e8f2,1,1.25);}
   }
   const sniperZoom=currentWeapon().zoom&&(player.mode==='walk'||player.mode==='train'||player.mode==='bus');
-  const targetFov=sniperZoom?(player.view==='first'?36:60):(player.mode==='train'&&player.trainCab?70+clamp((player.train?player.train.speed:0)/16,0,1)*2:72) /* v87 */ +(player.mode==='drive'&&player.car?clamp(Math.abs(player.car.speed)/36,0,1)*6:player.mode==='fly'&&player.aircraft?clamp(Math.abs(player.aircraft.speed)/62,0,1)*11:player.mode==='boat'?clamp(Math.abs(player.boat?.speed||0)/16,0,1)*4+(player.race?.nitroOn?9:0)+(player.cityRace&&boostHeld?7:0):player.mode==='bike'?clamp(Math.abs(player.bikeSpeed)/11,0,1)*4:player.runAmount*2.4);
+  const targetFov=sniperZoom?(player.view==='first'?36:60):(player.mode==='train'&&player.trainCab?70+clamp((player.train?player.train.speed:0)/16,0,1)*2:72) /* v87 */ +(player.mode==='drive'&&player.car?clamp(Math.abs(player.car.speed)/36,0,1)*6+(player.boosting?9:0):player.mode==='fly'&&player.aircraft?clamp(Math.abs(player.aircraft.speed)/62,0,1)*11:player.mode==='boat'?clamp(Math.abs(player.boat?.speed||0)/16,0,1)*4+(player.race?.nitroOn?9:0)+(player.boosting?7:0):player.mode==='bike'?clamp(Math.abs(player.bikeSpeed)/11,0,1)*4:player.runAmount*2.4);
   if(Math.abs(camera.fov-targetFov)>.05){camera.fov=lerp(camera.fov,targetFov,dt*4);camera.updateProjectionMatrix();}
   recoil=Math.max(0,recoil-dt*(currentWeapon().id==='shotgun'||currentWeapon().id==='sniper'?3.4:6.2));recoilPitch=lerp(recoilPitch,0,1-Math.exp(-dt*7.5));recoilYaw=lerp(recoilYaw,0,1-Math.exp(-dt*8));muzzle.intensity=Math.max(0,muzzle.intensity-dt*300);
   shake=Math.max(0,shake-dt*2.4);
@@ -15159,7 +15486,7 @@ function endBoatRace(rank,finished){
   document.body.classList.remove('boating','racing');
   player.pos.set(-100.5,0,297);player.vel.set(0,0,0);player.swimBlend=0; // v96 in front of the north booth
   player.faceAngle=-Math.PI/2;player.yaw=Math.PI/2;
-  gas=brake=handbrake=boostHeld=false;wheelAngle=0;wheelSteer=0;
+  gas=brake=handbrake=boostHeld=false;player.boosting=false;wheelAngle=0;wheelSteer=0;
   $('btnEnter').textContent='乗る';$('btnExitVehicle').textContent='車を降りる';$('btnBoost').textContent='ブースト';
   if(finished){const prize=RACE_PRIZES[rank-1]||1000; // v96 prize + bonuses
     let bonus=0;const parts=[`賞金¥${prize.toLocaleString('ja-JP')}`];
@@ -15187,8 +15514,8 @@ function updateBoatRace(dt,now){
   const steerTarget=clamp(wheelSteer+(steerLeft?1:0)-(steerRight?1:0)+((keys.KeyA?1:0)-(keys.KeyD?1:0))-joy.x,-1,1);
   r.steer=lerp(r.steer||0,steerTarget,1-Math.exp(-8*dt));
   const drifting=racing&&(handbrake||brake||keys.Space)&&Math.abs(r.steer)>.35&&r.speed>7;
-  r.nitroOn=racing&&(boostHeld||keys.ShiftLeft||keys.ShiftRight)&&r.nitro>1;
-  if(r.nitroOn)r.nitro=Math.max(0,r.nitro-34*dt);
+  r.nitroOn=racing&&Boolean(boostHeld||keys.ShiftLeft||keys.ShiftRight)&&r.nitro>1;
+  if(r.nitroOn)r.nitro=Math.max(0,r.nitro-28*dt); // v100 lasts a bit longer
   if(drifting){r.nitro=Math.min(100,r.nitro+26*dt);r.driftT+=dt;
     if(r.driftT>.8){r.driftT=0;addCombo('ドリフト！ニトロ回復',250);}}
   else r.driftT=0;
@@ -15543,7 +15870,7 @@ function endCityRace(rank,finished){
   if(player.mode==='drive'){
     player.mode='walk';document.body.classList.remove('driving','busdrive');
     cockpit.visible=false;player.car=null;
-    gas=brake=handbrake=boostHeld=false;wheelAngle=0;wheelSteer=0;
+    gas=brake=handbrake=boostHeld=false;player.boosting=false;wheelAngle=0;wheelSteer=0;
     $('btnEnter').textContent='乗る';
   }
   if(ownCar){ownCar.speed=0;ownCar.ai=false;ownCar.occupied=false;ownCar.elevated=false;
@@ -16842,6 +17169,11 @@ function updateHUD(dt){
      guide.classList.toggle('warn',advice.includes('ブレーキ開始')||advice.includes('過ぎてる'));
    }}
   $('speed').textContent=player.race?`${player.race.rank}位/6　ラップ${Math.min(3,player.race.lap+1)}/3　${Math.round(Math.abs(player.race.speed)*3.6)}km/h　ニトロ${Math.round(player.race.nitro)}%`:player.cityRace?`${player.cityRace.rank}位/6　CP${Math.min(player.cityRace.i+1,player.cityRace.pts.length)}/${player.cityRace.pts.length}　${Math.round(Math.abs(player.car?.speed||0)*3.6)}km/h　ニトロ${Math.round(player.boost)}%`:player.mode==='boat'&&player.boat?`${Math.round(Math.abs(player.boat.speed)*3.6)} km/h`:player.mode==='bike'?`${Math.round(Math.abs(player.bikeSpeed)*3.6)} km/h`:player.mode==='fly'&&player.aircraft?`${Math.round(Math.abs(player.aircraft.speed)*3.6)} km/h　高度${Math.max(0,Math.round(player.aircraft.group.position.y))}m`:player.mode==='drive'&&player.car?`${Math.round(Math.abs(player.car.speed)*3.6)} km/h　${player.car.own?'自分の':''}${CAR_LABELS[player.car.police?'police':player.car.type]||''}　ブースト${Math.round(player.boost)}%${player.car.health<player.car.maxHealth*.92?`　損傷${Math.round((1-player.car.health/player.car.maxHealth)*100)}%`:''}`:player.mode==='train'&&player.train?`${Math.round(player.train.speed*3.6)} km/h${player.train.playerDrive&&player.trainCab?`　マスコン${(player.train.notch||0)>0?'力行'+player.train.notch:(player.train.notch||0)<0?'ブレーキ'+(-player.train.notch):'惰行'}　${player.train.nextStation.name}まで${(()=>{const sd=Math.round(trainStationSignedDistance(player.train));return sd>=0?sd+'m':'過ぎ'+(-sd)+'m';})()}　評価${player.trainRating??100}・クレーム${player.trainComplaints||0}`:''}${player.train.health<(player.train.maxHealth||650)*.92?`　損傷${Math.round((1-player.train.health/(player.train.maxHealth||650))*100)}%`:''}`:player.mode==='bus'&&player.bus?`${Math.round(Math.abs(player.bus.speed)*3.6)} km/h`:(player.stamina<96?`スタミナ ${Math.round(player.stamina)}`:'');
+  {const bb=$('btnBoost');if(bb){ // v100 button shows meter + active/empty state
+     const boatRace=!!player.race,meter=boatRace?player.race.nitro:player.boost,active=boatRace?player.race.nitroOn:player.boosting;
+     bb.textContent=(boatRace?'ニトロ ':'ブースト ')+Math.round(meter)+'%';
+     bb.style.setProperty('--boostFill',Math.round(meter)+'%');
+     bb.classList.toggle('boosting',!!active);bb.classList.toggle('boostEmpty',meter<=1);}}
   if((minimapTick++%3)===0)drawMinimap();
 }
 // GTA-style compass strip: cardinal ticks scroll with heading, ◆ marks the mission bearing.
