@@ -8536,7 +8536,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:94,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:95,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,deck:player.deck?player.deck.id:null,deckShop:player.deckShop,
@@ -10378,7 +10378,7 @@ function spawnRouteBuses(){
       const car=makeCar(pt.x,pt.z,pt.angle,{type:'bus',ai:false,busDest:route.dest,color:i?0xe9e4d2:0xe4ead9});
       car.ai=false;car.occupied=true;car.routeBus=true;car.route=route;
       car.routeS=startS;car.dwell=0;car.dwellStop=null;car.dwellAge=0;car.dwellHold=0;
-      car.stopRequest=false;car.stolen=false;car.busPassengers=[];car.driverDown=false;
+      car.stopRequest=false;car.stolen=false;car.busPassengers=[];car.driverDown=false;car.driverFled=false; // v95
       // v81: the bus driver is a real person in the driver seat (was only
       // an occupied flag, so knocking him down changed nothing and the
       // route AI kept driving/announcing -- the reported defect).
@@ -10413,14 +10413,50 @@ function nearestBusStop(maxDist=9){
   }
   return best;
 }
-function busDriverDown(car){ // v81 driver dead / threatened / gone
-  return !!car&&(car.driverDown||(car.busDriver&&(car.busDriver.dead||car.busDriver.panic>0)));
+function busDriverDown(car){ // v81/v95 driver dead / threatened / fled / gone
+  return !!car&&(car.driverDown||car.driverFled||(car.busDriver&&(car.busDriver.dead||car.busDriver.panic>0)));
 }
-function resetBusDriver(car){ // v81 back into service with a fresh driver
-  car.driverDown=false;car.occupied=true;
+function resetBusDriver(car){ // v81/v95 back into service with a fresh driver
+  car.driverDown=false;car.driverFled=false;car.occupied=true;
   const v=car.busDriver;
-  if(v){v.dead=false;v.gone=false;v.hp=100;v.fall=0;v.panic=0;v.crouch=0;v.stumble=0;
+  if(v){v.dead=false;v.gone=false;v.hp=100;v.fall=0;v.panic=0;v.crouch=0;v.stumble=0;v.fleeT=0;v.seated=true;v.homePos=null;v.baseY=.55;
+    if(v.group.parent!==car.bodyGroup)car.bodyGroup.add(v.group); // v95 fled driver returns to the seat
     v.group.visible=true;v.group.rotation.set(0,0,0);v.group.position.set(.68,.55,3.18);}
+}
+function fleeBusDriver(car){ // v95 threatened route-bus driver actually gets out and runs
+  const v=car&&car.busDriver;
+  if(!car||!v||v.dead||car.driverFled||car.stolen||car.wrecked||car.dead||player.car===car)return false;
+  car.driverFled=true;car.driverDown=true;car.occupied=false;car.dwell=0;car.dwellStop=null;car.stopRequest=false;
+  const side=new THREE.Vector3(Math.cos(car.angle),0,-Math.sin(car.angle));
+  const fwd=new THREE.Vector3(Math.sin(car.angle),0,Math.cos(car.angle));
+  scene.attach(v.group);
+  v.group.position.copy(car.group.position).addScaledVector(side,2.35).addScaledVector(fwd,2.9);
+  v.group.position.y=car.group.position.y;v.baseY=v.group.position.y;v.homePos=v.group.position.clone();
+  v.seated=false;v.panic=Math.max(v.panic,5);v.crouch=.35;v.stumble=.8;v.fleeT=4.5;v.fleeFrom=player.pos.clone();
+  v.group.rotation.y=Math.atan2(side.x,side.z);v.group.visible=true;
+  setBusDoors(car,1);airBrakeSound(car.group.position);
+  screamAt(v.group.position,!!v.rig.female,.95);
+  if(player.bus===car)message('バスの運転手が逃げ出した！前の運転席で「運転する」と自分で運転できる',4);
+  else if(player.pos.distanceTo(car.group.position)<42)message('バスの運転手が逃げ出した！近づいて「バスに乗る（運転）」で運転、「調べる」で客席にも乗れる',4);
+  return true;
+}
+function nearestDriverlessBus(maxDist=7){ // v95 stopped route bus with no driver: cabin is boardable
+  let best=null,bd=maxDist;
+  for(const car of routeBuses){
+    if(car.stolen||car.wrecked||car.dead||player.bus===car||player.car===car||!busDriverDown(car)||Math.abs(car.speed)>=1.2)continue;
+    const d=car.group.position.distanceTo(player.pos);
+    if(d<bd){bd=d;best=car;}
+  }
+  return best;
+}
+function boardDriverlessBusCabin(car){ // v95 passenger cabin of a driverless bus (no fare, no hijack)
+  if(!car)return false;
+  player.mode='bus';player.bus=car;player.busSeated=false;player.queuedBusStop=null;
+  player.busLocalX=.35;player.busLocalZ=2.55;player.faceAngle=car.angle;player.yaw=car.angle+Math.PI;player.pitch=0;
+  document.body.classList.add('bus');setBusDoors(car,1);car.bodyGroup.position.y=-.075;
+  $('btnEnter').textContent='バスを降りる';
+  message('運転手のいないバスの客席に乗った。前まで歩いて「調べる」で運転席へ',3.6);
+  beep(784,.1,'sine',.045);return true;
 }
 function boardableBus(){
   const stop=nearestBusStop(13);if(!stop)return null;
@@ -10469,7 +10505,7 @@ function returnBusDriver(car){ // v78 passenger cabin -> driver seat
   if(Math.abs(car.speed)>1.2){message('バスが止まってから運転席へ');beep(220,.09,'sine',.04);return;}
   // v81 taking the seat of a driver-down bus: move the driver aside so
   // the seat is free, and the bus is yours from here (no route AI).
-  if(car.busDriver&&(car.driverDown||car.busDriver.dead||car.busDriver.panic>0)){
+  if(car.busDriver&&!car.driverFled&&(car.driverDown||car.busDriver.dead||car.busDriver.panic>0)){
     car.busDriver.group.position.set(-.38,.55,2.55);car.busDriver.group.rotation.y=.7;
   }
   car.driverDown=false;player.busMoveAt=performance.now()/1000;
@@ -10488,7 +10524,7 @@ function stealableBus(){
     if(d>=bd)continue;
     const next=nextBusStop(car.route,car.routeS);
     const nearStop=car.dwell>0||busStopDistance(car.route,car.routeS,next)<24;
-    if(Math.abs(car.speed)>2.6||(!nearStop&&!busDriverDown(car)))continue; // v81 driver-down bus can be taken wherever it stopped
+    if(Math.abs(car.speed)>(busDriverDown(car)?7:2.6)||(!nearStop&&!busDriverDown(car)))continue; // v81/v95 driverless bus can be taken wherever it stopped, even while braking
     bd=d;best={car,stop:car.dwellStop||next,dist:d};
   }
   return best;
@@ -10632,8 +10668,8 @@ function updateRouteBuses(dt,now){
       if(!car.driverDown){car.driverDown=true;car.occupied=false;car.dwell=0;car.dwellStop=null;car.stopRequest=false;
         airBrakeSound(car.group.position);
         hijackReaction(car.busPassengers,'バス',car); // v89 driver down alone is not a hijack
-        if(player.bus===car)message('運転手が倒れた！バスは非常ブレーキで止まる。前の運転席で「運転する」と自分で運転できる',4);
-        else if(player.pos.distanceTo(car.group.position)<30)message('バスの運転手が倒れてバスが止まった。近づいて「バスに乗る（運転）」で運転できる',3.6);
+        if(player.bus===car)message(car.busDriver&&car.busDriver.dead?'運転手が倒れた！バスは非常ブレーキで止まる。前の運転席で「運転する」と自分で運転できる':'運転手が脅えてバスは非常ブレーキで止まる。止まったら運転手は逃げ出す。前の運転席で「運転する」と自分で運転できる',4);
+        else if(player.pos.distanceTo(car.group.position)<30)message(car.busDriver&&car.busDriver.dead?'バスの運転手が倒れてバスが止まった。近づいて「バスに乗る（運転）」で運転できる':'バスの運転手が脅えて非常ブレーキ。止まったら逃げ出すので、近づいて「バスに乗る（運転）」で運転できる',3.6);
       }
       car.speed=Math.max(0,car.speed-3.6*dt);
       car.routeS=(car.routeS+car.speed*dt)%car.route.total;
@@ -10646,6 +10682,7 @@ function updateRouteBuses(dt,now){
       const openTarget=car.speed<.3?1:0;
       setBusDoors(car,clamp(car.doorOpen+(openTarget?dt*1.6:-dt*1.6),0,1));
       car.bodyGroup.position.y=lerp(car.bodyGroup.position.y,car.speed<.3?-.075:0,dt*3);
+      if(car.speed<1.2&&car.busDriver&&!car.busDriver.dead)fleeBusDriver(car); // v95 driver bails out once stopped
       continue;
     }
     const route=car.route;
@@ -10732,10 +10769,12 @@ function updateRouteBuses(dt,now){
   }
 }
 function nearestCar(maxDist=5.2){
-  // v62: route buses live in `cars` too, but they are never a "car" target:
-  // trying to get into a car must not steal/board a passing bus.
+  // v62/v95: route buses live in `cars` too, but they are never a "car"
+  // target (trying to get into a car must not steal/board a passing route
+  // bus). A traffic/parked bus is a normal vehicle though: excluding every
+  // type==='bus' left a bus whose driver had fled impossible to ride.
   let best=null,bd=maxDist;
-  for(const car of cars){if(car.dead||car.routeBus||car.type==='bus')continue;const d=car.group.position.distanceTo(player.pos);if(d<bd){bd=d;best=car;}}
+  for(const car of cars){if(car.dead||car.routeBus)continue;const d=car.group.position.distanceTo(player.pos);if(d<bd){bd=d;best=car;}}
   return best;
 }
 function facingDot(x,z){
@@ -10752,8 +10791,8 @@ function rideTarget(){
   const cand=[];
   const car=nearestCar(6.4);
   if(car){const d=car.group.position.distanceTo(player.pos);
-    cand.push({kind:'car',obj:car,dist:d,score:d-facingDot(car.group.position.x,car.group.position.z)*2.4-(car.own?1.6:0),
-      label:car.own?'自分のスポーツカーに乗る':car.police?'パトカーを奪う':car.occupied?'車を奪う':'車に乗る'});}
+    cand.push({kind:'car',obj:car,dist:d,score:d-facingDot(car.group.position.x,car.group.position.z)*2.4-(car.own?1.6:0)+(car.type==='bus'?1.1:0),
+      label:car.own?'自分のスポーツカーに乗る':car.police?'パトカーを奪う':car.type==='bus'?(car.occupied?'バスを奪う':'バスに乗る（運転）'):car.occupied?'車を奪う':'車に乗る'});} // v95 driverless traffic bus is rideable
   const bike=nearestParkedBike(4.4);
   if(bike){const d=bike.g.position.distanceTo(player.pos);
     cand.push({kind:'bike',obj:bike,dist:d,score:d-facingDot(bike.g.position.x,bike.g.position.z)*1.4,label:'自転車に乗る'});}
@@ -10810,7 +10849,7 @@ function finishEnterCar(car){
   noiseBurst(.09,.10,460);noiseAt(car.group.position,.16,.14,340,26,.05);toneAt(car.group.position,1046,.09,'sine',.03,0,24,.28);toneAt(car.group.position,1568,.1,'sine',.025,0,24,.42);document.body.classList.add('driving');document.body.classList.toggle('busdrive',car.type==='bus');document.body.classList.remove('flying');
   player.yaw=car.angle+Math.PI;player.pitch=-.03;$('btnEnter').textContent='降りる';
   $('btnGas').textContent='アクセル';$('btnBrake').innerHTML='ブレーキ<small>バック</small>';$('btnHorn').textContent='クラクション';$('btnExitVehicle').textContent='車を降りる';
-  message(car.police?'パトカーを奪った！ハンドルを回して運転、「降りる」はいつでも押せる':car.type==='bus'?'バス運転：ハンドルを回す、アクセル／ブレーキ。停車中に「調べる」で客席へ。バスの中では警察にバレない':'運転：ハンドルを回す、アクセル／ブレーキ（バック）。「降りる」はいつでも押せる',3.4);beep(330,.09,'square',.06);
+  message(car.police?'パトカーを奪った！ハンドルを回して運転、「降りる」はいつでも押せる':car.type==='bus'?(car.routeBus?'バス運転：ハンドルを回す、アクセル／ブレーキ。停車中に「調べる」で客席へ。バスの中では警察にバレない':'バス運転：ハンドルを回す、アクセル／ブレーキ。「降りる」はいつでも押せる'):'運転：ハンドルを回す、アクセル／ブレーキ（バック）。「降りる」はいつでも押せる',3.4); // v95beep(330,.09,'square',.06);
 }
 function startCarjack(car){
   if(player.carjack)return;
@@ -10879,10 +10918,10 @@ function toggleCar(targetCar=null){
   // v62: only the explicit ride target (or nearest non-bus car). A bus is
   // entered here only when rideTarget chose 'バスを奪う' at its stop.
   const car=targetCar||nearestCar(6.4);
-  if(!car){message('近くに乗れる車がない。バスはバス停で停車中に「バスを奪う」／「調べる」で乗車');return;}
-  if(Math.abs(car.speed)>7){message(car.type==='bus'?'バスが走っている。バス停で止まったら「バスを奪う」':'速すぎて奪えない。止まっている車へ');return;}
-  if(car.routeBus&&busDriverDown(car)){ // v81 take the empty driver seat
-    if(car.busDriver)car.busDriver.group.position.set(-.38,.55,2.55);
+  if(!car){message('近くに乗れる車がない。路線バスはバス停で停車中に「バスを奪う」／「調べる」で乗車。運転手が逃げたバスは「乗る」で運転、「調べる」で客席');return;} // v95
+  if(Math.abs(car.speed)>7){message(car.type==='bus'?'バスが走っている。止まるか遅くなったら「乗る」で運転できる':'速すぎて奪えない。止まっている車へ');return;} // v95
+  if(car.routeBus&&busDriverDown(car)){ // v81/v95 take the empty driver seat
+    if(car.busDriver&&!car.driverFled)car.busDriver.group.position.set(-.38,.55,2.55);
     car.driverDown=false;finishEnterCar(car);return;}
   if(car.occupied){startCarjack(car);return;}
   if(car.police&&!car.stolen){addCombo('パトカーを奪う！',1000);witnessCrime(car.group.position,{key:'carjack',stars:2,cap:5,sound:34,label:'パトカー強奪'});panicAround(car.group.position,36,'carjack');}
@@ -11191,7 +11230,7 @@ function validHit(h){
 }
 function fleeCarOccupant(car,cause='gun'){
   if(!car||!car.occupied||car===player.car||car.police||car.routeBus)return false;
-  car.occupied=false;car.ai=false;
+  car.occupied=false;car.ai=false;car.driverFled=true; // v95 empty vehicle stays rideable (incl. traffic buses)
   for(const part of car.driverParts||[])part.visible=false;
   const side=new THREE.Vector3(Math.cos(car.angle),0,-Math.sin(car.angle));
   const rig=makeHuman({crowd:true,bag:Math.random()<.4});
@@ -11202,7 +11241,7 @@ function fleeCarOccupant(car,cause='gun'){
   const v=registerVictim(rig,rig.group,'driver',{});
   v.homePos=rig.group.position.clone();v.panic=5;v.crouch=.6;v.fleeT=4.5;v.fleeFrom=player.pos.clone();
   screamAt(rig.group.position,!!rig.female,.95);
-  message('運転手が車から逃げ出した！',2.2);
+  message(car.type==='bus'?'バスの運転手が逃げ出した！近づいて「バスに乗る（運転）」で運転できる':'運転手が車から逃げ出した！',2.8); // v95
   panicAround(car.group.position,42,cause);
   return true;
 }
@@ -11398,12 +11437,12 @@ function respawnCar(car){
       car.angle=best.vertical?(best.dir>0?0:Math.PI):(best.dir>0?Math.PI/2:-Math.PI/2);
       car.moveAngle=car.angle;car.group.position.set(best.x,0,best.z);car.group.rotation.set(0,car.angle,0);
     }
-    car.ai=true;car.occupied=true;car.speed=6;car.turnCd=0;car.queued=false;
+    car.ai=true;car.occupied=true;car.driverFled=false;car.speed=6;car.turnCd=0;car.queued=false; // v95 fresh driver
     for(const part of car.driverParts||[])part.visible=true; // fresh driver aboard
   }else{ // parked car: a fresh one is parked where the old one was
     car.group.position.set(car.homeX??pos.x,0,car.homeZ??pos.z);
     car.angle=car.homeAngle??car.angle;car.moveAngle=car.angle;car.group.rotation.set(0,car.angle,0);
-    car.ai=false;car.occupied=false;
+    car.ai=false;car.occupied=false;car.driverFled=false; // v95
   }
   car.lastPos.copy(car.group.position);
   wreckRemovedMessage(label,pos);
@@ -12119,6 +12158,7 @@ function interact(){
   if(parkRide){endParkRide(true);return;} // v69
   if(player.mode==='boat'){honk();return;}
   if(player.mode==='drive'&&player.car&&player.car.type==='bus'){
+    if(!player.car.routeBus){message('このバスは運転席で運転する。「降りる」で降りられる',2.6);return;} // v95 traffic bus has no cabin mode
     if(performance.now()/1000-(player.busMoveAt||0)<.6)return; // v81 no double-fire bounce
     enterBusCabin(player.car);return; // v78 driver -> cabin (doors open)
   }
@@ -12149,6 +12189,8 @@ function interact(){
       $('btnEnter').textContent='バスを降りる';
       message('自分のバスの客席に乗った。前まで歩いて「調べる」で運転席へ',3.2);beep(784,.1,'sine',.045);return;
     }
+    const db=nearestDriverlessBus(7);
+    if(db){boardDriverlessBusCabin(db);return;} // v95 driver fled: cabin boardable, front seat drives
     const bb=boardableBus();
     if(bb){boardBus(bb.car,bb.stop);return;}
     const stop=nearestBusStop(7.5);
@@ -12427,7 +12469,7 @@ function interactLabel(){
       return bc.stolen?'運転席に戻る':busDriverDown(bc)?(Math.abs(bc.speed)>1.2?'運転する（停車後）':'運転する'):'運転手（倒して奪う）';
     return player.busSeated?'席を立つ':'席に座る';
   }
-  if(player.mode==='drive'&&player.car&&player.car.type==='bus')return Math.abs(player.car.speed)>1.2?'客席へ（停車中）':'客席へ移動';
+  if(player.mode==='drive'&&player.car&&player.car.type==='bus')return !player.car.routeBus?'バス運転中':Math.abs(player.car.speed)>1.2?'客席へ（停車中）':'客席へ移動'; // v95
   if(player.mode==='walk'&&player.station){
     const act=stationAction(player.station);
     if(act==='platform')return 'ホームに戻る';
@@ -12458,6 +12500,7 @@ function interactLabel(){
   {const parkPt=PARK.points.find(pt=>player.pos.distanceTo(pt.pos)<pt.r);if(parkPt)return parkPt.label;} // v69
   {const rt=rideTarget();if(rt&&(rt.kind==='car'||rt.kind==='bike')&&rt.dist<4.6)return rt.label;}
   if(nearestStolenBus(6.5))return '客席に乗る';
+  if(nearestDriverlessBus(7))return '運転手のいないバスの客席に乗る'; // v95
   if(boardableBus())return 'バスに乗る';
   const busStopNear=nearestBusStop(7.5);if(busStopNear)return player.queuedBusStop===busStopNear?'バス待ち中':busStopNear.name+'バス停';
   const boatNear=nearestRideableBoat();if(boatNear)return 'ボートに乗る';
