@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1d252d">
 <title>なにわオープンワールド</title>
-<link rel="stylesheet" href="css/style.css?v=101">
+<link rel="stylesheet" href="css/style.css?v=102">
 </head>
 <body>
 <div id="game"></div>
@@ -39,6 +39,7 @@
     <div id="speed"></div>
   </div>
   <div id="compass"><div id="compassStrip"></div><div id="compassMarker">◆</div><div id="compassNeedle"></div></div>
+  <div id="speedometer" class="hidden" aria-label="速度計"><b id="speedValue">0</b><span>km/h</span><small id="speedState">READY</small></div>
   <div id="naviBanner" class="hidden" aria-live="polite"><b id="naviArrow">↑</b><span id="naviText">ルート案内</span></div>
   <div id="policeAlert" class="hidden"><b id="policeAlertTitle">警察接近中</b><span id="policeAlertText">止まりなさい</span><div class="policeMeter"><i id="policeMeterFill"></i></div></div>
   <div id="newsTicker" class="hidden"></div><div id="liveComments" class="hidden"></div><div id="funBar" class="hidden"><button id="btnFun1"></button><button id="btnFun2"></button></div><div id="message"></div><div id="subtitle" aria-live="polite"></div><div id="combo"></div><div id="hitmarker">✕</div>
@@ -113,6 +114,7 @@
       <span>車を呼ぶ：自分のスポーツカー（全車種で一番速い）を近くの道路へいつでも呼べる。家の駐車スペースの車も同じ。傷ついた自分の車は呼び直すと修理されて来る</span>
       <span>川・湾：泳いで渡れる（ゆっくり）。桟橋のボートは「乗る」で操船、ハンドルで舵、アクセル／ブレーキ（バック）、汽笛、「船を降りる」</span>
       <span>家：ベッド回復/セーブ・着替え・駐車スペース</span>
+      <span>v102：カーレースのコースを簡単にした（「曲がるところ多すぎるコースが」「もっと簡単にして」）。曲がるのは6回だけの大きな大阪一周コース（住吉通→新なにわ筋→梅田通→谷町筋→あべの通）で、長い直線が続いてアスファルト8みたいに走れる。チェックポイントも7か所に減らした。ただし簡単すぎないよう（「簡単すぎてもあかんけど」「ちょうどいいぐらい」）、ライバルは速くして2台が前からスタートし、ブーストはドリフト・ニアミス・チェックポイントで溜める形にした。何回衝突しても車は壊れない（「あと何回衝突しても壊れないようにして」）が、衝突するたびにスピードが落ちる（「衝突するたびにスピードが遅くなる」）。壁は強く、車同士は少し弱く減速し、当てたライバルも少し遅くなる。無接触でゴールするとボーナス。スピードは画面下に大きく表示（「あとスピードは表示させて」）。画質（解像度1.45開始・回復1.75・下限0.8）と人の密度（430）は維持。手続き生成なので実写そのものではない</span>
       <span>v101：カーレース中は夢洲の車両通行止めを解除し（「カーレース中は夢洲の車両通行止めは解除」）、カーレース中は建物の数を減らして軽くした（「カーレース中は建物の数は減らして」）。遮断機のバーが実際に上がって看板も「カーレース中は通行可」に変わり、橋を車で渡って万博島へ入れる（レースが終わるとバーが下りて通行止めに戻る。パトカーもレース中だけ追って来られる）。建物は、近くの街並みと高い建物はそのまま残し、78mより遠くの中低層の建物を約6割間引いて、遠くの表示距離も短くするので、コースまわりは今まで通り見えて描画が軽くなる（間引いた建物も当たり判定は残るので通り抜けはできない）。見やすくリアルに（「見やすくリアルに」）：レース中は近くのコースがはっきり見えて遠くが霞む空気感にし、順位・速度の表示を大きく、案内バナーを強くした。カーレースらしく（「カーレースぽく」）：ライバル5台が実際にグリッドに並んでスタートし、同じコースを走る（コーナーで減速し、車体が傾く。ぶつかる・ニアミスもできる）。スタート地点にはチェッカーラインとゲート、赤信号3つが順に消えて緑でスタートする大きなカウントダウンも追加。あわせて、車が海を走らないようにした（「車が海を走ってるー」：自分の車・自転車・パトカーも岸で止まり、橋・夢洲への橋・高速の上だけ水の上を通れる。パトカーは夢洲へ橋から追って来て、泳いでいる間は岸で待つ）。シャトルバスの視点も直した（「シャトルバス乗った時の視点がおかしい」：車内が見える作りにして、一人称は座席からフロントガラス越しに前が見え、三人称はバスの後ろから付いて回る）。画質（解像度1.45開始・回復1.75・下限0.8）と人の密度（430）は維持し、落としたのはレース中の遠くの建物の数だけ。手続き生成なので実写そのものではない</span>
       <span>v100：ブーストボタンを意味のあるものにした（「ブーストボタン意味ないよ」）。原因は、アクセルと同時押しでないと効かず、最高速も1.09倍・加速もわずかで体感できなかったこと。ブースト単独で強く加速し（最高速1.20倍、排気の炎・エンジン音・画角も変化）、ボタンに残量％とメーターの満ち具合が出て、空っぽの時は灰色になって理由も表示される。うみべ水族館の外装・内装を作り直した（「海遊館の内装　外装リアルに」「水族館ゲーム参考に」）：外は波と魚のファサード・ガラス面・丸窓・入口・種名バナー・満腹シャチのロゴ、内は奥行きのある水槽（背後の壁・砂底・水面・光の筋・泡・水中の粒子・ガラスの反射と手すり）、尾びれを振って泳ぐ魚、斑点・えら・ひれのあるジンベエザメ、脈打つクラゲ、泳ぐペンギン。満腹シャチも入れた（「満腹シャチいれて」）：座って丸いお腹を見せる大きなぬいぐるみのフォトスポットと、グッズ棚の小さいぬいぐるみ。画質（解像度1.45開始・回復1.75・下限0.8）と人の密度（430）は維持し、水族館の追加は共有ジオメトリとインスタンス描画で描画呼び出しを抑えた。手続き生成なので実写そのものではない</span>
       <span>v99：ボートレースがまだ陸に見えたのと、矢印が大きくて走りにくいのを直し、軽くした（「まだ陸だし、矢印で走りにくい、なんかコースで区切って欲しい」「重いから軽くして」）。原因は、プールの縁が水面全体を覆うコンクリートの円盤になっていて水が隠れていたこと。縁は輪だけにして、水面をその上に波模様の濃い青で出し、レーンの区切り線・ターンマーク・スタートラインでコースを区切った。カーレースの矢印は路面に描いた小さい黄色い矢印に替え、コースの両側を赤白バリアで区切ったので、その間を走ればいい（バリアは建物の中には置かない。コース自体も建物の中を通らない）。矢印は24組×3枚の大きな立体からインスタンス描画2つに減らし、遠くの建物も霧の中で早めに消すようにして軽くした。画質（解像度1.45開始・回復1.75・下限0.8）と人の密度（430）は維持し、落としたのは遠景の表示距離だけ。手続き生成なので実写そのものではない</span>
@@ -164,7 +166,7 @@
   <div class="panel">
     <h1>なにわオープンワールド</h1>
     <button id="startBtn">スタート</button>
-    <div id="versionBadge">v101</div><div id="loadError" class="hidden" style="color:#ffd7d7;font-size:13px;line-height:1.5;text-align:center"></div>
+    <div id="versionBadge">v102</div><div id="loadError" class="hidden" style="color:#ffd7d7;font-size:13px;line-height:1.5;text-align:center"></div>
   </div>
 </div>
 <div id="end" class="hidden">
@@ -193,7 +195,7 @@
     if(el){el.classList.remove('hidden');el.textContent=msg;}
   }
   function load(n){
-    import('./js/main.js?v=101'+(n?'&r='+Date.now():'')).catch(function(err){
+    import('./js/main.js?v=102'+(n?'&r='+Date.now():'')).catch(function(err){
       console.warn('[load]',err);
       if(window.__gameReady)return;
       if(n<2){btn.textContent='読み込み中…';setTimeout(function(){load(n+1);},900);return;}
