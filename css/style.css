@@ -779,3 +779,16 @@ body.boating.racing #btnBoost,body.boating.racing #btnHand{display:block}
 body.racing #minimap{width:118px;height:118px;border-radius:18px;opacity:1}
 body.racing #info{top:calc(max(6px,env(safe-area-inset-top)) + 128px)}
 @media(max-height:500px){body.racing #minimap{width:92px;height:92px}body.racing #info{top:calc(max(6px,env(safe-area-inset-top)) + 102px)}}
+
+/* v101 「見やすくリアルに」「カーレースぽく」: race HUD reads at a
+   glance (rank/speed large, gold edge), countdown numbers are big
+   and centred but clear of the course view, navi banner stronger. */
+body.racing #info{border:1.5px solid rgba(255,210,63,.85);background:linear-gradient(145deg,rgba(20,14,4,.72),rgba(8,12,20,.55))}
+body.racing #speed{font-size:17px;font-weight:900;letter-spacing:.02em;color:#ffe58a;text-shadow:0 1px 4px #000}
+body.racing #place{color:#ffd23f}
+body.racing #naviBanner{font-size:14px;padding:7px 14px 7px 9px;border-color:rgba(255,210,63,.8)}
+body.racing #naviBanner b{background:#f2a007;color:#1a1200}
+body.race-count #message{bottom:auto;top:34%;font-size:64px;font-weight:900;line-height:1;
+  padding:10px 34px;border-radius:22px;background:rgba(120,10,10,.72);
+  border:2px solid rgba(255,255,255,.75);text-shadow:0 3px 10px #000;letter-spacing:.04em}
+@media(max-height:500px){body.race-count #message{font-size:44px;top:28%}}
