@@ -412,23 +412,26 @@ const RADIAL_ROADS=[
 ];
 const INNER_EXPRESSWAY=roundedRectPoints(0,0,158,142,48,20);
 const OUTER_EXPRESSWAY=roundedRectPoints(0,10,398,348,62,24);
-const EXPRESSWAY_RAMPS=[
-  {a:[90,142],b:[90,242],name:'環状高速・南入口'}, // v77 along the avenue, clear of tower/supertall plazas,
-  {a:[-158,-60],b:[-248,-120],name:'環状高速・北西入口'},
-  {a:[28,-142],b:[28,-232],name:'環状高速・北入口'},
-  {a:[158,0],b:[248,0],name:'環状高速・東入口'},
-  {a:[-158,-30],b:[-248,-30],name:'環状高速・西入口'},
-  {a:[158,60],b:[248,120],name:'環状高速・南東入口'},
-  {a:[-158,60],b:[-248,84],name:'環状高速・南西入口'},
-  {a:[158,-60],b:[248,-84],name:'環状高速・北東入口'},
-  {a:[232,358],b:[232,286],name:'近畿外環・南入口'},
-  {a:[-398,126],b:[-326,126],name:'湾岸高速・港入口'},
-  {a:[398,-126],b:[326,-126],name:'近畿外環・東入口'},
-  {a:[0,-338],b:[0,-278],name:'近畿外環・北入口'},
-  {a:[372,-248],b:[292,-232],name:'近畿外環・北東入口'},
-  {a:[372,268],b:[282,258],name:'近畿外環・南東入口'},
-  {a:[-398,180],b:[-318,120],name:'湾岸高速・南西入口'},
-  {a:[-372,-248],b:[-292,-184],name:'湾岸高速・北西入口'}
+const EXPRESSWAY_RAMPS=[ // v104 「見えないし、行けない」: every ramp
+  // mouth now lands ON a grid avenue/intersection. The old mouths ended
+  // mid-block (e.g. [-248,-120], [28,-232]) among buildings, so there
+  // was no road a car could actually take onto the expressway.
+  {a:[90,142],b:[90,270],name:'環状高速・南入口'}, // v77 along the avenue, clear of tower/supertall plazas,
+  {a:[-158,-60],b:[-270,-135],name:'環状高速・北西入口'},
+  {a:[28,-142],b:[0,-270],name:'環状高速・北入口'},
+  {a:[158,0],b:[270,0],name:'環状高速・東入口'},
+  {a:[-158,-30],b:[-270,-30],name:'環状高速・西入口'},
+  {a:[158,60],b:[270,135],name:'環状高速・南東入口'},
+  {a:[-158,60],b:[-270,90],name:'環状高速・南西入口'},
+  {a:[158,-60],b:[270,-90],name:'環状高速・北東入口'},
+  {a:[232,358],b:[270,270],name:'近畿外環・南入口'},
+  {a:[-398,126],b:[-270,126],name:'湾岸高速・港入口'},
+  {a:[398,-126],b:[270,-126],name:'近畿外環・東入口'},
+  {a:[0,-338],b:[0,-270],name:'近畿外環・北入口'},
+  {a:[372,-248],b:[270,-228],name:'近畿外環・北東入口'},
+  {a:[372,268],b:[270,257],name:'近畿外環・南東入口'},
+  {a:[-398,180],b:[-270,84],name:'湾岸高速・南西入口'},
+  {a:[-372,-248],b:[-270,-166],name:'湾岸高速・北西入口'}
 ].map(r=>{ // v56: ramps start at the deck edge, not the deck centreline,
   // so the merge wedge does not pull loop traffic down to ramp height
   const dx=r.b[0]-r.a[0],dz=r.b[1]-r.a[1],len=Math.hypot(dx,dz)||1;
@@ -2872,13 +2875,23 @@ function ribbonMesh(samples,width,mat,{loop=false,skirt=0,uvScale=1/13,kind='str
   const mesh=new THREE.Mesh(geo,mat);mesh.receiveShadow=true;scene.add(mesh);
   markShootable(mesh,kind);return mesh;
 }
-const expDashTransforms=[],expEdgeTransforms=[],expPillarTransforms=[];
+const expDashTransforms=[],expEdgeTransforms=[],expPillarTransforms=[],expLampTransforms=[];
+// v104 「高速が透明で見えない」: at night in rain the deck was plain
+// dark asphalt with dark steel rails and no lights at all, so the whole
+// expressway read as transparent air (user screenshot 22:51, rain).
+// The deck gets a lighter, faintly emissive surface, glowing edge rails
+// and lamp posts; ramp/deck meshes are never cell-culled.
+const expDeckMat=new THREE.MeshStandardMaterial({map:segmentAsphaltTex,bumpMap:segmentAsphaltTex,
+  color:0xb9c4cc,emissive:0x2a3540,emissiveIntensity:.55,roughness:.9,metalness:.02,envMapIntensity:.2,
+  polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+const expRailMat=new THREE.MeshStandardMaterial({color:0xd7e3ea,emissive:0x9fd8e8,emissiveIntensity:.85,
+  roughness:.35,metalness:.4,envMapIntensity:.8});
+function expKeep(mesh){mesh.userData.expKeep=true;mesh.frustumCulled=false;return mesh;}
 function expresswayRing(points){
   const pts=subdividedLoop(points,26);
   const samples=pts.map(([x,z])=>({x,z,y:EXP_H}));
-  ribbonMesh(samples.map(p=>({...p,y:EXP_H-.42})),19.4,concreteMat,{loop:true,skirt:.85});
-  const deck=ribbonMesh(samples,17,segmentRoadMat,{loop:true,kind:'road'});
-  deck.material=segmentRoadMaterial(13,17);
+  expKeep(ribbonMesh(samples.map(p=>({...p,y:EXP_H-.42})),19.4,concreteMat,{loop:true,skirt:1.5}));
+  const deck=expKeep(ribbonMesh(samples,17,expDeckMat,{loop:true,kind:'road'}));
   // guard rails as continuous ribbons at the deck edge
   for(const side of[-1,1]){
     const rail=samples.map((p,i)=>{
@@ -2886,7 +2899,7 @@ function expresswayRing(points){
       const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1;
       return {x:p.x+(-dz/len)*8.55*side,z:p.z+(dx/len)*8.55*side,y:EXP_H+.58};
     });
-    ribbonMesh(rail,.42,steelMat,{loop:true,skirt:.62});
+    expKeep(ribbonMesh(rail,.42,expRailMat,{loop:true,skirt:.62}));
   }
   // centre dashes + edge lines + pillars, all instanced (3 draw calls total)
   let acc=0;
@@ -2897,6 +2910,8 @@ function expresswayRing(points){
     expEdgeTransforms.push({x:(a[0]+b[0])/2,z:(a[1]+b[1])/2,ang,len,off:7.7});
     acc+=len;
     if(acc>=36){acc=0;expPillarTransforms.push({x:a[0],z:a[1],ang});}
+    if((expLampTransforms.length===0||Math.hypot(a[0]-expLampTransforms[expLampTransforms.length-1].x,a[1]-expLampTransforms[expLampTransforms.length-1].z)>=58))
+      expLampTransforms.push({x:a[0],z:a[1],y:EXP_H,ang,off:7.6}); // v104 deck lamps
     for(let d=4;d<len;d+=12){
       const t=d/len;
       expDashTransforms.push({x:lerp(a[0],b[0],t),z:lerp(a[1],b[1],t),ang});
@@ -2916,13 +2931,13 @@ function expresswayRing(points){
       const t=i/steps;
       samples.push({x:lerp(ramp.a[0],ramp.b[0],t),z:lerp(ramp.a[1],ramp.b[1],t),y:(1-t)*EXP_H});
     }
-    ribbonMesh(samples.map(p=>({...p,y:p.y-.40})),11.6,concreteMat,{skirt:.8}); // v68 narrower ramp: less overlap with stations/buildings
-    const deck=ribbonMesh(samples,10.6,segmentRoadMat,{kind:'road'});
-    deck.material=segmentRoadMaterial(13,10.6);
+    expKeep(ribbonMesh(samples.map(p=>({...p,y:p.y-.40})),11.6,concreteMat,{skirt:1.3})); // v68 narrower ramp
+    const deck=expKeep(ribbonMesh(samples,10.6,expDeckMat,{kind:'road'}));
+    for(let i=2;i<samples.length-1;i+=4)expLampTransforms.push({x:samples[i].x,z:samples[i].z,y:samples[i].y,ang:-Math.atan2(ramp.b[1]-ramp.a[1],ramp.b[0]-ramp.a[0]),off:4.9});
     const dx=ramp.b[0]-ramp.a[0],dz=ramp.b[1]-ramp.a[1],dl=Math.hypot(dx,dz)||1;
     for(const side of[-1,1]){
       const rail=samples.map(p=>({x:p.x+(-dz/dl)*5.35*side,z:p.z+(dx/dl)*5.35*side,y:p.y+.55}));
-      ribbonMesh(rail,.4,steelMat,{skirt:.58});
+      expKeep(ribbonMesh(rail,.4,expRailMat,{skirt:.58}));
     }
     for(let i=2;i<steps;i+=3){
       const p=samples[i];
@@ -2936,9 +2951,17 @@ function expresswayRing(points){
       if(propClear(cx,cz,1.0)){signX=cx;signZ=cz;signPlaced=true;break signSearch;}
     }
     if(!signPlaced){/* keep first candidate rather than lose the sign */}
-    const sign=new THREE.Mesh(planeGeo(11,3.0),new THREE.MeshBasicMaterial({map:signTexture(ramp.name,'#1565c0'),side:THREE.DoubleSide}));
-    sign.position.set(signX,5.6,signZ);sign.rotation.y=Math.atan2(ramp.a[0]-ramp.b[0],ramp.a[1]-ramp.b[1]);scene.add(sign);
-    cyl(.18,.22,7,steelMat,signX,3.5,signZ,scene,8);
+    const sign=new THREE.Mesh(planeGeo(14,3.8),new THREE.MeshBasicMaterial({map:signTexture(ramp.name,'#1565c0'),side:THREE.DoubleSide}));
+    sign.position.set(signX,6.2,signZ);sign.rotation.y=Math.atan2(ramp.a[0]-ramp.b[0],ramp.a[1]-ramp.b[1]);expKeep(sign);scene.add(sign);
+    cyl(.18,.22,7.6,steelMat,signX,3.8,signZ,scene,8);
+    // v104 glowing chevrons on the road at the mouth, pointing up the ramp
+    for(let k=0;k<3;k++){
+      const t=.94-k*.055,cx=lerp(ramp.a[0],ramp.b[0],t),cz=lerp(ramp.a[1],ramp.b[1],t);
+      const chGeo=new THREE.ConeGeometry(2.6,6.4,4);chGeo.rotateX(Math.PI/2);chGeo.scale(1,.14,1); // flat arrow, tip +z
+      const ch=new THREE.Mesh(chGeo,new THREE.MeshBasicMaterial({color:0x37e08b,transparent:true,opacity:.85,depthWrite:false}));
+      ch.rotation.y=Math.atan2(ramp.a[0]-ramp.b[0],ramp.a[1]-ramp.b[1]); // tip points up the ramp
+      ch.position.set(cx,(1-t)*EXP_H+.22,cz);ch.renderOrder=5;expKeep(ch);scene.add(ch);
+    }
   }
   // instanced markings / pillars shared by both rings and all ramps
   {
@@ -2971,6 +2994,20 @@ function expresswayRing(points){
       m4.compose(v.set(t.x,h-1.05,t.z),q,sc.set(1,1,t.h?11/15.5:1));beams.setMatrixAt(i,m4); // v68 ramp beams match narrower ramp
     });
     pillars.castShadow=true;scene.add(pillars,beams);
+    // v104 expressway lamp posts + glowing heads (2 instanced draws):
+    // the deck outline stays readable at night and in rain.
+    const lampPole=new THREE.InstancedMesh(new THREE.CylinderGeometry(.14,.18,7.2,7),steelMat,expLampTransforms.length);
+    const lampHead=new THREE.InstancedMesh(new THREE.BoxGeometry(2.6,.28,.7),
+      new THREE.MeshBasicMaterial({color:0xffe9b0}),expLampTransforms.length);
+    expLampTransforms.forEach((t,i)=>{
+      const nx=Math.sin(t.ang),nz=Math.cos(t.ang),side=i%2?1:-1;
+      const lx=t.x+nx*(t.off||7.6)*side,lz=t.z+nz*(t.off||7.6)*side;
+      m4.compose(v.set(lx,t.y+3.6,lz),q.identity(),sc.set(1,1,1));lampPole.setMatrixAt(i,m4);
+      e.set(0,t.ang,0);q.setFromEuler(e);
+      m4.compose(v.set(lx-nx*1.1*side,t.y+7.25,lz-nz*1.1*side),q,sc.set(1,1,1));lampHead.setMatrixAt(i,m4);
+    });
+    lampPole.frustumCulled=false;lampHead.frustumCulled=false;
+    scene.add(lampPole,lampHead);
   }
   // Fictional geography labels at the main crossings / shore
   const geoSigns=[ // v64: single pole on the sidewalk, never in a lane
@@ -8966,7 +9003,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:103,cityWinStreak:player.cityWinStreak||0,boatWinStreak:player.boatWinStreak||0,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:104,cityWinStreak:player.cityWinStreak||0,boatWinStreak:player.boatWinStreak||0,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,deck:player.deck?player.deck.id:null,deckShop:player.deckShop,
@@ -10018,7 +10055,7 @@ function groundHeight(pos,currentY,elevated){
   const exp=expresswayInfo(pos.x,pos.z);
   // v56: take the higher surface at ramp/deck junctions so a full loop
   // never dips where a ramp peels off; widths match the visual deck (17m).
-  const onRampSurface=exp.ramp.dist<5.6&&Math.abs(currentY-exp.ramp.height)<3.6; // v93 arch bridges (4.2m) must not snap walkers onto the expressway
+  const onRampSurface=exp.ramp.dist<6.4&&Math.abs(currentY-exp.ramp.height)<4.2; // v104 wider catch so the mouth is actually enterable; v93 arch bridges (4.2m) still cannot snap walkers up (height gap)
   const onDeckSurface=elevated&&currentY>EXP_H-3.6&&exp.deckDist<8.6; // v93 only when actually up on the deck
   if(onRampSurface&&onDeckSurface){
     // Merge wedge: blend deck->ramp by which centreline we are closer to,
@@ -15838,7 +15875,12 @@ function updateBoatRace(dt,now){
 // easy to read at speed (Asphalt 8 style), while faster rivals,
 // traffic, boost management and collision slow-downs keep it from
 // being a free win. Dome / Dotonbori are no longer detoured to.
-const CITY_ROUTE=[[-90,320],[-90,360],[-270,360],[-270,-270],[270,-270],[270,270],[-90,270],[-90,320]]; // v102 west leg on 新なにわ筋: 湾岸筋 x=-360 runs through the aquarium/airport-terminal colliders
+const CITY_ROUTE=[[-90,320,0],[-90,360,0],[-270,360,0],[-270,-30,0], // v104 「カーレースに高速も追加して」
+ [-218,-30,7.7],[-166,-30,15.4],[-160,-62,15.4],[-158,-94,15.4], // up the west ramp onto the ring
+ [-152,-118,15.4],[-128,-136,15.4],[-110,-142,15.4],[110,-142,15.4], // north deck (rounded corners)
+ [128,-136,15.4],[152,-118,15.4],[158,-94,15.4],[158,60,15.4], // east deck southbound
+ [165,65,15.4],[218,100,7.7],[270,135,0],[270,270,0],[-90,270,0],[-90,320,0]]; // down the SE ramp, home
+// v102 west leg on 新なにわ筋: 湾岸筋 x=-360 runs through the aquarium/airport-terminal colliders
 const CITY_ROUTE_CUM=[0];
 for(let i=1;i<CITY_ROUTE.length;i++)
   CITY_ROUTE_CUM.push(CITY_ROUTE_CUM[i-1]+Math.hypot(CITY_ROUTE[i][0]-CITY_ROUTE[i-1][0],CITY_ROUTE[i][1]-CITY_ROUTE[i-1][1]));
@@ -15847,23 +15889,25 @@ const CITY_ROUTE_LEN=CITY_ROUTE_CUM[CITY_ROUTE_CUM.length-1];
 // v102: only six turns and seven checkpoints. Long straights do the
 // work; the challenge comes from rivals, traffic, boost management
 // and collision slow-downs, not from memorising corners.
-const CITY_COURSE=[[-90,320,'なにわボートレース場スタート',0],
- [-270,360,'うみべ空港',220],[-270,212,'うみべ水族館・大観覧車',368],
- [-270,45,'なにわムービーパーク・にしドーム',535],
- [-135,-270,'きたまちツインタワー',985],[270,-135,'なにわ城公園',1525],
- [135,270,'そらまちタワー・みなみ展望塔',2065],
- [-90,320,'なにわボートレース場ゴール',2340]];
+const CITY_COURSE=[[-90,320,'なにわボートレース場スタート',0,0],
+ [-270,360,'うみべ空港',220,0],[-270,212,'うみべ水族館・大観覧車',368,0],
+ [-270,45,'なにわムービーパーク・にしドーム',535,0],
+ [-166,-30,'環状高速・西入口から高速へ',714,15.4],
+ [158,-94,'なにわ城公園（高速から）',1146,15.4],
+ [270,135,'環状高速・南東出口',1435,0],
+ [135,270,'そらまちタワー・みなみ展望塔',1705,0],
+ [-90,320,'なにわボートレース場ゴール',1980,0]]; // v104 expressway section, CPs carry deck height
 let cityRaceMarker=null,cityRaceNextMarker=null,cityRaceRing=null,raceGuideGroup=null,raceGuideArrows=[],raceRouteRibbon=null; // v96/v98
 function cityRoutePointAt(dist){
   if(dist<0){const a=CITY_ROUTE[0],b=CITY_ROUTE[1],len=Math.hypot(b[0]-a[0],b[1]-a[1])||1; // v101 start grid behind the line
-    return{x:a[0]+(b[0]-a[0])/len*dist,z:a[1]+(b[1]-a[1])/len*dist,dx:(b[0]-a[0])/len,dz:(b[1]-a[1])/len,seg:0};}
+    return{x:a[0]+(b[0]-a[0])/len*dist,z:a[1]+(b[1]-a[1])/len*dist,y:a[2]||0,dx:(b[0]-a[0])/len,dz:(b[1]-a[1])/len,seg:0};}
   if(dist>CITY_ROUTE_LEN){const a=CITY_ROUTE[CITY_ROUTE.length-2],b=CITY_ROUTE[CITY_ROUTE.length-1],len=Math.hypot(b[0]-a[0],b[1]-a[1])||1,d=dist-CITY_ROUTE_LEN;
-    return{x:b[0]+(b[0]-a[0])/len*d,z:b[1]+(b[1]-a[1])/len*d,dx:(b[0]-a[0])/len,dz:(b[1]-a[1])/len,seg:CITY_ROUTE.length-2};}
+    return{x:b[0]+(b[0]-a[0])/len*d,z:b[1]+(b[1]-a[1])/len*d,y:b[2]||0,dx:(b[0]-a[0])/len,dz:(b[1]-a[1])/len,seg:CITY_ROUTE.length-2};}
   const d=clamp(dist,0,CITY_ROUTE_LEN);
   let i=1;while(i<CITY_ROUTE.length-1&&CITY_ROUTE_CUM[i]<d)i++;
   const a=CITY_ROUTE[i-1],b=CITY_ROUTE[i],len=CITY_ROUTE_CUM[i]-CITY_ROUTE_CUM[i-1]||1;
   const t=clamp((d-CITY_ROUTE_CUM[i-1])/len,0,1);
-  return{x:a[0]+(b[0]-a[0])*t,z:a[1]+(b[1]-a[1])*t,dx:(b[0]-a[0])/len,dz:(b[1]-a[1])/len,seg:i-1};
+  return{x:a[0]+(b[0]-a[0])*t,z:a[1]+(b[1]-a[1])*t,y:lerp(a[2]||0,b[2]||0,t),dx:(b[0]-a[0])/len,dz:(b[1]-a[1])/len,seg:i-1};
 }
 function cityRouteNearest(pos,centerAlong){ // constrained window: the
   // course crosses itself once (final southbound leg over あべの通), so
@@ -15887,9 +15931,10 @@ function cityNextTurn(along){ // first corner ahead + how to take it
     const a=CITY_ROUTE[i-1],b=CITY_ROUTE[i],c=CITY_ROUTE[i+1];
     const d1x=b[0]-a[0],d1z=b[1]-a[1],d2x=c[0]-b[0],d2z=c[1]-b[1];
     const cross=d1x*d2z-d1z*d2x;
-    if(Math.abs(cross)<1)continue;
-    return{dist:at-along,along:at,x:b[0],z:b[1],right:cross>0,
-      road:naviRoadName({x:b[0],z:b[1]},{x:c[0],z:c[1]})};
+    const ang=Math.atan2(Math.abs(cross),d1x*d2x+d1z*d2z);
+    if(ang<.55)continue; // v104 deck corner arcs are gentle curves, not turns to announce
+    return{dist:at-along,along:at,x:b[0],z:b[1],y:b[2]||0,right:cross>0,
+      road:(b[2]||0)>6?'環状高速':naviRoadName({x:b[0],z:b[1]},{x:c[0],z:c[1]})};
   }
   return null;
 }
@@ -15911,20 +15956,20 @@ function updateRaceRibbon(fromAlong){
   for(let i=0;i<N;i++){
     const p=cityRoutePointAt(fromAlong-6+i*(300/(N-1)));
     const px=-p.dz*1.9,pz=p.dx*1.9;
-    pos.set([p.x-px,.17,p.z-pz,p.x+px,.17,p.z+pz],i*6);
+    pos.set([p.x-px,(p.y||0)+.17,p.z-pz,p.x+px,(p.y||0)+.17,p.z+pz],i*6); // v104 ribbon rides the deck
   }
   raceRouteRibbon.geometry.attributes.position.needsUpdate=true;
 }
 function updateCityRaceGuide(r,now){ // ribbon + chevrons through the turn
   const from=Math.max(0,(r.routeAlong||0)-5),pts=[];
   for(let d=from;d<=Math.min(CITY_ROUTE_LEN,from+270);d+=5){
-    const p=cityRoutePointAt(d);pts.push({x:p.x,z:p.z});}
+    const p=cityRoutePointAt(d);pts.push({x:p.x,z:p.z,y:p.y||0});}
   placeRaceGuide(pts,.22,13,10); // v99 flat road chevrons + barriers
   updateRaceRibbon(r.routeAlong||0);
   const turn=cityNextTurn(r.routeAlong||0);r.turn=turn;
   if(cityRaceNextMarker){ // cyan ring = the next corner to turn at
     cityRaceNextMarker.visible=!!turn&&turn.dist<240;
-    if(turn&&turn.dist<240){cityRaceNextMarker.position.set(turn.x,0,turn.z);
+    if(turn&&turn.dist<240){cityRaceNextMarker.position.set(turn.x,turn.y||0,turn.z);
       cityRaceNextMarker.rotation.y=-now*1.2;}}
   animateRaceGuide(now);
 }
@@ -15963,12 +16008,13 @@ function placeRaceGuide(pts,y=.22,spacing=11,startAlong=8){
     if(len>.01){segs.push({a,b,len,start:total});total+=len;}}
   const at=d=>{const seg=segs.find(sg=>d>=sg.start&&d<=sg.start+sg.len);if(!seg)return null;
     const t=(d-seg.start)/seg.len,dx=(seg.b.x-seg.a.x)/seg.len,dz=(seg.b.z-seg.a.z)/seg.len;
-    return{x:seg.a.x+(seg.b.x-seg.a.x)*t,z:seg.a.z+(seg.b.z-seg.a.z)*t,dx,dz};};
+    return{x:seg.a.x+(seg.b.x-seg.a.x)*t,z:seg.a.z+(seg.b.z-seg.a.z)*t,
+      y:lerp(seg.a.y||0,seg.b.y||0,t),dx,dz};};
   const [chev,bars]=raceGuideArrows;let placed=0;
   for(let d=startAlong;d<total&&placed<16;d+=spacing){
     const p=at(d);if(!p)continue;
     _guideQ.setFromEuler(_guideE.set(0,Math.atan2(p.dx,p.dz),0));
-    _guideM4.compose(_guideV.set(p.x,y,p.z),_guideQ,_guideS);
+    _guideM4.compose(_guideV.set(p.x,(p.y||0)+y,p.z),_guideQ,_guideS); // v104 chevrons on the deck too
     chev.setMatrixAt(placed++,_guideM4);
   }
   chev.count=placed;chev.instanceMatrix.needsUpdate=true;
@@ -15982,11 +16028,12 @@ function placeRaceGuide(pts,y=.22,spacing=11,startAlong=8){
     for(let d=6;d<total&&nb<70;d+=11){
       const p=at(d);if(!p)continue;
       const px=-p.dz,pz=p.dx,ry=Math.atan2(p.dx,p.dz)+Math.PI/2;
-      for(const side of[-5.8,5.8]){
+      const off=(p.y||0)>2?4.6:5.8; // v104 ramp/deck is narrower than the street course
+      for(const side of[-off,off]){
         if(nb>=72)break;
-        if(inBuilding(p.x+px*side,p.z+pz*side))continue; // v99 never put the course through a building
+        if((p.y||0)<2&&inBuilding(p.x+px*side,p.z+pz*side))continue; // v99 never put the course through a building
         _guideQ.setFromEuler(_guideE.set(0,ry,0));
-        _guideM4.compose(_guideV.set(p.x+px*side,.32,p.z+pz*side),_guideQ,_guideS);
+        _guideM4.compose(_guideV.set(p.x+px*side,(p.y||0)+.32,p.z+pz*side),_guideQ,_guideS);
         bars.setMatrixAt(nb,_guideM4);
         bars.setColorAt(nb,_guideC.setHex((Math.floor(d/11)%2)?0xd32f2f:0xf5f5f5));
         nb++;
@@ -16018,7 +16065,7 @@ function raceHudText(){ // v96 HUD objective box follows the race, not the missi
     const turnText=turn?(turn.dist<30?`${turn.right?'→ 右折！':'← 左折！'}${turn.road?'・'+turn.road:''}`
       :`↑ まっすぐ${Math.round(turn.dist)}m → ${turn.right?'右折':'左折'}${turn.road?'・'+turn.road:''}`)
       :'↑ まっすぐゴールへ';
-    return {title:'大阪市一周レース（曲がるのは6回だけ）',
+    return {title:'大阪市一周レース（高速区間あり）',
       dist:r.off?`⚠ コースアウト！コースまで約${Math.round(r.routeDist||0)}m。赤白バリアのコースへ戻って／次CP${r.i+1}「${pt.name}」`:r.wrong?'⚠ 逆走してるかも！黄色い矢印の向きへ戻って':
         `${turnText}／次CP${r.i+1}/${r.pts.length}「${pt.name}」まで${cpDist}m${nx?'（その次「'+nx.name+'」）':'（次がゴール）'}`,
       ammo:`${turnText}／CP${r.i+1}まで${cpDist}m`};
@@ -16071,7 +16118,8 @@ function placeCityRival(car,dist,dt,now){
   const x=(back.x+mid.x*2+fwd.x)/4+px*car.lane;
   const z=(back.z+mid.z*2+fwd.z)/4+pz*car.lane;
   const g=car.group;
-  g.position.set(x,bridgeHeightAt(x,z),z);
+  g.position.set(x,Math.max(bridgeHeightAt(x,z),(back.y+mid.y*2+fwd.y)/4),z); // v104 rivals drive the deck
+  car.elevated=g.position.y>6;
   const targetAngle=Math.atan2(dx,dz);
   let diff=targetAngle-car.angle;
   while(diff>Math.PI)diff-=Math.PI*2;while(diff<-Math.PI)diff+=Math.PI*2;
@@ -16125,14 +16173,14 @@ function startCityRace(){
   ownCar.group.position.set(-90,0,320);ownCar.angle=0;ownCar.moveAngle=0;ownCar.speed=0;ownCar.slip=0; // v98 start on the course road, heading south to 住吉通
   ownCar.group.rotation.set(0,0,0);ownCar.group.visible=true;
   player.pos.set(-90,0,320);
-  const pts=CITY_COURSE.slice(1).map(([x,z,name,along])=>({x,z,name,along})); // v98 CPs on the road route
+  const pts=CITY_COURSE.slice(1).map(([x,z,name,along,y])=>({x,z,name,along,y:y||0})); // v98/v104 CPs on the road route, deck CPs raised
   const cum=pts.map(pt=>pt.along),total=CITY_ROUTE_LEN;
   player.cityRace={count:3.2,t:0,i:0,pts,cum,total,rank:3,worstRank:3,nearCount:0,nearCd:0,routeAlong:0,routeDist:0,turn:null,collisions:0,crashCd:0, // v98/v102
     // v102 just-right difficulty: two rivals start ahead (Asphalt-style
     // grid), top rival pace is brisk on the long straights, and mild
     // rubber-banding keeps the pack in reach without gifting the win.
-    rivals:[{dist:11,speed:30.6},{dist:6,speed:29.9},{dist:-5,speed:29.1},
-      {dist:-10,speed:28.3},{dist:-15,speed:27.5}]
+    rivals:[{dist:11,speed:31.3},{dist:6,speed:30.6},{dist:-5,speed:29.8},
+      {dist:-10,speed:29.0},{dist:-15,speed:28.2}] // v104 shorter course + fast deck straights
       .map(rv=>({...rv,speed:rv.speed+Math.random()*.5,finished:0,slowT:0}))};
   ensureCityRivals().forEach((car,i)=>{
     repairCar(car);car.dead=false;car.wrecked=false;car.speed=0;car.angle=0;
@@ -16150,7 +16198,7 @@ function startCityRace(){
     beam.position.y=45;cityRaceMarker.add(beam);scene.add(cityRaceMarker);
   }
   cityRaceMarker.visible=true;
-  cityRaceMarker.position.set(pts[0].x,0,pts[0].z);
+  cityRaceMarker.position.set(pts[0].x,pts[0].y||0,pts[0].z);
   if(!cityRaceNextMarker){ // v98 cyan marker on the next corner to turn at
     cityRaceNextMarker=new THREE.Group();
     const ring2=new THREE.Mesh(new THREE.TorusGeometry(6,.35,8,32),nightGlowMat(0x35d3f4,.3,1.8));
@@ -16163,7 +16211,7 @@ function startCityRace(){
   player.cityRace.guideCd=0;player.cityRace.wrongT=0;player.cityRace.wrong=false;player.cityRace.off=false;player.cityRace.offT=0; // v98
   document.body.classList.add('racing'); // v97 race map
   updateCityRaceGuide(player.cityRace,performance.now()/1000); // v98 ribbon+arrows from the start
-  message('大阪市一周レース！曲がるのは6回だけの大きなコース。ぶつかっても壊れないけど、そのたびにスピードが落ちる。速度は画面下の大きな表示で確認して。1位賞金¥50,000',5.6); // v102
+  message('大阪市一周レース！西側を北上して環状高速に乗り、北側の高速を走って南東出口から戻るコース。ぶつかっても壊れないけど、そのたびにスピードが落ちる。1位賞金¥50,000',5.6); // v104
   newsFlash('大阪市一周レースがスタート');beep(660,.12,'sine',.06);saveProgress();
 }
 function endCityRace(rank,finished){
@@ -16209,6 +16257,7 @@ function endCityRace(rank,finished){
 window.__cityRaceDebug={start:startCityRace,end:endCityRace,route:CITY_ROUTE,course:CITY_COURSE,
   routeLen:CITY_ROUTE_LEN,player:()=>player,cars:()=>cars,ownCar:()=>ownCar,rivals:()=>cityRivalCars,
   colliders:()=>colliders,isWaterAt,damageCar,raceCollisionSlow,updateSpeedometer,camera:()=>camera,carPerfFactor,updateCarCollisions,
+  expresswayInfo,groundHeight,ramps:EXPRESSWAY_RAMPS,scene:()=>scene,routePointAt:cityRoutePointAt,
   quality:()=>({pixelRatioCap,pixelRatioMax,qualityLevel})}; // v102 verification hook
 function updateCityRace(dt,now){
   const r=player.cityRace;if(!r||player.mode!=='drive'||!player.car)return;
@@ -16256,7 +16305,7 @@ function updateCityRace(dt,now){
       }
     }
   }
-  if(cityRaceMarker){cityRaceMarker.position.set(pt.x,0,pt.z);cityRaceMarker.rotation.y=now*1.6;}
+  if(cityRaceMarker){cityRaceMarker.position.set(pt.x,pt.y||0,pt.z);cityRaceMarker.rotation.y=now*1.6;}
   // v98 course-out judged against the fixed road route itself.
   if(prog.dist>30){r.offT=(r.offT||0)+dt;
     if(!r.off&&r.offT>.7){r.off=true;
@@ -17601,7 +17650,7 @@ const _cells=new Map();let _cellList=[];
 try{scene.updateMatrixWorld(true);
   const box3=new THREE.Box3(),center=new THREE.Vector3(),size=new THREE.Vector3();
   for(const o of [...scene.children]){
-    if(_dynamicRoots.has(o)||o.isLight||o.isCamera||o===skyDome)continue;
+    if(_dynamicRoots.has(o)||o.isLight||o.isCamera||o===skyDome||o.userData.expKeep)continue; // v104 ramps/deck never cell-culled (「見えない」)
     if(!o.isMesh&&!o.isGroup&&!o.isSprite&&!o.isLine&&!o.isPoints)continue;
     box3.setFromObject(o);if(box3.isEmpty())continue;
     box3.getCenter(center);box3.getSize(size);
