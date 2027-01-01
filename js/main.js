@@ -8963,7 +8963,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:101,cityWinStreak:player.cityWinStreak||0,boatWinStreak:player.boatWinStreak||0,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:102,cityWinStreak:player.cityWinStreak||0,boatWinStreak:player.boatWinStreak||0,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,deck:player.deck?player.deck.id:null,deckShop:player.deckShop,
@@ -11674,8 +11674,31 @@ function fleeCarOccupant(car,cause='gun'){
   panicAround(car.group.position,42,cause);
   return true;
 }
+function raceCollisionSlow(kind='car'){ // v102 every distinct impact costs speed
+  const r=player.cityRace,car=player.car;
+  if(!r||!car||r.count>0)return false;
+  const now=performance.now()/1000;
+  if(now<(r.crashCd||0))return false; // one scrape = one slow-down, not 60/sec
+  const before=Math.abs(car.speed);
+  if(before<.8)return false;
+  r.crashCd=now+.55;r.collisions=(r.collisions||0)+1;
+  // Asphalt-style: a brush scrubs a little, a solid hit scrubs a lot.
+  // Speed always ends lower than before the impact, never reverses.
+  const keep=kind==='wall'?(before>24?.46:before>12?.55:.68):(before>24?.55:before>12?.64:.76);
+  let after=before*keep;if(before>6)after=Math.min(after,before-3.2);
+  car.speed=Math.sign(car.speed)*Math.max(0,after);
+  player.boosting=false;
+  const kmh=Math.round(Math.abs(car.speed)*3.6);
+  addCombo(`衝突！ ${kmh}km/hまで減速`,100);
+  return true;
+}
 function damageCar(car,amount,point=null,cause='gun'){
   if(!car||car.dead||!(amount>0))return;
+  // v102 「何回衝突しても壊れないようにして」: during the city car
+  // race, collisions never damage or wreck a car (player, rivals or
+  // traffic). The cost is speed instead -- see raceCollisionSlow().
+  // Shooting / fire / blasts and all non-race driving keep v68 damage.
+  if(typeof player!=='undefined'&&player.cityRace&&(cause==='crash'||car===player.car||car.raceRival))return;
   car.health-=amount;if(cause!=='fire'&&cause!=='blast')showHitmarker(car.health<=0);
   applyCarDamageVisual(car,point||car.group.position.clone().add(new THREE.Vector3(0,.8,0)),amount,cause); // v68
   if((cause==='gun'||cause==='blast'||cause==='fire')&&car.occupied&&car.ai)
@@ -14140,7 +14163,7 @@ function updatePlayer(dt,now){
       // and the button shows the meter. Brake/reverse cancels it.
       boosting=car.type!=='bus'&&Boolean(boostHeld||keys.ShiftLeft||keys.ShiftRight)&&throttle>=0&&player.boost>1;
       player.boosting=boosting;
-      player.boost=clamp(player.boost+(boosting?-26*dt:5*dt),0,100);
+      player.boost=clamp(player.boost+(boosting?-26*dt:(player.cityRace?1.2:5)*dt),0,100); // v102 race boost must be earned, not refilled by waiting
       const perf=car.perf||CAR_PERF.sedan;
       // v63: accel tapers toward the type's top speed but can actually reach
       // it (old drag capped every car near 70km/h). Brake/reverse/engine
@@ -14205,12 +14228,18 @@ function updatePlayer(dt,now){
         if(Math.random()<dt*8)puff(car.group.position.clone().add(new THREE.Vector3(rand(-.8,.8),.25,rand(-1.4,1.4))),0xe8f4fa,2,1.1);
       }
     }
-    if(before.distanceTo(car.group.position)>.25&&Math.abs(car.speed)>7){
+    if(before.distanceTo(car.group.position)>.25&&Math.abs(car.speed)>(player.cityRace?3.5:7)){
       const impact=car.group.position.clone();impact.y+=.8;
-      damagePlayer(Math.abs(car.speed)*.12,'車が大破した。');
       puff(impact,0xffd27a,14,3.2);puff(impact,0xdddddd,16,2.6);puff(impact,0x555555,8,1.8);
       impactRing(impact,forward,0xffd27a,.6);noiseBurst(.28,.28,650);noiseBurst(.12,.16,1800);
-      shake=Math.min(1,shake+.55);const crashSpeed=Math.abs(car.speed);car.speed*=-.22;damageCar(car,crashSpeed*1.15+8,impact,'crash');car.slip=clamp((car.slip||0)+rand(-.24,.24),-.65,.65); // v68
+      shake=Math.min(1,shake+.55);
+      if(player.cityRace){ // v102 indestructible, but every wall hit scrubs speed
+        if(!raceCollisionSlow('wall'))car.speed*=.72;
+        car.slip=clamp((car.slip||0)+rand(-.18,.18),-.55,.55);
+      }else{
+        damagePlayer(Math.abs(car.speed)*.12,'車が大破した。');
+        const crashSpeed=Math.abs(car.speed);car.speed*=-.22;damageCar(car,crashSpeed*1.15+8,impact,'crash');car.slip=clamp((car.slip||0)+rand(-.24,.24),-.65,.65); // v68
+      }
     }
     car.bounce=(car.bounce||0)+dt*(2+Math.abs(car.speed)*.55);
     car.group.rotation.y=car.angle;car.group.rotation.x=0;car.group.rotation.z=0;
@@ -14973,19 +15002,35 @@ function updateCarCollisions(dt){
       if(away.lengthSq()<.01)away.set(1,0,0);away.normalize();
       pc.group.position.addScaledVector(away,(3.6-d)*(car.wrecked?1:.65));
       if(!car.wrecked)car.group.position.addScaledVector(away,-(3.6-d)*.35); // v84 wreck stays put
-      if(Math.abs(pc.speed)>9){
+      const raceHit=!!player.cityRace;
+      if(Math.abs(pc.speed)>(raceHit?2.5:9)){
         const impact=pc.group.position.clone().add(car.group.position).multiplyScalar(.5);impact.y+=.75;
         puff(impact,0xffd27a,16,3.6);puff(impact,0xdddddd,12,2.4);puff(impact,0x333333,7,1.7);
         impactRing(impact,away,0xffd27a,.55);addGroundDecal(new THREE.Vector3(impact.x,.04,impact.z),'scorch',1.15);
         noiseBurst(.26,.30,600);noiseBurst(.14,.18,1900);shake=Math.min(1,shake+.55);
-        const hitAmt=8+Math.abs(pc.speed)*1.05;damageCar(car,hitAmt,impact,'crash');damageCar(pc,hitAmt*.8,impact,'crash');damagePlayer(3,'車が大破した。'); // v68
-        if(!car.wrecked){car.speed=(car.speed||0)-pc.speed*.28;car.angle+=rand(-.22,.22);}else car.speed=0; // v84
-        if(car.police){if(player.wanted>0)noteResistance('警察車両にぶつけた');
-          else witnessCrime(impact,{key:'policeCar',stars:1,cap:3,sound:48,label:'パトカーにぶつかるところ',victimDriver:car.occupied,driverCar:car,excludeCar:car});}
-        else if(Math.abs(pc.speed)>24&&!car.raceRival)witnessCrime(impact,{key:'severeCrash',stars:1,cap:2,sound:50,label:'大事故',victimDriver:car.occupied,driverCar:car,excludeCar:car}); // v101 race contact is not a crime report
-        else trafficWarning('接触事故！気をつけて');
-        pc.speed*=.45;pc.slip=clamp((pc.slip||0)+rand(-.28,.28),-.65,.65);
-        addCombo('衝突！',120);
+        if(raceHit){
+          // v102: nobody breaks in the race. You lose speed on every
+          // distinct contact; a rival you tag also slows briefly, so
+          // ramming is a tactic with a cost, not a free pass.
+          const slowed=raceCollisionSlow('car');
+          if(!slowed)pc.speed*=.78;
+          if(car.raceRival&&player.cityRace.rivals){
+            const idx=cityRivalCars?cityRivalCars.indexOf(car):-1;
+            const rv=idx>=0?player.cityRace.rivals[idx]:null;
+            if(rv)rv.slowT=Math.max(rv.slowT||0,1.15);
+          }
+          if(!car.wrecked){car.speed=(car.speed||0)-pc.speed*.18;car.angle+=rand(-.16,.16);}
+          pc.slip=clamp((pc.slip||0)+rand(-.20,.20),-.55,.55);
+        }else{
+          const hitAmt=8+Math.abs(pc.speed)*1.05;damageCar(car,hitAmt,impact,'crash');damageCar(pc,hitAmt*.8,impact,'crash');damagePlayer(3,'車が大破した。'); // v68
+          if(!car.wrecked){car.speed=(car.speed||0)-pc.speed*.28;car.angle+=rand(-.22,.22);}else car.speed=0; // v84
+          if(car.police){if(player.wanted>0)noteResistance('警察車両にぶつけた');
+            else witnessCrime(impact,{key:'policeCar',stars:1,cap:3,sound:48,label:'パトカーにぶつかるところ',victimDriver:car.occupied,driverCar:car,excludeCar:car});}
+          else if(Math.abs(pc.speed)>24&&!car.raceRival)witnessCrime(impact,{key:'severeCrash',stars:1,cap:2,sound:50,label:'大事故',victimDriver:car.occupied,driverCar:car,excludeCar:car}); // v101 race contact is not a crime report
+          else trafficWarning('接触事故！気をつけて');
+          pc.speed*=.45;pc.slip=clamp((pc.slip||0)+rand(-.28,.28),-.65,.65);
+          addCombo('衝突！',120);
+        }
       }
     }
   }
@@ -15709,27 +15754,31 @@ function updateBoatRace(dt,now){
 // shortcuts), a glowing ribbon + chevrons run continuously ahead of
 // the car through the next turn, and the banner/HUD always say
 // "まっすぐ○m → 右折/左折・道路名" before the corner arrives.
-// Route: venue -> south -> west along 住吉通 -> north past airport /
-// ferris wheel / aquarium / dome -> west to the expo causeway foot ->
-// north past the movie park -> east -> north to the twin towers ->
-// east along 梅田通 -> south past the castle -> west along あべの通
-// past the supertall / observation tower -> north to どうとん川 ->
-// west -> south back to the venue. All 12 spots are passed.
-const CITY_ROUTE=[[-90,320],[-90,360],[-270,360],[-270,180],[-360,180],[-360,0],
- [-180,0],[-180,-270],[270,-270],[270,270],[0,270],[0,90],[-90,90],[-90,320]];
+// v102 route (「曲がるところ多すぎるコースが」「もっと簡単にして」
+// 「簡単すぎてもあかんけど」「ちょうどいいぐらい」): one big,
+// readable Osaka loop with only SIX turns -- south a breath, west
+// along 住吉通, north up 新なにわ筋 past the aquarium / dome /
+// movie park, east along 梅田通, south down 谷町筋 past the castle,
+// west along あべの通 past both towers, then north to the venue.
+// Every leg is a long straight on a major avenue, so the course is
+// easy to read at speed (Asphalt 8 style), while faster rivals,
+// traffic, boost management and collision slow-downs keep it from
+// being a free win. Dome / Dotonbori are no longer detoured to.
+const CITY_ROUTE=[[-90,320],[-90,360],[-270,360],[-270,-270],[270,-270],[270,270],[-90,270],[-90,320]]; // v102 west leg on 新なにわ筋: 湾岸筋 x=-360 runs through the aquarium/airport-terminal colliders
 const CITY_ROUTE_CUM=[0];
 for(let i=1;i<CITY_ROUTE.length;i++)
   CITY_ROUTE_CUM.push(CITY_ROUTE_CUM[i-1]+Math.hypot(CITY_ROUTE[i][0]-CITY_ROUTE[i-1][0],CITY_ROUTE[i][1]-CITY_ROUTE[i-1][1]));
 const CITY_ROUTE_LEN=CITY_ROUTE_CUM[CITY_ROUTE_CUM.length-1];
 // [x,z,name,along] -- along = metres from the start on CITY_ROUTE.
+// v102: only six turns and seven checkpoints. Long straights do the
+// work; the challenge comes from rivals, traffic, boost management
+// and collision slow-downs, not from memorising corners.
 const CITY_COURSE=[[-90,320,'なにわボートレース場スタート',0],
- [-270,360,'うみべ空港',220],[-270,270,'うみべ大観覧車',310],
- [-270,225,'うみべ水族館',355],[-270,180,'にしドーム',400],
- [-360,180,'ゆめしま・なにわ万博（橋のたもと）',490],
- [-360,0,'なにわムービーパーク',670],[-180,-270,'きたまちツインタワー',1120],
- [270,-135,'なにわ城公園',1705],[180,270,'そらまちタワー',2200],
- [0,270,'みなみ展望塔',2380],[0,90,'どうとん川・繁華街',2560],
- [-90,320,'なにわボートレース場ゴール',2880]];
+ [-270,360,'うみべ空港',220],[-270,212,'うみべ水族館・大観覧車',368],
+ [-270,45,'なにわムービーパーク・にしドーム',535],
+ [-135,-270,'きたまちツインタワー',985],[270,-135,'なにわ城公園',1525],
+ [135,270,'そらまちタワー・みなみ展望塔',2065],
+ [-90,320,'なにわボートレース場ゴール',2340]];
 let cityRaceMarker=null,cityRaceNextMarker=null,cityRaceRing=null,raceGuideGroup=null,raceGuideArrows=[],raceRouteRibbon=null; // v96/v98
 function cityRoutePointAt(dist){
   if(dist<0){const a=CITY_ROUTE[0],b=CITY_ROUTE[1],len=Math.hypot(b[0]-a[0],b[1]-a[1])||1; // v101 start grid behind the line
@@ -15895,7 +15944,7 @@ function raceHudText(){ // v96 HUD objective box follows the race, not the missi
     const turnText=turn?(turn.dist<30?`${turn.right?'→ 右折！':'← 左折！'}${turn.road?'・'+turn.road:''}`
       :`↑ まっすぐ${Math.round(turn.dist)}m → ${turn.right?'右折':'左折'}${turn.road?'・'+turn.road:''}`)
       :'↑ まっすぐゴールへ';
-    return {title:'大阪市一周・観光スポット全通過レース',
+    return {title:'大阪市一周レース（曲がるのは6回だけ）',
       dist:r.off?`⚠ コースアウト！コースまで約${Math.round(r.routeDist||0)}m。赤白バリアのコースへ戻って／次CP${r.i+1}「${pt.name}」`:r.wrong?'⚠ 逆走してるかも！黄色い矢印の向きへ戻って':
         `${turnText}／次CP${r.i+1}/${r.pts.length}「${pt.name}」まで${cpDist}m${nx?'（その次「'+nx.name+'」）':'（次がゴール）'}`,
       ammo:`${turnText}／CP${r.i+1}まで${cpDist}m`};
@@ -16004,14 +16053,19 @@ function startCityRace(){
   player.pos.set(-90,0,320);
   const pts=CITY_COURSE.slice(1).map(([x,z,name,along])=>({x,z,name,along})); // v98 CPs on the road route
   const cum=pts.map(pt=>pt.along),total=CITY_ROUTE_LEN;
-  player.cityRace={count:3.2,t:0,i:0,pts,cum,total,rank:1,worstRank:1,nearCount:0,nearCd:0,routeAlong:0,routeDist:0,turn:null, // v98
-    rivals:[0,1,2,3,4].map(i=>({dist:-7-Math.floor(i/2)*7-(i%2)*1.5,speed:20.5+i*.85+Math.random()*.9,finished:0}))}; // v101 visible grid + faster rivals
+  player.cityRace={count:3.2,t:0,i:0,pts,cum,total,rank:3,worstRank:3,nearCount:0,nearCd:0,routeAlong:0,routeDist:0,turn:null,collisions:0,crashCd:0, // v98/v102
+    // v102 just-right difficulty: two rivals start ahead (Asphalt-style
+    // grid), top rival pace is brisk on the long straights, and mild
+    // rubber-banding keeps the pack in reach without gifting the win.
+    rivals:[{dist:11,speed:30.6},{dist:6,speed:29.9},{dist:-5,speed:29.1},
+      {dist:-10,speed:28.3},{dist:-15,speed:27.5}]
+      .map(rv=>({...rv,speed:rv.speed+Math.random()*.5,finished:0,slowT:0}))};
   ensureCityRivals().forEach((car,i)=>{
     repairCar(car);car.dead=false;car.wrecked=false;car.speed=0;car.angle=0;
     placeCityRival(car,player.cityRace.rivals[i].dist,1,performance.now()/1000);});
   ensureRaceStartGantry().g.visible=true;setRaceStartLights(3);
   document.body.classList.add('race-count'); // v101 big countdown numbers
-  player.boost=70;
+  player.boost=55; // v102 boost is earned (drift / near-miss / CP), not always full
   finishEnterCar(ownCar);
   if(!cityRaceMarker){
     cityRaceMarker=new THREE.Group();
@@ -16035,7 +16089,7 @@ function startCityRace(){
   player.cityRace.guideCd=0;player.cityRace.wrongT=0;player.cityRace.wrong=false;player.cityRace.off=false;player.cityRace.offT=0; // v98
   document.body.classList.add('racing'); // v97 race map
   updateCityRaceGuide(player.cityRace,performance.now()/1000); // v98 ribbon+arrows from the start
-  message('大阪市一周レース！ライバル5台とグリッドスタート。赤白バリアのコースを走って。レース中は夢洲の車両通行止めも解除され、建物も減って軽くなる。1位賞金¥50,000',5.6); // v101
+  message('大阪市一周レース！曲がるのは6回だけの大きなコース。ぶつかっても壊れないけど、そのたびにスピードが落ちる。速度は画面下の大きな表示で確認して。1位賞金¥50,000',5.6); // v102
   newsFlash('大阪市一周レースがスタート');beep(660,.12,'sine',.06);saveProgress();
 }
 function endCityRace(rank,finished){
@@ -16051,7 +16105,7 @@ function endCityRace(rank,finished){
       if(r.worstRank>=5){bonus+=5000;parts.push('逆転優勝¥5,000');}
       raceCelebrate();
     }else player.cityWinStreak=0;
-    if(ownCar&&ownCar.health>=ownCar.maxHealth*.98){bonus+=10000;parts.push('ノーダメージ¥10,000');}
+    if(!(r.collisions>0)){bonus+=10000;parts.push('無接触¥10,000');} // v102 cars no longer break, so clean driving is the bonus
     const nb=Math.min(5000,(r.nearCount||0)*500);
     if(nb){bonus+=nb;parts.push(`ニアミス${r.nearCount}回¥${nb.toLocaleString('ja-JP')}`);}
     player.money+=prize+bonus;
@@ -16078,13 +16132,17 @@ function endCityRace(rank,finished){
   player.elevated=false;player.swimBlend=0;player.climbingOut=false;
   beep(880,.14,'sine',.06);saveProgress();
 }
+window.__cityRaceDebug={start:startCityRace,end:endCityRace,route:CITY_ROUTE,course:CITY_COURSE,
+  routeLen:CITY_ROUTE_LEN,player:()=>player,cars:()=>cars,ownCar:()=>ownCar,rivals:()=>cityRivalCars,
+  colliders:()=>colliders,isWaterAt,damageCar,raceCollisionSlow,updateSpeedometer,
+  quality:()=>({pixelRatioCap,pixelRatioMax,qualityLevel})}; // v102 verification hook
 function updateCityRace(dt,now){
   const r=player.cityRace;if(!r||player.mode!=='drive'||!player.car)return;
   if(r.count>0){const before=Math.ceil(r.count);r.count-=dt;player.car.speed=0;
     setRaceStartLights(clamp(Math.ceil(r.count),0,3));
     if(Math.ceil(r.count)!==before&&r.count>0){message(String(Math.ceil(r.count)),.9);beep(440,.1,'sine',.06);}
     if(r.count<=0){document.body.classList.remove('race-count');setRaceStartLights('go');
-      message('スタート！↑ まっすぐ40m → 右折・住吉通。赤白バリアの間を走って',2.6);beep(990,.25,'sine',.08);}
+      message('スタート！↑ まっすぐ40m → 右折・住吉通。その後は長い直線が続くよ',2.6);beep(990,.25,'sine',.08);}
     if(cityRivalCars)cityRivalCars.forEach((car,i)=>placeCityRival(car,r.rivals[i].dist,dt,now));
     animateRaceGuide(now);return;}
   r.t+=dt;
@@ -16101,10 +16159,11 @@ function updateCityRace(dt,now){
     if(!rv.finished){
       const gap=r.dist-rv.dist;
       const turn=cityNextTurn(rv.dist); // v101 rivals brake for corners like racers
-      const cornerF=turn&&turn.dist<42?.66+.34*(turn.dist/42):1;
-      const wreckF=car&&(car.wrecked||car.dead)?0:1;
-      const v=rv.speed*Math.min(1,r.t/5)*cornerF*wreckF*
-        (1+clamp(gap,-220,220)*.00045)*(1+.04*Math.sin(now*.5+rv.speed));
+      const cornerF=turn&&turn.dist<55?.70+.30*(turn.dist/55):1; // v102 six readable corners, still worth braking for
+      rv.slowT=Math.max(0,(rv.slowT||0)-dt);
+      const hitF=rv.slowT>0?.55:1; // v102 a rival you hit slows down, but never breaks
+      const v=rv.speed*Math.min(1,r.t/4)*cornerF*hitF*
+        (1+clamp(gap,-180,180)*.00035)*(1+.03*Math.sin(now*.5+rv.speed));
       rv.dist+=dt*v;if(car)car.speed=v;
       if(rv.dist>=r.total)rv.finished=r.t;
     }else if(car)car.speed=lerp(car.speed,0,dt);
@@ -16133,7 +16192,8 @@ function updateCityRace(dt,now){
   if(r.off&&prog.dist<18){r.off=false;r.offT=0;
     message('コースに戻った！そのまま赤白バリアの間を走って',2.2);beep(880,.12,'sine',.06);}
   r.guideCd=(r.guideCd||0)-dt;
-  if(r.guideCd<=0){r.guideCd=.5;updateCityRaceGuide(r,now);} // v99 guide rebuild half as oftenelse animateRaceGuide(now);
+  if(r.guideCd<=0){r.guideCd=.5;updateCityRaceGuide(r,now);} // v99 guide rebuild half as often
+  else animateRaceGuide(now);
   {const fx=Math.sin(player.car.angle),fz=Math.cos(player.car.angle); // v98 wrong-way vs route direction
    const dot=fx*prog.dx+fz*prog.dz;
    if(Math.abs(player.car.speed)>8&&dot<-.45&&prog.dist<34)r.wrongT=(r.wrongT||0)+dt;
@@ -16141,7 +16201,8 @@ function updateCityRace(dt,now){
    const wasWrong=r.wrong;r.wrong=r.wrongT>1.2;
    if(r.wrong&&!wasWrong){message('逆走してるかも！黄色い矢印の向きへ戻って',2.6);beep(220,.16,'square',.06);}}
   if((r.routeAlong||0)>=pt.along-4&&prog.dist<34){ // v98 pass on the road, at the CP line
-    r.i++;player.boost=Math.min(100,player.boost+30);r.guideCd=0;r.wrongT=0;r.wrong=false;r.off=false;r.offT=0;
+    r.i++;player.boost=Math.min(100,player.boost+18); // v102
+    r.guideCd=0;r.wrongT=0;r.wrong=false;r.off=false;r.offT=0;
     if(r.i>=r.pts.length){const rank=1+r.rivals.filter(rv=>rv.finished).length;endCityRace(rank,true);return;}
     const np=r.pts[r.i],nd=Math.max(0,Math.round(np.along-(r.routeAlong||0)));
     const turn=cityNextTurn(r.routeAlong||0);
@@ -17340,6 +17401,17 @@ function toggleMapPanel(force){
   {let at=0;const go=e=>{e.preventDefault();e.stopPropagation();const n=performance.now();if(n-at<300)return;at=n;fullMapView.zoom=1;fullMapView.cx=0;fullMapView.cz=0;redraw();};$('mapZoomReset')?.addEventListener('pointerdown',go);$('mapZoomReset')?.addEventListener('touchstart',go,{passive:false});$('mapZoomReset')?.addEventListener('click',go);}
 }
 let hudCd=0,minimapTick=0;
+const speedometerEl=$('speedometer'),speedValueEl=$('speedValue'),speedStateEl=$('speedState');
+function updateSpeedometer(){ // v102 「スピードは表示させて」: big Asphalt-style readout, refreshed every few frames
+  if(!speedometerEl)return;
+  const racing=!!player.cityRace,driving=player.mode==='drive'&&player.car;
+  speedometerEl.classList.toggle('hidden',!racing);
+  if(!racing)return;
+  const kmh=driving?Math.round(Math.abs(player.car.speed)*3.6):0;
+  if(speedValueEl&&speedValueEl.textContent!==String(kmh))speedValueEl.textContent=String(kmh);
+  if(speedStateEl)speedStateEl.textContent=player.boosting?'BOOST!':player.cityRace.count>0?'READY':`${player.cityRace.rank}位 / 6台`;
+  speedometerEl.classList.toggle('boosting',!!player.boosting);
+}
 function updateHUD(dt){
   hudCd-=dt;if(hudCd>0)return;hudCd=.30;
   $('stars').textContent='★'.repeat(player.wanted)+'☆'.repeat(5-player.wanted);
@@ -17384,7 +17456,7 @@ function updateHUD(dt){
      guide.textContent=`${player.train.nextStation.name}まで${sd>=0?Math.round(sd)+'m':'過ぎ'+Math.round(-sd)+'m'}・目安${target}km/h・${advice}`;
      guide.classList.toggle('warn',advice.includes('ブレーキ開始')||advice.includes('過ぎてる'));
    }}
-  $('speed').textContent=player.race?`${player.race.rank}位/6　ラップ${Math.min(3,player.race.lap+1)}/3　${Math.round(Math.abs(player.race.speed)*3.6)}km/h　ニトロ${Math.round(player.race.nitro)}%`:player.cityRace?`${player.cityRace.rank}位/6　CP${Math.min(player.cityRace.i+1,player.cityRace.pts.length)}/${player.cityRace.pts.length}　${Math.round(Math.abs(player.car?.speed||0)*3.6)}km/h　ニトロ${Math.round(player.boost)}%`:player.mode==='boat'&&player.boat?`${Math.round(Math.abs(player.boat.speed)*3.6)} km/h`:player.mode==='bike'?`${Math.round(Math.abs(player.bikeSpeed)*3.6)} km/h`:player.mode==='fly'&&player.aircraft?`${Math.round(Math.abs(player.aircraft.speed)*3.6)} km/h　高度${Math.max(0,Math.round(player.aircraft.group.position.y))}m`:player.mode==='drive'&&player.car?`${Math.round(Math.abs(player.car.speed)*3.6)} km/h　${player.car.own?'自分の':''}${CAR_LABELS[player.car.police?'police':player.car.type]||''}　ブースト${Math.round(player.boost)}%${player.car.health<player.car.maxHealth*.92?`　損傷${Math.round((1-player.car.health/player.car.maxHealth)*100)}%`:''}`:player.mode==='train'&&player.train?`${Math.round(player.train.speed*3.6)} km/h${player.train.playerDrive&&player.trainCab?`　マスコン${(player.train.notch||0)>0?'力行'+player.train.notch:(player.train.notch||0)<0?'ブレーキ'+(-player.train.notch):'惰行'}　${player.train.nextStation.name}まで${(()=>{const sd=Math.round(trainStationSignedDistance(player.train));return sd>=0?sd+'m':'過ぎ'+(-sd)+'m';})()}　評価${player.trainRating??100}・クレーム${player.trainComplaints||0}`:''}${player.train.health<(player.train.maxHealth||650)*.92?`　損傷${Math.round((1-player.train.health/(player.train.maxHealth||650))*100)}%`:''}`:player.mode==='bus'&&player.bus?`${Math.round(Math.abs(player.bus.speed)*3.6)} km/h`:(player.stamina<96?`スタミナ ${Math.round(player.stamina)}`:'');
+  $('speed').textContent=player.race?`${player.race.rank}位/6　ラップ${Math.min(3,player.race.lap+1)}/3　${Math.round(Math.abs(player.race.speed)*3.6)}km/h　ニトロ${Math.round(player.race.nitro)}%`:player.cityRace?`${player.cityRace.rank}位/6　CP${Math.min(player.cityRace.i+1,player.cityRace.pts.length)}/${player.cityRace.pts.length}　ニトロ${Math.round(player.boost)}%`:player.mode==='boat'&&player.boat?`${Math.round(Math.abs(player.boat.speed)*3.6)} km/h`:player.mode==='bike'?`${Math.round(Math.abs(player.bikeSpeed)*3.6)} km/h`:player.mode==='fly'&&player.aircraft?`${Math.round(Math.abs(player.aircraft.speed)*3.6)} km/h　高度${Math.max(0,Math.round(player.aircraft.group.position.y))}m`:player.mode==='drive'&&player.car?`${Math.round(Math.abs(player.car.speed)*3.6)} km/h　${player.car.own?'自分の':''}${CAR_LABELS[player.car.police?'police':player.car.type]||''}　ブースト${Math.round(player.boost)}%${player.car.health<player.car.maxHealth*.92?`　損傷${Math.round((1-player.car.health/player.car.maxHealth)*100)}%`:''}`:player.mode==='train'&&player.train?`${Math.round(player.train.speed*3.6)} km/h${player.train.playerDrive&&player.trainCab?`　マスコン${(player.train.notch||0)>0?'力行'+player.train.notch:(player.train.notch||0)<0?'ブレーキ'+(-player.train.notch):'惰行'}　${player.train.nextStation.name}まで${(()=>{const sd=Math.round(trainStationSignedDistance(player.train));return sd>=0?sd+'m':'過ぎ'+(-sd)+'m';})()}　評価${player.trainRating??100}・クレーム${player.trainComplaints||0}`:''}${player.train.health<(player.train.maxHealth||650)*.92?`　損傷${Math.round((1-player.train.health/(player.train.maxHealth||650))*100)}%`:''}`:player.mode==='bus'&&player.bus?`${Math.round(Math.abs(player.bus.speed)*3.6)} km/h`:(player.stamina<96?`スタミナ ${Math.round(player.stamina)}`:'');
   {const bb=$('btnBoost');if(bb){ // v100 button shows meter + active/empty state
      const boatRace=!!player.race,meter=boatRace?player.race.nitro:player.boost,active=boatRace?player.race.nitroOn:player.boosting;
      bb.textContent=(boatRace?'ニトロ ':'ブースト ')+Math.round(meter)+'%';
@@ -17678,7 +17750,7 @@ function animateFrame(){
   if(window.__waterMats)for(const wm of window.__waterMats){wm.map.offset.y=(now*.012)%1;wm.map.offset.x=Math.sin(now*.05)*.02;} // v88 every water plane flows
   frameCount++;
   if(qualityLevel<2&&frameCount%(qualityLevel>=1?4:3)===0)renderer.shadowMap.needsUpdate=true; // shadows at 1/2-1/3 rate
-  safe('hud',()=>updateHUD(dt));if(frameCount%3===0)safe('compass',()=>updateCompass());
+  safe('hud',()=>updateHUD(dt));if(frameCount%3===0){safe('compass',()=>updateCompass());safe('speedometer',updateSpeedometer);}
   renderFrame();
 }
 let _restored=false;
