@@ -510,6 +510,20 @@ function isBridgeAt(x,z){
   if(exp.deckDist<11||exp.ramp.dist<11)return true;
   return false;
 }
+// v101 「車が海を走ってるー」: isBridgeAt is too generous for cars -- it
+// counts the expressway deck overhead (outer ring runs over the bay)
+// and radial-road proximity, so a car at ground level could drive into
+// the bay under the deck and patrol cars ended up parked in the sea.
+// A car may only be over water on a surface it can actually stand on:
+// an arched road bridge, the port/expo causeway decks, or the
+// expressway when it is already up on it (y>6).
+function carDeckAt(x,z,y=0){
+  if(bridgeHeightAt(x,z)>.35)return true;
+  if(x>=-462&&x<=-356&&Math.abs(z+18)<12.5)return true; // port causeway deck
+  if(x>=-436&&x<=-356&&z>=132&&z<=148)return true; // expo causeway
+  if(y>6){const e=expresswayInfo(x,z);if(e.deckDist<9||e.ramp.dist<9)return true;}
+  return false;
+}
 // v92 arched road bridges. The old decks sat at y=.18 (parapet 1.35) so
 // ships sailed straight through/over them. Now every road crossing of a
 // river/canal rises to a 4.2m deck (2.8m over the entertainment canal)
@@ -1164,6 +1178,7 @@ for(const district of DISTRICTS){
 function addBuilding(x,z,w,d,h,style=null,lite=false){
   w=Math.round(w);d=Math.round(d);h=Math.max(5,Math.round(h)); // quantised sizes reuse cached geometry
   if(!footprintClear(x,z,w,d)){cityStats.rejectedBuildings++;return null;}
+  const _raceChild0=scene.children.length; // v101 tag every part of this building for race thinning
   cityStats.buildings++;
   const bi=()=>style&&style.mats?style.mats[Math.floor(srand(style.mats.length))]:Math.floor(srand(BASE_BUILDING_MATS));
   const roof=schoice(roofMats);
@@ -1201,6 +1216,17 @@ function addBuilding(x,z,w,d,h,style=null,lite=false){
     const noren=box(5.8,1.05,.10,schoice([darkMat,whiteMat]),x,3.55,z+side*(d/2+.22),scene,false);
     for(let i=-2;i<=2;i++)box(.08,1.05,.12,whiteMat,x+i*1.15,3.55,z+side*(d/2+.29),scene,false);
   }
+  // v101 「カーレース中は建物の数は減らして」: deterministic thinning.
+  // Tall buildings (skyline/landmarks of the street) always stay; about
+  // 60% of low/mid buildings are hidden only while the car race runs
+  // and only beyond 78m, so the near street stays dense and realistic
+  // while the far field (most draw calls) thins out. Colliders stay,
+  // so a hidden building still cannot be driven through.
+  {const hs=Math.sin(x*12.9898+z*78.233)*43758.5453;
+   const keep=h>=36||(hs-Math.floor(hs))<.40;
+   for(let i=_raceChild0;i<scene.children.length;i++){
+     const o=scene.children[i];o.userData.raceBuilding=true;
+     o.userData.raceKeep=keep;o.userData.raceX=x;o.userData.raceZ=z;}}
   return b;
 }
 // v91 住宅街と路地 (「住宅街とか路地とか作って欲しい」): residential / green
@@ -2407,8 +2433,30 @@ let parkRide=null;
        segs.push({a:pts[i],b:pts[i+1],len,start:total});total+=len;}
      const g=new THREE.Group();scene.add(g);
      const bodyMat=new THREE.MeshStandardMaterial({color:0x2e9e6b,roughness:.38,metalness:.15});
-     const body=box(2.6,2.5,9.6,bodyMat,0,1.75,0,g);markShootable(body,'vehicle');
-     box(2.66,.95,9.0,glassMat,0,2.45,0,g,false); // window band
+     // v101 「シャトルバス乗った時の視点がおかしい」: the bus was ONE solid
+     // box with a .90-opacity glass band, and the passenger eye sat inside
+     // both, so first person was a dark green slab and the seated avatar
+     // was buried in the body. Rebuilt as a shell (lower body / pillars /
+     // roof / light glass) with a simple interior, like the route buses.
+     const body=box(2.6,1.15,9.6,bodyMat,0,1.02,0,g);markShootable(body,'vehicle'); // lower body
+     box(2.62,.34,9.66,whiteMat,0,3.02,0,g,false); // roof
+     box(2.5,.5,.24,bodyMat,0,2.72,4.72,g,false); // front header above windshield
+     box(2.5,1.5,.22,bodyMat,0,2.2,-4.72,g,false); // rear panel
+     const shuttleGlass=new THREE.MeshPhysicalMaterial({color:0x9fc4d4,roughness:.08,metalness:.05,transparent:true,opacity:.30,side:THREE.DoubleSide,envMapIntensity:.8});
+     for(const side of[-1,1]){
+       box(.06,.92,8.9,shuttleGlass,side*1.30,2.08,0,g,false); // side windows
+       for(const pz of[-4.45,-2.7,-.9,.9,2.7,4.45])box(.12,.98,.16,bodyMat,side*1.30,2.08,pz,g,false); // pillars
+     }
+     box(2.34,1.02,.06,shuttleGlass,0,2.10,4.74,g,false); // windshield
+     box(2.4,.10,9.2,stdMat(0x3a4148,.9),0,.62,0,g,false); // floor
+     box(2.3,.55,.5,darkMat,0,1.28,4.25,g,false); // dashboard
+     {const wheel=new THREE.Mesh(new THREE.TorusGeometry(.30,.045,8,20),darkMat);
+      wheel.position.set(.68,1.62,3.95);wheel.rotation.x=-.5;g.add(wheel);} // right-hand drive
+     const seatMat=stdMat(0x2b5ea7,.85);
+     for(const rz of[2.2,.75,-.7,-2.15,-3.6])for(const sx of[-.68,.68]){
+       box(.92,.14,.62,seatMat,sx,1.02,rz,g,false); // cushion
+       box(.92,.78,.14,seatMat,sx,1.42,rz-.34,g,false); // backrest
+     }
      box(2.5,.7,.3,whiteMat,0,.85,4.85,g,false);
      box(2.2,.62,.12,darkMat,0,2.95,4.86,g,false);
      const dest=new THREE.Mesh(planeGeo(2.0,.5),signMatFor('万博シャトル','#123a2c','raw'));
@@ -2430,11 +2478,20 @@ let parkRide=null;
        box(3.6,.14,.6,trunkMat,sx,.6,sz,scene,false);
        sign(label,'#123a2c',7,1.5,sx,3.9,sz,0);
      }
-     // car barrier at the causeway east end (shuttle/train/walk/bike only)
+     // car barrier at the causeway east end (shuttle/train/walk/bike only;
+     // v101 the arm lifts while the car race runs -- 「カーレース中は
+     // 夢洲の車両通行止めは解除」 -- and drops again when it ends)
      for(const bz of[133,147]){box(.7,1.3,.7,stdMat(0xf2e3c2,.8),-356,.65,bz,scene,false);collide(-356,bz,.5,.5);}
-     {const arm=box(.22,.22,10.4,new THREE.MeshStandardMaterial({color:0xe53935,roughness:.6}),-356,1.25,138.2,scene,false); // v93 south gap = walk/bike lane
-      for(let i=0;i<4;i++)box(.26,.26,1.4,whiteMat,-356,1.25,134.6+i*2.7,scene,false);}
-     sign('一般車両通行止め','#8a1f2d',9,1.8,-355.4,3.4,140,Math.PI/2);
+     {const pivot=new THREE.Group();pivot.position.set(-356,1.25,133.2);scene.add(pivot);
+      box(.22,.22,10.4,new THREE.MeshStandardMaterial({color:0xe53935,roughness:.6}),0,0,5.0,pivot,false); // v93 south gap = walk/bike lane
+      for(let i=0;i<4;i++)box(.26,.26,1.4,whiteMat,0,0,1.4+i*2.7,pivot,false);
+      const lampMat=new THREE.MeshBasicMaterial({color:0xff2222});
+      const lamp=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),lampMat);
+      lamp.position.set(-356,1.85,133);scene.add(lamp);
+      VENUE_ANIM.expoBarrier={pivot,open:0,lampMat};}
+     VENUE_ANIM.expoBarrierSign=sign('一般車両通行止め','#8a1f2d',9,1.8,-355.4,3.4,140,Math.PI/2);
+     VENUE_ANIM.expoRaceSign=sign('カーレース中は通行可','#1d7a4f',9,1.8,-355.4,3.4,140,Math.PI/2);
+     VENUE_ANIM.expoRaceSign.visible=false;
      sign('万博へは電車・バス・徒歩・自転車・空から','#37474f',13,1.8,-355.4,2.1,140,Math.PI/2); // v93
      for(let i=0;i<4;i++){const cone=new THREE.Mesh(new THREE.ConeGeometry(.34,.82,10),stdMat(0xef6c00,.7));
        cone.position.set(-354.6,.41,134.5+i*3.6);scene.add(cone);}
@@ -4310,7 +4367,7 @@ function makeCar(x,z,angle,opts={}){
     }
   }
   const driverParts=[];
-  if(opts.ai!==false||police){
+  if(opts.ai!==false||police||opts.driver){ // v101 race rivals show a driver
     const skin=choice(driverSkinMats),shirt=choice(driverShirtMats),hairM=choice(driverHairMats);
     const torsoD=D(roundedBoxPart(.44,seatBackH+.06,.28,shirt,frontSeatX,seatY+seatBackH/2,frontSeatZ-.12,bodyGroup,true));
     driverParts.push(torsoD);
@@ -8906,7 +8963,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:100,cityWinStreak:player.cityWinStreak||0,boatWinStreak:player.boatWinStreak||0,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:101,cityWinStreak:player.cityWinStreak||0,boatWinStreak:player.boatWinStreak||0,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,deck:player.deck?player.deck.id:null,deckShop:player.deckShop,
@@ -13319,25 +13376,33 @@ function updatePlayer(dt,now){
   if(player.shuttle&&VENUE_ANIM.shuttle){ // v92 expo shuttle passenger
     const sh=VENUE_ANIM.shuttle;
     const fwd=new THREE.Vector3(Math.sin(sh.angle),0,Math.cos(sh.angle));
-    player.pos.copy(sh.g.position).addScaledVector(fwd,1.2);player.pos.y=sh.g.position.y+.75;
+    const side=new THREE.Vector3(Math.cos(sh.angle),0,-Math.sin(sh.angle));
+    // v101 seat on the right side, second row: the eye looks over the
+    // dashboard through the windshield, never inside the bodywork.
+    player.pos.copy(sh.g.position).addScaledVector(fwd,2.2).addScaledVector(side,.68);
+    player.pos.y=sh.g.position.y+.72;
     player.vel.copy(fwd).multiplyScalar(sh.speed);
     player.faceAngle=sh.angle;player.moveAmount=0;player.runAmount=0;
     playerAvatar.visible=player.view!=='first';gun.visible=false;fist.visible=false;cockpit.visible=false;
     if(playerRig.handGun)playerRig.handGun.visible=false;
     if(playerAvatar.visible){
-      playerAvatar.position.copy(player.pos).y-=.17;playerAvatar.rotation.set(0,sh.angle,0);
+      playerAvatar.position.copy(player.pos);playerAvatar.rotation.set(0,sh.angle,0);
       poseHuman(playerRig,{phase:0,speed:0,moving:0,run:0,dt,aim:0,idle:now,seated:1});
     }
+    const behindYaw=sh.angle+Math.PI;
+    orbitWithHeading('shuttle',sh.angle); // v101 orbit turns with the bus
+    settleBehind(behindYaw,dt,now,sh.speed,1.2); // v101 settle behind it
     if(player.view==='first'){
-      camera.position.copy(player.pos).addScaledVector(fwd,.4);camera.position.y+=1.35;
+      camera.position.copy(player.pos).addScaledVector(fwd,.22);
+      camera.position.y=sh.g.position.y+2.02;
       cameraPos.copy(camera.position);camKey='shuttleFirst';camPrevTarget=null;
-      firstPersonLook(sh.angle+Math.PI,-.02,dt,now,.75);
+      firstPersonLook(behindYaw,-.02,dt,now,.75);
     }else{
-      const dist=player.view==='far'?15:9.5;
-      const target=sh.g.position.clone();target.y+=1.8;
-      const desired=target.clone().add(new THREE.Vector3(Math.sin(player.yaw)*Math.cos(player.pitch)*dist,2.6-Math.sin(player.pitch)*dist*.55,Math.cos(player.yaw)*Math.cos(player.pitch)*dist));
+      const dist=player.view==='far'?16.5:12.5;
+      const target=sh.g.position.clone();target.y+=1.7;
+      const desired=orbitDesired(target,dist,2.5); // v101 never under the bus
       cameraCollide(desired,target);
-      chaseCam('shuttle'+player.view,desired,target,dt,10);
+      chaseCam('shuttle'+player.view,desired,target,dt,12,true);
     }
     if(engineGain)engineGain.gain.value=0;
     if(skidGain)skidGain.gain.value=0;
@@ -13791,6 +13856,12 @@ function updatePlayer(dt,now){
     const gy=groundHeight(player.pos,player.pos.y,false);
     player.pos.y=lerp(player.pos.y,gy,1-Math.pow(.001,dt));player.elevated=gy>6;/*v93*/player.onGround=true;
     resolveCollisions(player.pos,.40,false);
+    // v101 bicycle shore guard, same as the car (「車が海を走ってるー」)
+    if(isWaterAt(player.pos.x,player.pos.z)&&!carDeckAt(player.pos.x,player.pos.z,player.pos.y)&&
+       (!isWaterAt(before.x,before.z)||carDeckAt(before.x,before.z,before.y))){
+      player.pos.x=before.x;player.pos.z=before.z;player.bikeSpeed*=.2;
+      if(now>(player.waterMsgCd||0)){player.waterMsgCd=now+6;message('水の中へは自転車で入れない。橋を渡ってね',2.6);}
+    }
     if(before.distanceTo(player.pos)<Math.abs(player.bikeSpeed)*dt*.25&&Math.abs(player.bikeSpeed)>5){
       damagePlayer(Math.abs(player.bikeSpeed)*.55,'自転車でぶつかった。');noiseBurst(.18,.2,620);shake=Math.min(1,shake+.35);damageBike(bike,Math.abs(player.bikeSpeed)*1.8,player.pos.clone().add(new THREE.Vector3(0,.5,0)),'crash');player.bikeSpeed*=.25; // v68
     }
@@ -14100,18 +14171,39 @@ function updatePlayer(dt,now){
     const dir=new THREE.Vector3(Math.sin(moveAngle),0,Math.cos(moveAngle));
     const forward=new THREE.Vector3(Math.sin(car.angle),0,Math.cos(car.angle));
     const prevCarX=car.group.position.x; // v92 expo barrier crossing check
+    const prevCarPos=car.group.position.clone(); // v101 shore guard
     car.group.position.addScaledVector(dir,car.speed*dt);
     const gy=groundHeight(car.group.position,car.group.position.y,car.elevated);
     car.group.position.y=lerp(car.group.position.y,gy,1-Math.pow(.001,dt));
     car.elevated=gy>6; // v93
     const before=car.group.position.clone();
     resolveCollisions(car.group.position,car.type==='bus'?1.38:car.type==='truck'?1.28:1.12,car.elevated&&(onExpressway(car.group.position.x,car.group.position.z)||onRamp(car.group.position.x,car.group.position.z)));
-    // v92 private cars cannot enter Yumeshima (park-and-ride + shuttle/train only)
-    if(car.group.position.x<-356.8&&car.group.position.z>124&&car.group.position.z<156&&prevCarX>=-356.8){
+    // v92 private cars cannot enter Yumeshima (park-and-ride + shuttle/train
+    // only) -- except v101 while the car race runs, when the closure lifts.
+    if(!player.cityRace&&car.group.position.x<-356.8&&car.group.position.z>124&&car.group.position.z<156&&prevCarX>=-356.8){
       car.group.position.x=-356.8;car.speed*=.25;
       if(now>(player.barrierMsgCd||0)){player.barrierMsgCd=now+6;
-        message('一般車両通行止め。万博へは電車・シャトルバス・徒歩・自転車（橋の南側レーン）・ヘリ／飛行機（南の滑走路）で',4); // v93
+        message('一般車両通行止め。万博へは電車・シャトルバス・徒歩・自転車（橋の南側レーン）・ヘリ／飛行機（南の滑走路）で。カーレース中だけ車でも通れる',4); // v93/v101
         beep(220,.12,'square',.05);}
+    }
+    // v101 「車が海を走ってるー」: traffic cars had a water guard since
+    // v90, but the player's car (and patrol cars, below) had none, so
+    // you could drive straight off the shore and cruise the bay/rivers.
+    // Land/bridge -> water off a bridge: stop at the shore. Already in
+    // water (fell off a deck / old save): crawl, sinking, so you can
+    // still creep back to land instead of being stuck.
+    if(isWaterAt(car.group.position.x,car.group.position.z)&&!carDeckAt(car.group.position.x,car.group.position.z,car.group.position.y)){
+      if(!isWaterAt(prevCarPos.x,prevCarPos.z)||carDeckAt(prevCarPos.x,prevCarPos.z,prevCarPos.y)){
+        car.group.position.x=prevCarPos.x;car.group.position.z=prevCarPos.z;
+        if(Math.abs(car.speed)>3){puff(car.group.position.clone().add(new THREE.Vector3(0,.4,0)),0xd7e8f2,10,1.8);noiseBurst(.16,.14,700);}
+        car.speed*=.18;
+        if(now>(player.waterMsgCd||0)){player.waterMsgCd=now+6;
+          message('水の中へは車で入れない。橋を渡ってね',2.6);beep(220,.12,'square',.05);}
+      }else{
+        car.speed=clamp(car.speed,-2.2,2.2);
+        car.group.position.y=lerp(car.group.position.y,-.38,1-Math.exp(-dt*1.6));
+        if(Math.random()<dt*8)puff(car.group.position.clone().add(new THREE.Vector3(rand(-.8,.8),.25,rand(-1.4,1.4))),0xe8f4fa,2,1.1);
+      }
     }
     if(before.distanceTo(car.group.position)>.25&&Math.abs(car.speed)>7){
       const impact=car.group.position.clone();impact.y+=.8;
@@ -14255,7 +14347,7 @@ function updateTraffic(dt){
       if(car.group.position.x<GEO.bayX+14){car.group.position.x=GEO.bayX+16;car.dir*=-1;car.angle+=Math.PI;car.moveAngle=car.angle;}
       car.group.position.y=bridgeHeightAt(car.group.position.x,car.group.position.z); // v92
       continue;}
-    if(car===player.car||car.police||car.routeBus)continue;
+    if(car===player.car||car.police||car.routeBus||car.raceRival)continue; // v101 rivals are driven by the race, not traffic AI
     if(!car.ai){car.speed=lerp(car.speed,0,dt*2);continue;}
 let targetSpeed=(car.cruise||(car.cruise=(car.perf?.cruise||11)*rand(.88,1.08))) // v63: cruise differs by type*(worldState.rainAmount>.35?.78:worldState.wetness>.55?.90:1)*(worldState.hour<6||worldState.hour>18?.9:1);
     // v62 congestion: centre arterials crawl at peak hours, easing off-peak.
@@ -14395,7 +14487,18 @@ function updatePolice(dt,now){
         ?new THREE.Vector3(rx+(idx%2?5:-5),0,player.pos.z)
         :new THREE.Vector3(player.pos.x,0,rz+(idx%2?5:-5));
     }
-    if(player.pos.x<-360&&p.x>=-360)target.x=Math.max(target.x,-352); // v92 patrol cars stop at the expo barrier
+    if(!player.cityRace&&player.pos.x<-360&&p.x>=-360)target.x=Math.max(target.x,-352); // v92 patrol cars stop at the expo barrier (v101 lifted during the car race)
+    // v101 「車が海を走ってるー」: patrol cars steered straight at the
+    // player, so a player swimming / on Yumeshima during the race drew
+    // them across the bay. Cross to the island only via the causeway,
+    // and wait at the shore while the player is in the water.
+    if(player.pos.x<-360&&p.x>=-360&&Math.abs(p.z-140)>16)target.set(-352,0,140);
+    else if(player.pos.x>=-360&&p.x<-360&&Math.abs(p.z-140)>16)target.set(-364,0,140);
+    if(isWaterAt(player.pos.x,player.pos.z)&&!carDeckAt(player.pos.x,player.pos.z,player.pos.y)){
+      for(let k=1;k<=24;k++){const t=k/24;
+        const sx=lerp(player.pos.x,p.x,t),sz=lerp(player.pos.z,p.z,t);
+        if(!isWaterAt(sx,sz)||carDeckAt(sx,sz,0)){target.set(sx,0,sz);break;}}
+    }
     const toT=target.clone().sub(p);toT.y=0;
     const ahead=p.clone().add(new THREE.Vector3(Math.sin(car.angle),0,Math.cos(car.angle)).multiplyScalar(9));
     let avoid=0;for(const c of colliders){if(ahead.x>c.minX-1&&ahead.x<c.maxX+1&&ahead.z>c.minZ-1&&ahead.z<c.maxZ+1){avoid=(p.x<(c.minX+c.maxX)/2?-1:1)*.85;break;}}
@@ -14415,8 +14518,13 @@ function updatePolice(dt,now){
     if(dist<=46&&slotDist<4.5)maxSpeed=Math.min(maxSpeed,2.2);
     car.speed=lerp(car.speed,car.reverseT>0?-6.5:maxSpeed,1-Math.exp(-dt*(car.reverseT>0?3:(maxSpeed>car.speed?clamp(car.perf.accel/9,1.1,1.6):2.2))));
     if(car.tailMat)car.tailMat.color.setHex(car.reverseT>0||dist<11?0xffffff:0x8a8a8a);
+    const prevPoliceX=p.x,prevPoliceZ=p.z; // v101 shore guard
     p.x+=Math.sin(car.angle)*car.speed*dt;p.z+=Math.cos(car.angle)*car.speed*dt;
     resolveCollisions(p,1.5,false);
+    if(isWaterAt(p.x,p.z)&&!carDeckAt(p.x,p.z,p.y)&&
+       (!isWaterAt(prevPoliceX,prevPoliceZ)||carDeckAt(prevPoliceX,prevPoliceZ,p.y))){
+      p.x=prevPoliceX;p.z=prevPoliceZ;car.speed=Math.min(car.speed,1.2);car.reverseT=Math.max(car.reverseT||0,.45);
+    }
     p.y=bridgeHeightAt(p.x,p.z); // v92
     car.group.rotation.y=angleLerp(car.group.rotation.y,car.angle,1-Math.exp(-8*dt));car.group.rotation.z=0;
     car.bounce=(car.bounce||0)+dt*(2+Math.abs(car.speed)*.55);
@@ -14874,7 +14982,7 @@ function updateCarCollisions(dt){
         if(!car.wrecked){car.speed=(car.speed||0)-pc.speed*.28;car.angle+=rand(-.22,.22);}else car.speed=0; // v84
         if(car.police){if(player.wanted>0)noteResistance('警察車両にぶつけた');
           else witnessCrime(impact,{key:'policeCar',stars:1,cap:3,sound:48,label:'パトカーにぶつかるところ',victimDriver:car.occupied,driverCar:car,excludeCar:car});}
-        else if(Math.abs(pc.speed)>24)witnessCrime(impact,{key:'severeCrash',stars:1,cap:2,sound:50,label:'大事故',victimDriver:car.occupied,driverCar:car,excludeCar:car});
+        else if(Math.abs(pc.speed)>24&&!car.raceRival)witnessCrime(impact,{key:'severeCrash',stars:1,cap:2,sound:50,label:'大事故',victimDriver:car.occupied,driverCar:car,excludeCar:car}); // v101 race contact is not a crime report
         else trafficWarning('接触事故！気をつけて');
         pc.speed*=.45;pc.slip=clamp((pc.slip||0)+rand(-.28,.28),-.65,.65);
         addCombo('衝突！',120);
@@ -15624,6 +15732,10 @@ const CITY_COURSE=[[-90,320,'なにわボートレース場スタート',0],
  [-90,320,'なにわボートレース場ゴール',2880]];
 let cityRaceMarker=null,cityRaceNextMarker=null,cityRaceRing=null,raceGuideGroup=null,raceGuideArrows=[],raceRouteRibbon=null; // v96/v98
 function cityRoutePointAt(dist){
+  if(dist<0){const a=CITY_ROUTE[0],b=CITY_ROUTE[1],len=Math.hypot(b[0]-a[0],b[1]-a[1])||1; // v101 start grid behind the line
+    return{x:a[0]+(b[0]-a[0])/len*dist,z:a[1]+(b[1]-a[1])/len*dist,dx:(b[0]-a[0])/len,dz:(b[1]-a[1])/len,seg:0};}
+  if(dist>CITY_ROUTE_LEN){const a=CITY_ROUTE[CITY_ROUTE.length-2],b=CITY_ROUTE[CITY_ROUTE.length-1],len=Math.hypot(b[0]-a[0],b[1]-a[1])||1,d=dist-CITY_ROUTE_LEN;
+    return{x:b[0]+(b[0]-a[0])/len*d,z:b[1]+(b[1]-a[1])/len*d,dx:(b[0]-a[0])/len,dz:(b[1]-a[1])/len,seg:CITY_ROUTE.length-2};}
   const d=clamp(dist,0,CITY_ROUTE_LEN);
   let i=1;while(i<CITY_ROUTE.length-1&&CITY_ROUTE_CUM[i]<d)i++;
   const a=CITY_ROUTE[i-1],b=CITY_ROUTE[i],len=CITY_ROUTE_CUM[i]-CITY_ROUTE_CUM[i-1]||1;
@@ -15806,6 +15918,82 @@ function raceHudText(){ // v96 HUD objective box follows the race, not the missi
   }
   return null;
 }
+
+// v101 「カーレースぽく」: rivals were a rank calculation only -- no
+// car ever appeared. Five rival cars now sit on a start grid behind
+// the player, launch on the countdown, and drive the same fixed road
+// route in offset lanes (corner-cut smoothing, slowing for turns,
+// wheels turning, body roll). They are real cars: contact, damage
+// and near-miss nitro all work on them. Hidden outside the race.
+let cityRivalCars=null,raceStartGantry=null;
+function ensureCityRivals(){
+  if(cityRivalCars)return cityRivalCars;
+  const specs=[['sports',0x1565c0],['muscle',0xef6c00],['sports',0x2e7d32],
+    ['convertible',0x6a1b9a],['muscle',0xf2c200]];
+  cityRivalCars=specs.map(([type,color],i)=>{
+    const car=makeCar(-90,312,0,{ai:false,driver:true,type,color});
+    car.raceRival=true;car.occupied=false;car.group.visible=false;
+    car.lane=[-3.4,3.4,-3.4,3.4,0][i];
+    return car;
+  });
+  return cityRivalCars;
+}
+function placeCityRival(car,dist,dt,now){
+  // Smooth corner cutting: average points behind/ahead so the car
+  // arcs through intersections instead of snapping 90 degrees, and
+  // the lane offset rotates gradually with the road direction.
+  const back=cityRoutePointAt(dist-7),mid=cityRoutePointAt(dist),fwd=cityRoutePointAt(dist+9);
+  let dx=fwd.x-back.x,dz=fwd.z-back.z;const dl=Math.hypot(dx,dz)||1;dx/=dl;dz/=dl;
+  const px=-dz,pz=dx;
+  const x=(back.x+mid.x*2+fwd.x)/4+px*car.lane;
+  const z=(back.z+mid.z*2+fwd.z)/4+pz*car.lane;
+  const g=car.group;
+  g.position.set(x,bridgeHeightAt(x,z),z);
+  const targetAngle=Math.atan2(dx,dz);
+  let diff=targetAngle-car.angle;
+  while(diff>Math.PI)diff-=Math.PI*2;while(diff<-Math.PI)diff+=Math.PI*2;
+  car.angle+=diff*Math.min(1,dt*3.2);
+  g.rotation.y=car.angle;
+  if(car.bodyGroup)car.bodyGroup.rotation.z=lerp(car.bodyGroup.rotation.z,
+    clamp(-diff*1.4,-.09,.09)*clamp(Math.abs(car.speed)/18,0,1),Math.min(1,dt*5));
+  for(const w of car.wheels)w.rotation.x+=car.speed*dt/(car.wheelRadius||.39);
+  for(const fg of car.frontWheelGroups||[])fg.rotation.y=clamp(diff*1.2,-.5,.5);
+  g.visible=true;
+}
+function ensureRaceStartGantry(){
+  if(raceStartGantry)return raceStartGantry;
+  const g=new THREE.Group();g.position.set(-90,0,320);scene.add(g);
+  // chequered start/finish line across the course lane
+  const checkerTex=canvasTex(128,32,(x,w,h)=>{
+    for(let i=0;i<8;i++)for(let j=0;j<2;j++){
+      x.fillStyle=(i+j)%2?'#151515':'#f5f5f5';x.fillRect(i*w/8,j*h/2,w/8,h/2);}});
+  const line=new THREE.Mesh(planeGeo(13,2.2),
+    new THREE.MeshBasicMaterial({map:checkerTex}));
+  line.rotation.x=-Math.PI/2;line.position.y=.19;g.add(line);
+  for(const side of[-1,1]){
+    cyl(.16,.20,6.4,steelMat,side*7.2,3.2,0,g,10);
+    box(1.1,.5,1.1,concreteMat,side*7.2,.25,0,g,false);
+  }
+  box(15.6,.9,.5,darkMat,0,6.15,0,g,false);
+  const banner=new THREE.Mesh(planeGeo(13.5,1.5),
+    signMatFor('大阪市一周レース','#8a1f2d','double raw'));
+  banner.position.set(0,5.15,0);g.add(banner);
+  const lamps=[];
+  for(let i=0;i<3;i++){
+    const mat=new THREE.MeshBasicMaterial({color:0x333333});
+    const lamp=new THREE.Mesh(new THREE.SphereGeometry(.34,12,10),mat);
+    lamp.position.set((i-1)*1.5,6.15,.42);g.add(lamp);lamps.push(mat);
+    const back=lamp.clone();back.position.z=-.42;g.add(back);
+  }
+  g.visible=false;
+  raceStartGantry={g,lamps};
+  return raceStartGantry;
+}
+function setRaceStartLights(n){ // n red lamps lit, or 'go'
+  const gantry=ensureRaceStartGantry();
+  gantry.lamps.forEach((mat,i)=>{
+    mat.color.setHex(n==='go'?0x22dd55:(i<n?0xff2222:0x333333));});
+}
 function startCityRace(){
   if(player.money<2000){message('参加費¥2,000が足りない。お金を稼いでから来て',3);beep(220,.12,'square',.05);return;}
   if(!ownCar){message('自分の車が見つからない',2.6);return;}
@@ -15817,7 +16005,12 @@ function startCityRace(){
   const pts=CITY_COURSE.slice(1).map(([x,z,name,along])=>({x,z,name,along})); // v98 CPs on the road route
   const cum=pts.map(pt=>pt.along),total=CITY_ROUTE_LEN;
   player.cityRace={count:3.2,t:0,i:0,pts,cum,total,rank:1,worstRank:1,nearCount:0,nearCd:0,routeAlong:0,routeDist:0,turn:null, // v98
-    rivals:[0,1,2,3,4].map(i=>({dist:-i*14,speed:17+i*.75+Math.random()*.9,finished:0}))};
+    rivals:[0,1,2,3,4].map(i=>({dist:-7-Math.floor(i/2)*7-(i%2)*1.5,speed:20.5+i*.85+Math.random()*.9,finished:0}))}; // v101 visible grid + faster rivals
+  ensureCityRivals().forEach((car,i)=>{
+    repairCar(car);car.dead=false;car.wrecked=false;car.speed=0;car.angle=0;
+    placeCityRival(car,player.cityRace.rivals[i].dist,1,performance.now()/1000);});
+  ensureRaceStartGantry().g.visible=true;setRaceStartLights(3);
+  document.body.classList.add('race-count'); // v101 big countdown numbers
   player.boost=70;
   finishEnterCar(ownCar);
   if(!cityRaceMarker){
@@ -15842,12 +16035,14 @@ function startCityRace(){
   player.cityRace.guideCd=0;player.cityRace.wrongT=0;player.cityRace.wrong=false;player.cityRace.off=false;player.cityRace.offT=0; // v98
   document.body.classList.add('racing'); // v97 race map
   updateCityRaceGuide(player.cityRace,performance.now()/1000); // v98 ribbon+arrows from the start
-  message('大阪市一周・観光スポット全通過レース！コースは全部大きな道路の上だけ。赤白バリアで区切ったコースの中を走れば行き止まりには入らない。上の表示が「まっすぐ○m → 右折/左折」を先に知らせる。水色の輪が次の曲がり角、黄色い輪が次のスポット。1位賞金¥50,000（2位¥25,000・3位¥15,000）',5.6); // v98
+  message('大阪市一周レース！ライバル5台とグリッドスタート。赤白バリアのコースを走って。レース中は夢洲の車両通行止めも解除され、建物も減って軽くなる。1位賞金¥50,000',5.6); // v101
   newsFlash('大阪市一周レースがスタート');beep(660,.12,'sine',.06);saveProgress();
 }
 function endCityRace(rank,finished){
   const r=player.cityRace;if(!r)return;
-  player.cityRace=null;document.body.classList.remove('racing');if(cityRaceMarker)cityRaceMarker.visible=false;hideRaceGuide(); // v97
+  player.cityRace=null;document.body.classList.remove('racing','race-count');if(cityRaceMarker)cityRaceMarker.visible=false;hideRaceGuide(); // v97
+  if(cityRivalCars)for(const car of cityRivalCars){car.group.visible=false;car.speed=0;} // v101 rivals leave with the race
+  if(raceStartGantry)raceStartGantry.g.visible=false;
   if(finished){const prize=CITY_PRIZES[rank-1]||3000; // v96 prize + bonuses
     let bonus=0;const parts=[`賞金¥${prize.toLocaleString('ja-JP')}`];
     if(rank===1){player.cityWinStreak=(player.cityWinStreak||0)+1;
@@ -15886,8 +16081,11 @@ function endCityRace(rank,finished){
 function updateCityRace(dt,now){
   const r=player.cityRace;if(!r||player.mode!=='drive'||!player.car)return;
   if(r.count>0){const before=Math.ceil(r.count);r.count-=dt;player.car.speed=0;
+    setRaceStartLights(clamp(Math.ceil(r.count),0,3));
     if(Math.ceil(r.count)!==before&&r.count>0){message(String(Math.ceil(r.count)),.9);beep(440,.1,'sine',.06);}
-    if(r.count<=0){message('スタート！↑ まっすぐ40m → 右折・住吉通。赤白バリアの間を走って',2.6);beep(990,.25,'sine',.08);}
+    if(r.count<=0){document.body.classList.remove('race-count');setRaceStartLights('go');
+      message('スタート！↑ まっすぐ40m → 右折・住吉通。赤白バリアの間を走って',2.6);beep(990,.25,'sine',.08);}
+    if(cityRivalCars)cityRivalCars.forEach((car,i)=>placeCityRival(car,r.rivals[i].dist,dt,now));
     animateRaceGuide(now);return;}
   r.t+=dt;
   const pt=r.pts[r.i];if(!pt)return;
@@ -15898,13 +16096,20 @@ function updateCityRace(dt,now){
   r.routeDist=prog.dist;
   if(prog.dist<70)r.routeAlong=clamp(prog.along,(r.routeAlong||0)-25,CITY_ROUTE_LEN);
   r.dist=r.routeAlong||0;
-  for(const rv of r.rivals){
+  r.rivals.forEach((rv,i)=>{
+    const car=cityRivalCars&&cityRivalCars[i];
     if(!rv.finished){
       const gap=r.dist-rv.dist;
-      rv.dist+=dt*rv.speed*Math.min(1,r.t/6)*(1+clamp(gap,-220,220)*.00045)*(1+.04*Math.sin(now*.5+rv.speed));
+      const turn=cityNextTurn(rv.dist); // v101 rivals brake for corners like racers
+      const cornerF=turn&&turn.dist<42?.66+.34*(turn.dist/42):1;
+      const wreckF=car&&(car.wrecked||car.dead)?0:1;
+      const v=rv.speed*Math.min(1,r.t/5)*cornerF*wreckF*
+        (1+clamp(gap,-220,220)*.00045)*(1+.04*Math.sin(now*.5+rv.speed));
+      rv.dist+=dt*v;if(car)car.speed=v;
       if(rv.dist>=r.total)rv.finished=r.t;
-    }
-  }
+    }else if(car)car.speed=lerp(car.speed,0,dt);
+    if(car)placeCityRival(car,Math.min(rv.dist,r.total+18),dt,now); // v101 visible rivals
+  });
   r.rank=1+r.rivals.filter(rv=>rv.dist>r.dist).length;r.worstRank=Math.max(r.worstRank||1,r.rank); // v96
   // near-miss bonus (asphalt-style): skim traffic at speed to refill nitro
   r.nearCd-=dt;
@@ -15948,6 +16153,13 @@ function updateCityRace(dt,now){
 // v92 race boats circle the pool, fountain jets pulse, expo flags sway.
 function updateVenue(dt,now){
   if(player.cityRace)updateCityRace(dt,now); // v94
+  {const b=VENUE_ANIM.expoBarrier; // v101 arm lifts only during the car race
+   if(b){const target=player.cityRace?1:0;
+     b.open=lerp(b.open,target,1-Math.exp(-dt*2.2));
+     b.pivot.rotation.x=-1.28*b.open;
+     b.lampMat.color.setHex(b.open>.85?0x22dd55:0xff2222);
+     if(VENUE_ANIM.expoBarrierSign)VENUE_ANIM.expoBarrierSign.visible=b.open<.5;
+     if(VENUE_ANIM.expoRaceSign)VENUE_ANIM.expoRaceSign.visible=b.open>=.5;}}
   for(const pr of VENUE_ANIM.poolRings){ // v98 living water surface
     pr.ring.material.opacity=pr.baseOp*(.68+.32*Math.sin(now*2.1+pr.phase));
     const k=1+.006*Math.sin(now*1.7+pr.phase);pr.ring.scale.set(pr.ring.scale.x,pr.ring.scale.y,1);
@@ -16016,6 +16228,7 @@ function shuttleNear(maxDist=7){
 function boardShuttle(){
   const sh=VENUE_ANIM.shuttle;if(!sh)return;
   player.shuttle=true;player.vel.set(0,0,0);
+  player.yaw=sh.angle+Math.PI;player.pitch=-.08; // v101 view starts behind the bus, not wherever you were facing
   message('万博シャトルバスに乗った。東ゲート／西ゲート・交通ターミナルへ。降りる時は「調べる」',3.4);
   beep(784,.12,'sine',.045);
 }
@@ -16370,6 +16583,9 @@ function updateEnvironment(dt,now){
   scene.fog.near=highView?300:lerp(120,250,day)*(1-cloud*.30)*(1-rainFog*.38);
   scene.fog.far=highView?1180*(1-cloud*.22)*(1-rainFog*.35)
     :Math.min(lerp(460,780,day)*(1-cloud*.34)*(1-rainFog*.44),[620,460,340,280][qualityLevel]);
+  if(player.cityRace&&!highView){ // v101 race readability: clear course, soft far field
+    scene.fog.near=Math.min(scene.fog.near,105);
+    scene.fog.far=Math.min(scene.fog.far,245);}
   if(skyDome)skyDome.position.copy(camera.position);
   if(cloudGroup)cloudGroup.position.set(player.pos.x,0,player.pos.z);
   if(starField)starField.position.copy(camera.position);
@@ -17216,7 +17432,8 @@ try{const addRoot=o=>{if(o&&o.isObject3D)_dynamicRoots.add(o);};
   // them, while player.pos/avatar (dynamic) sailed/flew on alone.
   // Harness position checks passed because group.position did move.
   try{scan(rideableBoats);}catch(e){}
-  try{scan(VENUE_ANIM.raceBoats);addRoot(VENUE_ANIM.fountain);addRoot(VENUE_ANIM.flagsGroup);addRoot(VENUE_ANIM.shuttle&&VENUE_ANIM.shuttle.g);}catch(e){} // v92 animated, never frozen/culled
+  try{scan(VENUE_ANIM.raceBoats);addRoot(VENUE_ANIM.fountain);addRoot(VENUE_ANIM.flagsGroup);addRoot(VENUE_ANIM.shuttle&&VENUE_ANIM.shuttle.g);addRoot(VENUE_ANIM.expoBarrier&&VENUE_ANIM.expoBarrier.pivot);
+  addRoot(VENUE_ANIM.expoBarrierSign);addRoot(VENUE_ANIM.expoRaceSign);}catch(e){} // v92 animated, never frozen/culled; v101 barrier arm lifts + signs swap (cell culling overwrote the swap)
   try{scan(aircraft);}catch(e){}
   try{scan(officers);scan(officerPool);}catch(e){}
   try{addRoot(heli.g);addRoot(heli.cone);}catch(e){}
@@ -17280,15 +17497,24 @@ try{
   window.__frozenCount=frozen;
 }catch(e){console.warn('[freeze-static]',e);}
 function updateCellCulling(center){
-  const view=telescope?Math.max(360,[330,285,228,192][qualityLevel]):[300,258,208,176][qualityLevel]; // v99 「重いから軽くして」: far cells culled sooner (inside fog), near density/resolution unchanged
+  let view=telescope?Math.max(360,[330,285,228,192][qualityLevel]):[300,258,208,176][qualityLevel]; // v99 「重いから軽くして」: far cells culled sooner (inside fog), near density/resolution unchanged
+  const racing=!!player.cityRace; // v101 「カーレース中は建物の数は減らして」
+  if(racing&&!telescope)view=Math.min(view,[212,192,170,152][qualityLevel]);
   const high=player.deck||player.ringDeck||telescope||player.pos.y>42; // v94 ring too
+  let raceVisibleBuildings=0,raceHiddenBuildings=0;
   for(const cell of _cellList){
     const vis=Math.hypot(cell.x-center.x,cell.z-center.z)<view;
     for(const o of cell.items){
-      const v=vis||(high&&o.userData.farKeep);
+      let v=vis||(high&&o.userData.farKeep);
+      if(racing&&v&&o.userData.raceBuilding&&!o.userData.raceKeep&&
+         Math.hypot(o.userData.raceX-center.x,o.userData.raceZ-center.z)>78)v=false;
+      if(o.userData.raceBuilding&&o.userData.kind==='building'){
+        if(v)raceVisibleBuildings++;else if(vis)raceHiddenBuildings++;}
       if(o.visible!==v)o.visible=v;
     }
   }
+  window.__raceBuildingStats={racing,view,visibleBuildings:raceVisibleBuildings,
+    thinnedBuildings:raceHiddenBuildings};
 }
 let _renderFails=0,_contextLost=false;
 function showRenderProblem(text){
@@ -17445,6 +17671,7 @@ function animateFrame(){
     for(const car of cars){
       const d2=car.group.position.distanceToSquared(_vc);
       car.group.visible=!car.dead&&(car===player.car||car.police||d2<36100*cullScale*_vr); // v88 pooled police stay hidden
+      if(car.raceRival&&!player.cityRace)car.group.visible=false; // v101 rivals only in the race
       setCarDetail(car,car===player.car||d2<1225); // v71 detail <35m
     }
   }
