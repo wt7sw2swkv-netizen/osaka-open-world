@@ -3957,8 +3957,11 @@ function carDamageRatio(car){return clamp((car.health??car.maxHealth)/Math.max(1
 function carFlatTires(car){return (car.damage?.tires||[]).filter(t=>t>34).length;}
 function carPerfFactor(car){
   const r=carDamageRatio(car),flat=carFlatTires(car);
+  // v103 「ハンドル操作が難しくなる？そこまではいらん」: damage only
+  // scratches the car and makes it slower -- steering never gets worse,
+  // no alignment pull, no flat-tyre wobble in the steering.
   return {top:clamp(.52+.48*r-flat*.07,.34,1),accel:clamp(.45+.55*r-flat*.06,.30,1),
-    steer:clamp(.62+.38*r-flat*.10,.36,1),pull:clamp(((car.damage?.right||0)-(car.damage?.left||0))*.0006,-.05,.05)};
+    steer:1,pull:0};
 }
 function dentPanel(panel,dx,dy,dz,sx,sy,sz){
   if(!panel)return;
@@ -8963,7 +8966,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:102,cityWinStreak:player.cityWinStreak||0,boatWinStreak:player.boatWinStreak||0,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:103,cityWinStreak:player.cityWinStreak||0,boatWinStreak:player.boatWinStreak||0,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,deck:player.deck?player.deck.id:null,deckShop:player.deckShop,
@@ -11271,6 +11274,7 @@ function finishEnterCar(car){
   car.speed=0;car.slip=0;car.steerInput=0;car.suspension=car.suspension||0;car.suspensionVel=car.suspensionVel||0;
   if(![car.group.position.x,car.group.position.y,car.group.position.z,car.angle].every(Number.isFinite)){car.group.position.set(7,0,18);car.angle=0;}
   player.mode='drive';player.car=car;player.aircraft=null;player.vel.set(0,0,0);car.ai=false;car.occupied=false;car.speed=0;
+  player.insideShop=-1;player.insideHome=false;player.deck=null;camSnap=true;camPrevTarget=null; // v103 no stale interior camera clamp
   if(car.police)car.stolen=true;
   if(car.routeBus){car.stolen=true;car.dwell=0;car.dwellStop=null;car.dwellAge=0;car.dwellHold=0;player.queuedBusStop=null;setBusDoors(car,0);car.bodyGroup.position.y=0;}
   // v89 sitting in the driver seat is not by itself a hijack; a real
@@ -11674,22 +11678,24 @@ function fleeCarOccupant(car,cause='gun'){
   panicAround(car.group.position,42,cause);
   return true;
 }
-function raceCollisionSlow(kind='car'){ // v102 every distinct impact costs speed
+function raceCollisionSlow(kind='car',point=null){ // v102/v103 every distinct impact costs speed
   const r=player.cityRace,car=player.car;
   if(!r||!car||r.count>0)return false;
   const now=performance.now()/1000;
   if(now<(r.crashCd||0))return false; // one scrape = one slow-down, not 60/sec
   const before=Math.abs(car.speed);
   if(before<.8)return false;
-  r.crashCd=now+.55;r.collisions=(r.collisions||0)+1;
+  r.crashCd=now+.8;r.collisions=(r.collisions||0)+1; // v103 longer gap: one scrape, one slow-down
   // Asphalt-style: a brush scrubs a little, a solid hit scrubs a lot.
   // Speed always ends lower than before the impact, never reverses.
   const keep=kind==='wall'?(before>24?.46:before>12?.55:.68):(before>24?.55:before>12?.64:.76);
   let after=before*keep;if(before>6)after=Math.min(after,before-3.2);
   car.speed=Math.sign(car.speed)*Math.max(0,after);
   player.boosting=false;
-  const kmh=Math.round(Math.abs(car.speed)*3.6);
-  addCombo(`衝突！ ${kmh}km/hまで減速`,100);
+  // v103 「何キロまで減速とか書かなくていいし、衝突でお金も増えなくて
+  // いい」「ただ衝突で傷がつき、スピードが遅くなるだけでいい」: no
+  // message, no combo money -- just a scratch/dent where it hit + slower.
+  applyCarDamageVisual(car,point||car.group.position.clone().add(new THREE.Vector3(0,.7,0)),kind==='wall'?14:10,'crash');
   return true;
 }
 function damageCar(car,amount,point=null,cause='gun'){
@@ -11699,7 +11705,11 @@ function damageCar(car,amount,point=null,cause='gun'){
   // traffic). The cost is speed instead -- see raceCollisionSlow().
   // Shooting / fire / blasts and all non-race driving keep v68 damage.
   if(typeof player!=='undefined'&&player.cityRace&&(cause==='crash'||car===player.car||car.raceRival))return;
-  car.health-=amount;if(cause!=='fire'&&cause!=='blast')showHitmarker(car.health<=0);
+  // v103 collisions only scratch + slow (race and normal driving alike):
+  // crash damage can never wreck a car, however often you hit things.
+  // Shooting / fire / blasts can still destroy one.
+  if(cause==='crash')car.health=Math.max(car.health-amount,(car.maxHealth||100)*.35);
+  else car.health-=amount;if(cause!=='fire'&&cause!=='blast')showHitmarker(car.health<=0);
   applyCarDamageVisual(car,point||car.group.position.clone().add(new THREE.Vector3(0,.8,0)),amount,cause); // v68
   if((cause==='gun'||cause==='blast'||cause==='fire')&&car.occupied&&car.ai)
     fleeCarOccupant(car,cause); // v76 occupants bail out when shot at
@@ -13333,7 +13343,8 @@ function chaseCam(key,desired,target,dt,rate=13,rigid=false){
   // and climbs, so the vehicle drifted off-centre / the view swung
   // (「飛行機、ボート、ヘリの三人称視点がバグる」). Orbit angles are
   // already smoothed by settleBehind + heading-relative yaw below.
-  if(rigid||camSnap||cameraPos.distanceTo(desired)>Math.max(20,desired.distanceTo(target)*2.4)){cameraPos.copy(desired);camSnap=false;}
+  // v103 also snap out of a bugged spot: under the target or inside it.
+  if(rigid||camSnap||cameraPos.y<target.y-1.6||cameraPos.distanceTo(target)<2.2||cameraPos.distanceTo(desired)>Math.max(20,desired.distanceTo(target)*2.4)){cameraPos.copy(desired);camSnap=false;}
   else cameraPos.lerp(desired,1-Math.exp(-rate*dt));
   camera.position.copy(cameraPos);
   camLookTarget=target.clone(); // final rotation looks AT the vehicle
@@ -13370,16 +13381,29 @@ function settleBehind(headingYaw,dt,now,speed,threshold=2){
   player.yaw=angleLerp(player.yaw,headingYaw,1-Math.exp(-1.5*dt));
 }
 function cameraCollide(pos,target){
-  if(player.insideShop>=0){const shop=shops[player.insideShop],c=shop.interior,b=shop.bounds;
+  // v103 interior clamps only while actually walking inside: a stale
+  // inside flag while driving clamped the camera to interior coords
+  // kilometres away (「なにもみえない」).
+  if(player.mode==='walk'&&player.insideShop>=0){const shop=shops[player.insideShop],c=shop.interior,b=shop.bounds;
     pos.x=clamp(pos.x,c.x-b.hx+1.2,c.x+b.hx-1.2);pos.z=clamp(pos.z,c.z-b.hz+1.2,c.z+b.hz-1.2);
     pos.y=clamp(pos.y,.6,Math.max(5.45,(b.height||6)-.7));return pos;}
-  if(player.insideHome){const c=home.interior;pos.x=clamp(pos.x,c.x-11.0,c.x+8.7);pos.z=clamp(pos.z,c.z-6.7,c.z+6.7);pos.y=clamp(pos.y,c.y+.55,c.y+2.85);return pos;}
+  if(player.mode==='walk'&&player.insideHome){const c=home.interior;pos.x=clamp(pos.x,c.x-11.0,c.x+8.7);pos.z=clamp(pos.z,c.z-6.7,c.z+6.7);pos.y=clamp(pos.y,c.y+.55,c.y+2.85);return pos;}
+  const origDist=Math.hypot(pos.x-target.x,pos.z-target.z);
   for(let k=0;k<3;k++)for(const c of colliders){
     if(pos.x>c.minX-.4&&pos.x<c.maxX+.4&&pos.z>c.minZ-.4&&pos.z<c.maxZ+.4&&pos.y<28){
       pos.lerp(target,.38);pos.y+=.7;
     }
   }
-  pos.y=Math.max(pos.y,.55);return pos;
+  // v103 「なにもみえない」: repeated lerps toward the target could pull
+  // the camera inside the car body (backfaces culled = invisible car,
+  // road filling the screen). Keep a minimum stand-off from the target.
+  const minDist=Math.min(3.4,origDist*.6);
+  let dx=pos.x-target.x,dz=pos.z-target.z;const hd=Math.hypot(dx,dz);
+  if(hd<minDist){if(hd<.01){dx=Math.sin(player.yaw);dz=Math.cos(player.yaw);}const sc=minDist/Math.max(hd,.01);
+    pos.x=target.x+dx*sc;pos.z=target.z+dz*sc;}
+  // Never under the surface the target is on (bridge deck / ramp / road).
+  pos.y=Math.max(pos.y,.55,target.y-1.1,groundHeight(pos,target.y,false)+.55);
+  return pos;
 }
 function updatePlayer(dt,now){
   camLookTarget=null;camRoll=0;flightCockpit.visible=false;boatCockpit.visible=false; // v86 set again by fly/boat first person
@@ -13850,7 +13874,7 @@ function updatePlayer(dt,now){
       const dist=player.view==='far'?9.2:4.95;
       const target=player.pos.clone();target.y+=1.55;
       const shoulder=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw)).multiplyScalar(player.view==='far'?.42:.62);
-      const desired=target.clone().add(shoulder).add(new THREE.Vector3(Math.sin(player.yaw)*Math.cos(player.pitch)*dist,1.08-Math.sin(player.pitch)*dist*.72,Math.cos(player.yaw)*Math.cos(player.pitch)*dist));
+      const desired=orbitDesired(target,dist,1.08).add(shoulder); // v103 pitch from walking can no longer bury the camera
       cameraCollide(desired,target);
       chaseCam('walk'+player.view,desired,target,dt,lerp(13,11,player.runAmount)); // v86 no lagging behind / off-centre
     }
@@ -13942,7 +13966,7 @@ function updatePlayer(dt,now){
     }else{
       const dist=player.view==='far'?9.5:6.1;
       const target=player.pos.clone();target.y+=1.25;
-      const desired=target.clone().add(new THREE.Vector3(Math.sin(player.yaw)*Math.cos(player.pitch)*dist,1.35-Math.sin(player.pitch)*dist*.55,Math.cos(player.yaw)*Math.cos(player.pitch)*dist));
+      const desired=orbitDesired(target,dist,1.35); // v103
       cameraCollide(desired,target);
       chaseCam('bike'+player.view,desired,target,dt,12); // v86
     }
@@ -14183,7 +14207,7 @@ function updatePlayer(dt,now){
       if(hand)car.speed-=car.speed*(Math.abs(car.slip||0)>.20?.16:.30)*dt; // v75 retain speed once sliding so drift can complete
       car.speed=clamp(car.speed,-(perf.rev||8),topNow);if(car.tailMat)car.tailMat.color.setHex(brake||keys.KeyS||throttle<-.15?0xffffff:0x8a8a8a);
       const steerPower=clamp(Math.abs(car.speed)/10,.18,1.26)*(car.perf?.steer||1)*dmgF.steer/(1+Math.abs(car.speed)/58)*(hand?1.55:1)*(worldState.rainAmount>.35?.90:1); // v68
-      if(Math.abs(car.speed)>.35)car.angle+=(steer*steerPower+dmgF.pull*clamp(Math.abs(car.speed)/12,0,1)+Math.sin(now*9)*carFlatTires(car)*.012*clamp(Math.abs(car.speed)/14,0,1))*dt*Math.sign(car.speed); // v68 alignment pull / flat wobble
+      if(Math.abs(car.speed)>.35)car.angle+=steer*steerPower*dt*Math.sign(car.speed); // v103 no pull/wobble: steering stays honest however scratched the car is
       const wetSlip=worldState.rainAmount>.35?1.18:worldState.wetness>.55?1.08:1;
       const counterSteer=(car.slip||0)*steer>0; // steering into the slide
       const targetSlip=hand?-Math.sign(steer)*clamp(Math.abs(steer)*1.35,0,1)*clamp(Math.abs(car.speed)/24,0,1)*.72*wetSlip:-steer*clamp(Math.abs(car.speed)/55,0,.14)*wetSlip; // v75 modest wheel input still breaks traction
@@ -14228,17 +14252,35 @@ function updatePlayer(dt,now){
         if(Math.random()<dt*8)puff(car.group.position.clone().add(new THREE.Vector3(rand(-.8,.8),.25,rand(-1.4,1.4))),0xe8f4fa,2,1.1);
       }
     }
-    if(before.distanceTo(car.group.position)>.25&&Math.abs(car.speed)>(player.cityRace?3.5:7)){
-      const impact=car.group.position.clone();impact.y+=.8;
-      puff(impact,0xffd27a,14,3.2);puff(impact,0xdddddd,16,2.6);puff(impact,0x555555,8,1.8);
-      impactRing(impact,forward,0xffd27a,.6);noiseBurst(.28,.28,650);noiseBurst(.12,.16,1800);
-      shake=Math.min(1,shake+.55);
-      if(player.cityRace){ // v102 indestructible, but every wall hit scrubs speed
-        if(!raceCollisionSlow('wall'))car.speed*=.72;
-        car.slip=clamp((car.slip||0)+rand(-.18,.18),-.55,.55);
-      }else{
-        damagePlayer(Math.abs(car.speed)*.12,'車が大破した。');
-        const crashSpeed=Math.abs(car.speed);car.speed*=-.22;damageCar(car,crashSpeed*1.15+8,impact,'crash');car.slip=clamp((car.slip||0)+rand(-.24,.24),-.65,.65); // v68
+    // v103 「衝突しすぎるバグ」「普通の時も衝突しまくるバグ」: the old
+    // test fired on every frame the collider pushed the car >.25m, so
+    // scraping along a wall (or being pushed out of a corner) counted
+    // as a fresh crash 60x/sec, each with damage/shake/slow-down. Now
+    // only a real head-on closing speed counts, once per .8s; the
+    // physical push-out still happens every frame so you slide along.
+    const pushVec=car.group.position.clone().sub(before);pushVec.y=0;
+    const pushLen=pushVec.length();
+    if(pushLen>.12){
+      const vel=dir.clone().multiplyScalar(car.speed);
+      const closing=-vel.dot(pushVec.clone().divideScalar(pushLen)); // speed INTO the wall
+      if(closing>(player.cityRace?2.6:4.2)&&now>(car.crashFxCd||0)){
+        car.crashFxCd=now+.8;
+        const impact=before.clone();impact.y+=.8;
+        puff(impact,0xffd27a,14,3.2);puff(impact,0xdddddd,16,2.6);puff(impact,0x555555,8,1.8);
+        impactRing(impact,forward,0xffd27a,.6);noiseBurst(.28,.28,650);noiseBurst(.12,.16,1800);
+        shake=Math.min(1,shake+.45);
+        if(player.cityRace){ // indestructible, but a wall hit scrubs speed + scratches
+          raceCollisionSlow('wall',impact);
+          car.slip=clamp((car.slip||0)+rand(-.18,.18),-.55,.55);
+        }else{
+          // v103 scratch + slow only: no player damage, no bounce-back
+          // into the wall, crash damage can never wreck the car.
+          const crashSpeed=Math.abs(car.speed);
+          damageCar(car,crashSpeed*.9+6,impact,'crash');
+          car.speed*=.45;car.slip=clamp((car.slip||0)+rand(-.24,.24),-.65,.65);
+        }
+      }else if(closing>1.2){
+        car.speed*=Math.max(.55,1-closing*.012); // gentle scrape scrub, no crash event
       }
     }
     car.bounce=(car.bounce||0)+dt*(2+Math.abs(car.speed)*.55);
@@ -14288,7 +14330,12 @@ function updatePlayer(dt,now){
     }else{
       const dist=car.type==='bus'?(player.view==='far'?19.5:14.2):(player.view==='far'?15.5:10.6);
       const target=car.group.position.clone();target.y+=1.35;
-      const desired=target.clone().add(new THREE.Vector3(Math.sin(player.yaw)*Math.cos(player.pitch)*dist,2.15-Math.sin(player.pitch)*dist*.55,Math.cos(player.yaw)*Math.cos(player.pitch)*dist));
+      // v103 「三人称視点等もバグってる」「なにもみえない」: the old
+      // formula used raw player.pitch, which is only clamped while
+      // dragging in a vehicle -- a pitch carried in from walking put
+      // the camera under the road / inside the car. orbitDesired clamps
+      // elevation like plane/boat/heli already did.
+      const desired=orbitDesired(target,dist,2.15);
       cameraCollide(desired,target);
       chaseCam('drive'+car.type+player.view,desired,target,dt,13); // v86 rides the car, centred, snap on switch
     }
@@ -14572,7 +14619,8 @@ function updatePolice(dt,now){
     if(dist<3.5&&!sheltered){
       const away=player.pos.clone().sub(p);away.y=0;
       if(away.lengthSq()>.01){away.normalize();
-        if(player.mode==='drive'&&player.car){player.car.group.position.addScaledVector(away,(3.5-dist)*.45);player.car.speed*=.82;}
+        if(player.mode==='drive'&&player.car){player.car.group.position.addScaledVector(away,(3.5-dist)*.45);
+          if(policeHitCd<=0)player.car.speed*=.82;} // v103 once per contact, not 60x/sec
         else player.pos.addScaledVector(away,(3.5-dist)*.55);
       }
       car.speed=Math.min(car.speed,2.2);
@@ -14993,45 +15041,71 @@ function updatePeds(dt){
 }
 function updateCarCollisions(dt){
   if(player.mode!=='drive'||!player.car)return;
-  const pc=player.car;
+  const pc=player.car,now=performance.now()/1000;
+  const pDims=pc.dims||{w:2,l:4.7};
+  const pF={x:Math.sin(pc.angle),z:Math.cos(pc.angle)},pS={x:pF.z,z:-pF.x};
+  const pVel={x:Math.sin(pc.angle+(pc.slip||0))*pc.speed,z:Math.cos(pc.angle+(pc.slip||0))*pc.speed};
   for(const car of cars){
     if(car===pc)continue;
-    const d=car.group.position.distanceTo(pc.group.position);
-    if(d<3.6&&Math.abs(car.group.position.y-pc.group.position.y)<2){
-      const away=pc.group.position.clone().sub(car.group.position);away.y=0;
-      if(away.lengthSq()<.01)away.set(1,0,0);away.normalize();
-      pc.group.position.addScaledVector(away,(3.6-d)*(car.wrecked?1:.65));
-      if(!car.wrecked)car.group.position.addScaledVector(away,-(3.6-d)*.35); // v84 wreck stays put
-      const raceHit=!!player.cityRace;
-      if(Math.abs(pc.speed)>(raceHit?2.5:9)){
-        const impact=pc.group.position.clone().add(car.group.position).multiplyScalar(.5);impact.y+=.75;
-        puff(impact,0xffd27a,16,3.6);puff(impact,0xdddddd,12,2.4);puff(impact,0x333333,7,1.7);
-        impactRing(impact,away,0xffd27a,.55);addGroundDecal(new THREE.Vector3(impact.x,.04,impact.z),'scorch',1.15);
-        noiseBurst(.26,.30,600);noiseBurst(.14,.18,1900);shake=Math.min(1,shake+.55);
-        if(raceHit){
-          // v102: nobody breaks in the race. You lose speed on every
-          // distinct contact; a rival you tag also slows briefly, so
-          // ramming is a tactic with a cost, not a free pass.
-          const slowed=raceCollisionSlow('car');
-          if(!slowed)pc.speed*=.78;
-          if(car.raceRival&&player.cityRace.rivals){
-            const idx=cityRivalCars?cityRivalCars.indexOf(car):-1;
-            const rv=idx>=0?player.cityRace.rivals[idx]:null;
-            if(rv)rv.slowT=Math.max(rv.slowT||0,1.15);
-          }
-          if(!car.wrecked){car.speed=(car.speed||0)-pc.speed*.18;car.angle+=rand(-.16,.16);}
-          pc.slip=clamp((pc.slip||0)+rand(-.20,.20),-.55,.55);
-        }else{
-          const hitAmt=8+Math.abs(pc.speed)*1.05;damageCar(car,hitAmt,impact,'crash');damageCar(pc,hitAmt*.8,impact,'crash');damagePlayer(3,'車が大破した。'); // v68
-          if(!car.wrecked){car.speed=(car.speed||0)-pc.speed*.28;car.angle+=rand(-.22,.22);}else car.speed=0; // v84
-          if(car.police){if(player.wanted>0)noteResistance('警察車両にぶつけた');
-            else witnessCrime(impact,{key:'policeCar',stars:1,cap:3,sound:48,label:'パトカーにぶつかるところ',victimDriver:car.occupied,driverCar:car,excludeCar:car});}
-          else if(Math.abs(pc.speed)>24&&!car.raceRival)witnessCrime(impact,{key:'severeCrash',stars:1,cap:2,sound:50,label:'大事故',victimDriver:car.occupied,driverCar:car,excludeCar:car}); // v101 race contact is not a crime report
-          else trafficWarning('接触事故！気をつけて');
-          pc.speed*=.45;pc.slip=clamp((pc.slip||0)+rand(-.28,.28),-.65,.65);
-          addCombo('衝突！',120);
-        }
+    const dx=pc.group.position.x-car.group.position.x,dz=pc.group.position.z-car.group.position.z;
+    if(dx*dx+dz*dz>110)continue; // >~10.5m: cannot touch (bus half-lengths)
+    if(Math.abs(car.group.position.y-pc.group.position.y)>=2)continue;
+    // v103 「衝突しすぎるバグ」: the old test was a 3.6m circle around
+    // each centre, so passing close, queueing, or sitting overlapped
+    // re-fired a full crash (damage, shake, combo money, speed cut)
+    // every frame. Use oriented boxes (actual car footprints, slightly
+    // inset) + closing speed + a cooldown: touching is physical
+    // push-out, only a real impact is a crash, once per .8s.
+    const cDims=car.dims||{w:2,l:4.7};
+    const cF={x:Math.sin(car.angle),z:Math.cos(car.angle)},cS={x:cF.z,z:-cF.x};
+    const axes=[pF,pS,cF,cS];
+    let minOverlap=1e9,minAxis=null,separated=false;
+    for(const ax of axes){
+      const dist=Math.abs(dx*ax.x+dz*ax.z);
+      const rp=Math.abs(pF.x*ax.x+pF.z*ax.z)*(pDims.l/2*.92)+Math.abs(pS.x*ax.x+pS.z*ax.z)*(pDims.w/2*.92);
+      const rc=Math.abs(cF.x*ax.x+cF.z*ax.z)*(cDims.l/2*.92)+Math.abs(cS.x*ax.x+cS.z*ax.z)*(cDims.w/2*.92);
+      const overlap=rp+rc-dist;
+      if(overlap<=0){separated=true;break;}
+      if(overlap<minOverlap){minOverlap=overlap;minAxis=ax;}
+    }
+    if(separated||!minAxis)continue;
+    let nx=minAxis.x,nz=minAxis.z;
+    if(dx*nx+dz*nz<0){nx=-nx;nz=-nz;} // normal points from other car to player
+    const push=minOverlap+.02;
+    pc.group.position.x+=nx*push*(car.wrecked?1:.65);
+    pc.group.position.z+=nz*push*(car.wrecked?1:.65);
+    if(!car.wrecked){car.group.position.x-=nx*push*.35;car.group.position.z-=nz*push*.35;} // v84 wreck stays put
+    const cVel={x:Math.sin(car.angle)*car.speed,z:Math.cos(car.angle)*car.speed};
+    const closing=-((pVel.x-cVel.x)*nx+(pVel.z-cVel.z)*nz); // relative speed into each other
+    const raceHit=!!player.cityRace;
+    if(closing<=(raceHit?2.0:3.4)||now<(pc.crashFxCd||0))continue; // brush/queue/scrape: push-out only
+    pc.crashFxCd=now+.8;
+    const impact=pc.group.position.clone().add(car.group.position).multiplyScalar(.5);impact.y+=.75;
+    puff(impact,0xffd27a,16,3.6);puff(impact,0xdddddd,12,2.4);puff(impact,0x333333,7,1.7);
+    impactRing(impact,new THREE.Vector3(nx,0,nz),0xffd27a,.55);addGroundDecal(new THREE.Vector3(impact.x,.04,impact.z),'scorch',1.15);
+    noiseBurst(.26,.30,600);noiseBurst(.14,.18,1900);shake=Math.min(1,shake+.45);
+    if(raceHit){
+      // Nobody breaks in the race: scratch + speed loss only (v103: no
+      // message, no money). A rival you tag also slows briefly, so
+      // ramming is a tactic with a cost, not a free pass.
+      raceCollisionSlow('car',impact);
+      applyCarDamageVisual(car,impact,10,'crash');
+      if(car.raceRival&&player.cityRace.rivals){
+        const idx=cityRivalCars?cityRivalCars.indexOf(car):-1;
+        const rv=idx>=0?player.cityRace.rivals[idx]:null;
+        if(rv)rv.slowT=Math.max(rv.slowT||0,1.15);
       }
+      if(!car.wrecked){car.speed=(car.speed||0)-pc.speed*.18;car.angle+=rand(-.16,.16);}
+      pc.slip=clamp((pc.slip||0)+rand(-.20,.20),-.55,.55);
+    }else{
+      // v103 scratch + slow only: no player damage, no combo money,
+      // crash damage can never wreck either car.
+      const hitAmt=6+closing*1.1;damageCar(car,hitAmt,impact,'crash');damageCar(pc,hitAmt*.8,impact,'crash');
+      if(!car.wrecked){car.speed=(car.speed||0)-pc.speed*.28;car.angle+=rand(-.22,.22);}else car.speed=0; // v84
+      if(car.police){if(player.wanted>0)noteResistance('警察車両にぶつけた');
+        else witnessCrime(impact,{key:'policeCar',stars:1,cap:3,sound:48,label:'パトカーにぶつかるところ',victimDriver:car.occupied,driverCar:car,excludeCar:car});}
+      else if(closing>16&&!car.raceRival)witnessCrime(impact,{key:'severeCrash',stars:1,cap:2,sound:50,label:'大事故',victimDriver:car.occupied,driverCar:car,excludeCar:car}); // v101 race contact is not a crime report
+      pc.speed*=.5;pc.slip=clamp((pc.slip||0)+rand(-.28,.28),-.65,.65);
     }
   }
   // burning / smoke / explosion handled by updateVehicleDamage + damageCar
@@ -15630,7 +15704,7 @@ function startBoatRace(){
   document.body.classList.add('boating','racing');document.body.classList.remove('driving','flying');
   $('btnEnter').textContent='降りる';$('btnGas').textContent='アクセル';$('btnBrake').innerHTML='ブレーキ<small>ドリフト</small>';
   $('btnHorn').textContent='汽笛';$('btnExitVehicle').textContent='レースをやめる';$('btnBoost').textContent='ニトロ';$('btnHand').textContent='ドリフト';
-  message('ボートレース参加！参加費¥1,000、1位賞金¥20,000（2位¥10,000・3位¥6,000）。連勝・無接触・逆転優勝でボーナス。3周勝負、水面の黄色い矢印とレーンの向きへ時計回り。右上のマップはレース用マップに切り替わる',4.6); // v97
+  message('ボートレース参加！参加費¥1,000、1位賞金¥20,000（2位¥10,000・3位¥6,000）。連勝・逆転優勝でボーナス。3周勝負、水面の黄色い矢印とレーンの向きへ時計回り。右上のマップはレース用マップに切り替わる',4.6); // v97
   beep(660,.12,'sine',.06);saveProgress();
 }
 function endBoatRace(rank,finished){
@@ -15649,7 +15723,7 @@ function endBoatRace(rank,finished){
       if(r.worstRank>=5){bonus+=2000;parts.push('逆転優勝¥2,000');}
       raceCelebrate();
     }else player.boatWinStreak=0;
-    if(!r.bumps){bonus+=3000;parts.push('無接触ボーナス¥3,000');}
+    // v103 no contact-related money in the boat race either.
     player.money+=prize+bonus;
     message(`ゴール！${rank}位／6艇　${parts.join('＋')}＝合計¥${(prize+bonus).toLocaleString('ja-JP')}`,4.6);
     addCombo(rank===1?'ボートレース優勝！':'ボートレース'+rank+'位',rank===1?2000:600);
@@ -16105,7 +16179,7 @@ function endCityRace(rank,finished){
       if(r.worstRank>=5){bonus+=5000;parts.push('逆転優勝¥5,000');}
       raceCelebrate();
     }else player.cityWinStreak=0;
-    if(!(r.collisions>0)){bonus+=10000;parts.push('無接触¥10,000');} // v102 cars no longer break, so clean driving is the bonus
+    // v103 「衝突でお金も増えなくていい」: no clean-driving money either.
     const nb=Math.min(5000,(r.nearCount||0)*500);
     if(nb){bonus+=nb;parts.push(`ニアミス${r.nearCount}回¥${nb.toLocaleString('ja-JP')}`);}
     player.money+=prize+bonus;
@@ -16134,7 +16208,7 @@ function endCityRace(rank,finished){
 }
 window.__cityRaceDebug={start:startCityRace,end:endCityRace,route:CITY_ROUTE,course:CITY_COURSE,
   routeLen:CITY_ROUTE_LEN,player:()=>player,cars:()=>cars,ownCar:()=>ownCar,rivals:()=>cityRivalCars,
-  colliders:()=>colliders,isWaterAt,damageCar,raceCollisionSlow,updateSpeedometer,
+  colliders:()=>colliders,isWaterAt,damageCar,raceCollisionSlow,updateSpeedometer,camera:()=>camera,carPerfFactor,updateCarCollisions,
   quality:()=>({pixelRatioCap,pixelRatioMax,qualityLevel})}; // v102 verification hook
 function updateCityRace(dt,now){
   const r=player.cityRace;if(!r||player.mode!=='drive'||!player.car)return;
