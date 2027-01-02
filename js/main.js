@@ -524,7 +524,14 @@ function carDeckAt(x,z,y=0){
   if(bridgeHeightAt(x,z)>.35)return true;
   if(x>=-462&&x<=-356&&Math.abs(z+18)<12.5)return true; // port causeway deck
   if(x>=-436&&x<=-356&&z>=132&&z<=148)return true; // expo causeway
-  if(y>6){const e=expresswayInfo(x,z);if(e.deckDist<9||e.ramp.dist<9)return true;}
+  // v105 「まだ外環の高速が透明でのれない」: the outer/wangan ramps
+  // cross the eastern canal and the bay while still low (2-4m), and the
+  // old y>6 test made the shore guard stop the car at the water's edge
+  // halfway up the ramp (and on the way down). Standing ON the ramp
+  // surface itself counts at any height -- same catch as groundHeight.
+  const e=expresswayInfo(x,z);
+  if(e.ramp.dist<6.4&&Math.abs(y-e.ramp.height)<4.2)return true;
+  if(y>EXP_H-3.6&&e.deckDist<8.6)return true;
   return false;
 }
 // v92 arched road bridges. The old decks sat at y=.18 (parapet 1.35) so
@@ -2881,16 +2888,33 @@ const expDashTransforms=[],expEdgeTransforms=[],expPillarTransforms=[],expLampTr
 // expressway read as transparent air (user screenshot 22:51, rain).
 // The deck gets a lighter, faintly emissive surface, glowing edge rails
 // and lamp posts; ramp/deck meshes are never cell-culled.
+// v105 「まだ外環の高速が透明でのれない」: v104 lit the ring, but every
+// expressway material still took fog -- at night in rain the fog far
+// plane shrinks to ~170m, so the outer ring (over the bay / canal /
+// empty east side, no lit buildings behind it) fogged out to the sky
+// colour and read as transparent air. Expressway materials are now
+// fog:false and double-sided (deck, skirt and rails readable from
+// below and from the side), with brighter emissive. Trade-off, stated
+// plainly: the ring outline stays readable through fog instead of
+// dissolving into it. No density/quality change.
 const expDeckMat=new THREE.MeshStandardMaterial({map:segmentAsphaltTex,bumpMap:segmentAsphaltTex,
-  color:0xb9c4cc,emissive:0x2a3540,emissiveIntensity:.55,roughness:.9,metalness:.02,envMapIntensity:.2,
+  color:0xc7d2da,emissive:0x3d4a56,emissiveIntensity:.85,roughness:.9,metalness:.02,envMapIntensity:.2,
+  fog:false,side:THREE.DoubleSide,
   polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
-const expRailMat=new THREE.MeshStandardMaterial({color:0xd7e3ea,emissive:0x9fd8e8,emissiveIntensity:.85,
-  roughness:.35,metalness:.4,envMapIntensity:.8});
+const expConcreteMat=new THREE.MeshStandardMaterial({map:concreteTex,bumpMap:concreteTex,bumpScale:.0025,
+  color:0xd4dade,emissive:0x39434c,emissiveIntensity:.7,roughness:.92,envMapIntensity:.2,
+  fog:false,side:THREE.DoubleSide});
+const expRailMat=new THREE.MeshStandardMaterial({color:0xe2eef4,emissive:0x9fd8e8,emissiveIntensity:1.15,
+  roughness:.35,metalness:.4,envMapIntensity:.8,fog:false,side:THREE.DoubleSide});
+const expMarkMat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xdfe8ee,emissiveIntensity:.65,
+  roughness:.6,fog:false});
+const expSteelMat=new THREE.MeshStandardMaterial({color:0x9aa6ae,emissive:0x2c353d,emissiveIntensity:.7,
+  roughness:.42,metalness:.68,envMapIntensity:.85,fog:false});
 function expKeep(mesh){mesh.userData.expKeep=true;mesh.frustumCulled=false;return mesh;}
 function expresswayRing(points){
   const pts=subdividedLoop(points,26);
   const samples=pts.map(([x,z])=>({x,z,y:EXP_H}));
-  expKeep(ribbonMesh(samples.map(p=>({...p,y:EXP_H-.42})),19.4,concreteMat,{loop:true,skirt:1.5}));
+  expKeep(ribbonMesh(samples.map(p=>({...p,y:EXP_H-.42})),19.4,expConcreteMat,{loop:true,skirt:1.5}));
   const deck=expKeep(ribbonMesh(samples,17,expDeckMat,{loop:true,kind:'road'}));
   // guard rails as continuous ribbons at the deck edge
   for(const side of[-1,1]){
@@ -2899,7 +2923,7 @@ function expresswayRing(points){
       const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1;
       return {x:p.x+(-dz/len)*8.55*side,z:p.z+(dx/len)*8.55*side,y:EXP_H+.58};
     });
-    expKeep(ribbonMesh(rail,.42,expRailMat,{loop:true,skirt:.62}));
+    expKeep(ribbonMesh(rail,.55,expRailMat,{loop:true,skirt:.8}));
   }
   // centre dashes + edge lines + pillars, all instanced (3 draw calls total)
   let acc=0;
@@ -2910,8 +2934,8 @@ function expresswayRing(points){
     expEdgeTransforms.push({x:(a[0]+b[0])/2,z:(a[1]+b[1])/2,ang,len,off:7.7});
     acc+=len;
     if(acc>=36){acc=0;expPillarTransforms.push({x:a[0],z:a[1],ang});}
-    if((expLampTransforms.length===0||Math.hypot(a[0]-expLampTransforms[expLampTransforms.length-1].x,a[1]-expLampTransforms[expLampTransforms.length-1].z)>=58))
-      expLampTransforms.push({x:a[0],z:a[1],y:EXP_H,ang,off:7.6}); // v104 deck lamps
+    if((expLampTransforms.length===0||Math.hypot(a[0]-expLampTransforms[expLampTransforms.length-1].x,a[1]-expLampTransforms[expLampTransforms.length-1].z)>=38))
+      expLampTransforms.push({x:a[0],z:a[1],y:EXP_H,ang,off:7.6}); // v104 deck lamps, v105 denser
     for(let d=4;d<len;d+=12){
       const t=d/len;
       expDashTransforms.push({x:lerp(a[0],b[0],t),z:lerp(a[1],b[1],t),ang});
@@ -2931,13 +2955,13 @@ function expresswayRing(points){
       const t=i/steps;
       samples.push({x:lerp(ramp.a[0],ramp.b[0],t),z:lerp(ramp.a[1],ramp.b[1],t),y:(1-t)*EXP_H});
     }
-    expKeep(ribbonMesh(samples.map(p=>({...p,y:p.y-.40})),11.6,concreteMat,{skirt:1.3})); // v68 narrower ramp
+    expKeep(ribbonMesh(samples.map(p=>({...p,y:p.y-.40})),11.6,expConcreteMat,{skirt:1.3})); // v68 narrower ramp
     const deck=expKeep(ribbonMesh(samples,10.6,expDeckMat,{kind:'road'}));
-    for(let i=2;i<samples.length-1;i+=4)expLampTransforms.push({x:samples[i].x,z:samples[i].z,y:samples[i].y,ang:-Math.atan2(ramp.b[1]-ramp.a[1],ramp.b[0]-ramp.a[0]),off:4.9});
+    for(let i=2;i<samples.length-1;i+=3)expLampTransforms.push({x:samples[i].x,z:samples[i].z,y:samples[i].y,ang:-Math.atan2(ramp.b[1]-ramp.a[1],ramp.b[0]-ramp.a[0]),off:4.9});
     const dx=ramp.b[0]-ramp.a[0],dz=ramp.b[1]-ramp.a[1],dl=Math.hypot(dx,dz)||1;
     for(const side of[-1,1]){
       const rail=samples.map(p=>({x:p.x+(-dz/dl)*5.35*side,z:p.z+(dx/dl)*5.35*side,y:p.y+.55}));
-      expKeep(ribbonMesh(rail,.4,expRailMat,{skirt:.58}));
+      expKeep(ribbonMesh(rail,.52,expRailMat,{skirt:.75}));
     }
     for(let i=2;i<steps;i+=3){
       const p=samples[i];
@@ -2951,14 +2975,14 @@ function expresswayRing(points){
       if(propClear(cx,cz,1.0)){signX=cx;signZ=cz;signPlaced=true;break signSearch;}
     }
     if(!signPlaced){/* keep first candidate rather than lose the sign */}
-    const sign=new THREE.Mesh(planeGeo(14,3.8),new THREE.MeshBasicMaterial({map:signTexture(ramp.name,'#1565c0'),side:THREE.DoubleSide}));
+    const sign=new THREE.Mesh(planeGeo(14,3.8),new THREE.MeshBasicMaterial({map:signTexture(ramp.name,'#1565c0'),side:THREE.DoubleSide,fog:false})); // v105 entrance sign readable in night rain
     sign.position.set(signX,6.2,signZ);sign.rotation.y=Math.atan2(ramp.a[0]-ramp.b[0],ramp.a[1]-ramp.b[1]);expKeep(sign);scene.add(sign);
-    cyl(.18,.22,7.6,steelMat,signX,3.8,signZ,scene,8);
+    expKeep(cyl(.18,.22,7.6,expSteelMat,signX,3.8,signZ,scene,8)); // v105 sign pole never cell-culled
     // v104 glowing chevrons on the road at the mouth, pointing up the ramp
     for(let k=0;k<3;k++){
       const t=.94-k*.055,cx=lerp(ramp.a[0],ramp.b[0],t),cz=lerp(ramp.a[1],ramp.b[1],t);
       const chGeo=new THREE.ConeGeometry(2.6,6.4,4);chGeo.rotateX(Math.PI/2);chGeo.scale(1,.14,1); // flat arrow, tip +z
-      const ch=new THREE.Mesh(chGeo,new THREE.MeshBasicMaterial({color:0x37e08b,transparent:true,opacity:.85,depthWrite:false}));
+      const ch=new THREE.Mesh(chGeo,new THREE.MeshBasicMaterial({color:0x37e08b,transparent:true,opacity:.95,depthWrite:false,fog:false}));
       ch.rotation.y=Math.atan2(ramp.a[0]-ramp.b[0],ramp.a[1]-ramp.b[1]); // tip points up the ramp
       ch.position.set(cx,(1-t)*EXP_H+.22,cz);ch.renderOrder=5;expKeep(ch);scene.add(ch);
     }
@@ -2966,15 +2990,15 @@ function expresswayRing(points){
   // instanced markings / pillars shared by both rings and all ramps
   {
     const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),sc=new THREE.Vector3();
-    const dashes=new THREE.InstancedMesh(new THREE.BoxGeometry(4.6,.05,.42),whiteMat,expDashTransforms.length);
+    const dashes=new THREE.InstancedMesh(new THREE.BoxGeometry(4.6,.05,.42),expMarkMat,expDashTransforms.length);
     expDashTransforms.forEach((t,i)=>{e.set(0,t.ang,0);q.setFromEuler(e);
       m4.compose(v.set(t.x,EXP_H+.045,t.z),q,sc.set(1,1,1));dashes.setMatrixAt(i,m4);});
-    dashes.receiveShadow=true;scene.add(dashes);
-    const edges=new THREE.InstancedMesh(new THREE.BoxGeometry(1,.045,.34),whiteMat,expEdgeTransforms.length);
+    dashes.receiveShadow=true;expKeep(dashes);scene.add(dashes); // v105 markings never culled/fogged out
+    const edges=new THREE.InstancedMesh(new THREE.BoxGeometry(1,.045,.34),expMarkMat,expEdgeTransforms.length);
     expEdgeTransforms.forEach((t,i)=>{e.set(0,t.ang,0);q.setFromEuler(e);
       const nx=Math.sin(t.ang),nz=Math.cos(t.ang); // perpendicular of travel dir
       m4.compose(v.set(t.x+nx*t.off,EXP_H+.04,t.z+nz*t.off),q,sc.set(t.len,1,1));edges.setMatrixAt(i,m4);});
-    edges.receiveShadow=true;scene.add(edges);
+    edges.receiveShadow=true;expKeep(edges);scene.add(edges);
     // v64: no pillar standing in a street below (longer span over crossings)
     const pillarSpots=expPillarTransforms.filter(t=>{ // v68 anti-piercing pillar filter
       if(!pillarClear(t.x,t.z))return false;
@@ -2985,20 +3009,20 @@ function expresswayRing(points){
         if(nearestOnPolyline(line.points,t.x,t.z,!!line.loop).dist<7.5)return false;
         for(const [sx,sz] of line.stations)if(Math.hypot(t.x-sx,t.z-sz)<31)return false;}
       return true;});
-    const pillars=new THREE.InstancedMesh(new THREE.CylinderGeometry(1.35,1.8,1,10),concreteMat,pillarSpots.length);
-    const beams=new THREE.InstancedMesh(new THREE.BoxGeometry(2.0,.85,15.5),concreteMat,pillarSpots.length); // deck beams; ramp beams shortened below via scale
+    const pillars=new THREE.InstancedMesh(new THREE.CylinderGeometry(1.35,1.8,1,10),expConcreteMat,pillarSpots.length);
+    const beams=new THREE.InstancedMesh(new THREE.BoxGeometry(2.0,.85,15.5),expConcreteMat,pillarSpots.length); // deck beams; ramp beams shortened below via scale
     pillarSpots.forEach((t,i)=>{
       const h=t.h??EXP_H;
       m4.compose(v.set(t.x,h/2-.35,t.z),q.identity(),sc.set(1,h,1));pillars.setMatrixAt(i,m4);
       e.set(0,t.ang,0);q.setFromEuler(e);
       m4.compose(v.set(t.x,h-1.05,t.z),q,sc.set(1,1,t.h?11/15.5:1));beams.setMatrixAt(i,m4); // v68 ramp beams match narrower ramp
     });
-    pillars.castShadow=true;scene.add(pillars,beams);
+    pillars.castShadow=true;expKeep(pillars);expKeep(beams);scene.add(pillars,beams); // v105 pillars readable at night
     // v104 expressway lamp posts + glowing heads (2 instanced draws):
     // the deck outline stays readable at night and in rain.
-    const lampPole=new THREE.InstancedMesh(new THREE.CylinderGeometry(.14,.18,7.2,7),steelMat,expLampTransforms.length);
-    const lampHead=new THREE.InstancedMesh(new THREE.BoxGeometry(2.6,.28,.7),
-      new THREE.MeshBasicMaterial({color:0xffe9b0}),expLampTransforms.length);
+    const lampPole=new THREE.InstancedMesh(new THREE.CylinderGeometry(.14,.18,7.2,7),expSteelMat,expLampTransforms.length);
+    const lampHead=new THREE.InstancedMesh(new THREE.BoxGeometry(3.4,.36,.95),
+      new THREE.MeshBasicMaterial({color:0xfff0bc,fog:false}),expLampTransforms.length); // v105 bigger, fog-proof lamp heads
     expLampTransforms.forEach((t,i)=>{
       const nx=Math.sin(t.ang),nz=Math.cos(t.ang),side=i%2?1:-1;
       const lx=t.x+nx*(t.off||7.6)*side,lz=t.z+nz*(t.off||7.6)*side;
@@ -3006,7 +3030,7 @@ function expresswayRing(points){
       e.set(0,t.ang,0);q.setFromEuler(e);
       m4.compose(v.set(lx-nx*1.1*side,t.y+7.25,lz-nz*1.1*side),q,sc.set(1,1,1));lampHead.setMatrixAt(i,m4);
     });
-    lampPole.frustumCulled=false;lampHead.frustumCulled=false;
+    expKeep(lampPole);expKeep(lampHead);
     scene.add(lampPole,lampHead);
   }
   // Fictional geography labels at the main crossings / shore
@@ -3015,9 +3039,9 @@ function expresswayRing(points){
     ['大阪湾',-373.2,-30],['環状高速',-19,-128],['近畿外環高速',413,-60],['湾岸高速',-373.2,60]
   ];
   for(const [word,x,z] of geoSigns){
-    const sign=new THREE.Mesh(planeGeo(10,2.8),new THREE.MeshBasicMaterial({map:signTexture(word,'#174f6b'),side:THREE.DoubleSide}));
-    sign.position.set(x,4.6,z);scene.add(sign);
-    cyl(.16,.2,6.4,steelMat,x,3.2,z,scene,8);
+    const sign=new THREE.Mesh(planeGeo(10,2.8),new THREE.MeshBasicMaterial({map:signTexture(word,'#174f6b'),side:THREE.DoubleSide,fog:false}));
+    sign.position.set(x,4.6,z);expKeep(sign);scene.add(sign);
+    expKeep(cyl(.16,.2,6.4,expSteelMat,x,3.2,z,scene,8));
   }
 }
 function onRamp(x,z){return expresswayInfo(x,z).ramp.dist<6.2;}
@@ -9003,7 +9027,7 @@ let missionIndex=0,missionTimer=0,missionCheckpoint=0,missionHold=0,missionHadWa
 // at the same place, which is always safe).
 let savedProgress=null;
 function saveProgress(){try{localStorage.setItem('naniwa-open-world-v1',JSON.stringify({
-  worldVersion:104,cityWinStreak:player.cityWinStreak||0,boatWinStreak:player.boatWinStreak||0,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
+  worldVersion:105,cityWinStreak:player.cityWinStreak||0,boatWinStreak:player.boatWinStreak||0,reputation:player.reputation||0,ownedShop:!!player.ownedShop,photoSpots:player.photoSpots||[],trainRating:player.trainRating,trainComplaints:player.trainComplaints,trainPraise:player.trainPraise,money:player.money,missionIndex,health:player.health,armor:player.armor,stamina:player.stamina,
   wanted:0,weaponIndex:player.weaponIndex,outfitIndex:player.outfitIndex,view:player.view,
   pos:{x:player.pos.x,y:player.pos.y,z:player.pos.z},yaw:player.yaw,pitch:player.pitch,faceAngle:player.faceAngle,
   mode:player.mode,insideHome:!!player.insideHome,insideShop:player.insideShop,elevated:!!player.elevated,deck:player.deck?player.deck.id:null,deckShop:player.deckShop,
@@ -10048,8 +10072,6 @@ function groundHeight(pos,currentY,elevated){
     if(st.line.type==='subway')return st.platformY; // tunnel walls (clamped in update)
     return 0; // jumped off the elevated platform side/end: fall to the street
   }
-  const deck=railDeckHeight(pos,currentY);
-  if(deck!==null)return deck;
   const bh=bridgeHeightAt(pos.x,pos.z); // v92 arched road bridges
   const bridgeY=(bh>0&&(currentY>bh-2.4||bh<1.0))?bh:0;
   const exp=expresswayInfo(pos.x,pos.z);
@@ -10057,15 +10079,22 @@ function groundHeight(pos,currentY,elevated){
   // never dips where a ramp peels off; widths match the visual deck (17m).
   const onRampSurface=exp.ramp.dist<6.4&&Math.abs(currentY-exp.ramp.height)<4.2; // v104 wider catch so the mouth is actually enterable; v93 arch bridges (4.2m) still cannot snap walkers up (height gap)
   const onDeckSurface=elevated&&currentY>EXP_H-3.6&&exp.deckDist<8.6; // v93 only when actually up on the deck
+  // v105: the expressway surface is checked BEFORE the rail deck. The
+  // south-east outer ramp crosses the elevated south-east rail line, and
+  // railDeckHeight snapped the car up to track height (7.15m) mid-ramp.
+  // The ramp/deck height also stands alone (no bridgeY max): where a
+  // ramp crosses a canal road bridge the car floated above the ramp.
   if(onRampSurface&&onDeckSurface){
     // Merge wedge: blend deck->ramp by which centreline we are closer to,
     // so neither driving the loop past a junction nor peeling off down a
     // ramp has a height step.
     const w=clamp((exp.deckDist-exp.ramp.dist+2)/4,0,1);
-    return Math.max(lerp(EXP_H,exp.ramp.height,w),bridgeY);
+    return lerp(EXP_H,exp.ramp.height,w);
   }
-  if(onRampSurface)return Math.max(exp.ramp.height,bridgeY);
-  if(onDeckSurface)return Math.max(EXP_H,bridgeY);
+  if(onRampSurface)return exp.ramp.height;
+  if(onDeckSurface)return EXP_H;
+  const deck=railDeckHeight(pos,currentY);
+  if(deck!==null)return deck;
   return bridgeY;
 }
 function resolveCollisions(pos,radius,elevated,allowWater=false){
@@ -16257,7 +16286,7 @@ function endCityRace(rank,finished){
 window.__cityRaceDebug={start:startCityRace,end:endCityRace,route:CITY_ROUTE,course:CITY_COURSE,
   routeLen:CITY_ROUTE_LEN,player:()=>player,cars:()=>cars,ownCar:()=>ownCar,rivals:()=>cityRivalCars,
   colliders:()=>colliders,isWaterAt,damageCar,raceCollisionSlow,updateSpeedometer,camera:()=>camera,carPerfFactor,updateCarCollisions,
-  expresswayInfo,groundHeight,ramps:EXPRESSWAY_RAMPS,scene:()=>scene,routePointAt:cityRoutePointAt,
+  expresswayInfo,groundHeight,carDeckAt,ramps:EXPRESSWAY_RAMPS,scene:()=>scene,routePointAt:cityRoutePointAt,
   quality:()=>({pixelRatioCap,pixelRatioMax,qualityLevel})}; // v102 verification hook
 function updateCityRace(dt,now){
   const r=player.cityRace;if(!r||player.mode!=='drive'||!player.car)return;
